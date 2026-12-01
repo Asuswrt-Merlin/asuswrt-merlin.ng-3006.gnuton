@@ -289,16 +289,8 @@ html[data-webui-theme="modern"] #mainTable_table .hint-color {
 
 /* Several pages write color:#FFCC00 inline for their empty-state row. Use
  * start/semicolon matching so background-color:#FFCC00 is not caught. */
-html[data-webui-theme="modern"] .FormTable td[style^="color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable td[style^="color: #FFCC00"],
-html[data-webui-theme="modern"] .FormTable td[style*=";color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable td[style*="; color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable td[style*="; color: #FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style^="color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style^="color: #FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style*=";color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style*="; color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style*="; color: #FFCC00"] {
+html[data-webui-theme="modern"] .FormTable td:is([style^="color:#FFCC00"], [style^="color: #FFCC00"], [style*=";color:#FFCC00"], [style*="; color:#FFCC00"], [style*="; color: #FFCC00"]),
+html[data-webui-theme="modern"] .FormTable_table td:is([style^="color:#FFCC00"], [style^="color: #FFCC00"], [style*=";color:#FFCC00"], [style*="; color:#FFCC00"], [style*="; color: #FFCC00"]) {
 	color: var(--wm-text-muted, #b3b3b3) !important; /* inline no-data/placeholder */
 }
 

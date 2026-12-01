@@ -133,7 +133,7 @@ Notes:
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
 | VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
 | Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
-| FormTable text spans | Modern | Unclassed/classed text spans lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
+| FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
 | Footer and header branding | Legacy | Inline styles and legacy layout hacks; Phase 2 |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
@@ -158,6 +158,7 @@ The layer relies on standard, long-supported CSS:
 
 - CSS custom properties (`var()`) for every colour, radius and spacing token
 - `:focus-visible` for keyboard focus rings
+- `:is()` for the grouped FormTable span selectors
 - `mask-image`, with `-webkit-mask-image` fallbacks, for the icon pack
 - `rem` units and `rgba()` colours for sizing and translucent surfaces
 
@@ -173,14 +174,15 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 19,039 bytes (~19 KiB) |
-| `webui-modern-icons.css` | 7,384 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 13,287 bytes (~13 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **39,710 bytes (~39 KiB)** |
-| **Total added in modern mode** | **152,699 bytes (~149 KiB)** |
+| `webui-modern.css` | 19,184 bytes (~19 KiB) |
+| `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
+| `webui-modern-pages.css` | 13,067 bytes (~13 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **39,657 bytes (~39 KiB)** |
+| **Total added in modern mode** | **152,646 bytes (~149 KiB)** |
 
 The layer is under the 40 KiB (40,960 byte) budget enforced by the CSS check.
-There is no new JavaScript request: `state.js` is already loaded by admin pages
+Current headroom is about 1.3 KiB; trim or deliberately raise the budget before
+adding more page rules. There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
 modern content.
