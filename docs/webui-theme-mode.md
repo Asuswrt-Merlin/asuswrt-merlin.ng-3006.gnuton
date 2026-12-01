@@ -1,0 +1,344 @@
+# Web UI Legacy/Modern appearance
+
+Runtime appearance switch for the router administration web UI (issue #49,
+Phase 1). This document covers how the setting works, which builds and pages
+are affected, how to roll it back, and what the tests check.
+
+Files involved:
+
+| Area | File |
+|---|---|
+| nvram default | `release/src/router/shared/defaults.c` |
+| Admin UI row | `release/src/router/www/Advanced_System_Content.asp` |
+| Runtime and CSS injection | `release/src/router/www/state.js` |
+| Modern layer | `release/src/router/www/css/webui-modern/webui-modern.css` |
+| Modern icons | `release/src/router/www/css/webui-modern/webui-modern-icons.css` |
+| Page fixes | `release/src/router/www/css/webui-modern/webui-modern-pages.css` |
+| Icon files | `release/src/router/www/images/webui-modern/icons/*.svg` |
+| Checks | `tests/webui-theme/` |
+
+## Overview
+
+The admin UI has two appearances:
+
+- **Legacy** (default): the existing Asuswrt-Merlin look, unchanged. No modern
+  CSS is requested in this mode.
+- **Modern**: an additive dark layer that reuses the shared design tokens in
+  `css/color-table.css` and styles the shell, forms, tables and the pages
+  listed in the coverage matrix below.
+
+Modern is opt-in and global. The setting is read while `state.js` is rendered,
+so the new appearance applies on the next page load after Apply. There is no
+reboot, no service restart and no change to the router's network behaviour.
+
+The modern layer is CSS-only: it does not replace page markup or JavaScript,
+does not download anything, and every rule is scoped to
+`html[data-webui-theme="modern"]`. On an unsupported build, or when the stored
+value is anything other than `modern`, `state.js` sets the attribute to
+`legacy` and loads no extra stylesheet.
+
+## How to switch
+
+1. Log in to the router as an administrator.
+2. Go to **Administration → System**.
+3. Find the **Theme** row (the label is the `Configuration_theme` dictionary
+   key) and choose **Legacy** or **Modern**.
+4. Click **Apply**. The form is submitted through the normal apply path and the
+   page reloads with the selected appearance.
+
+The row (`#webui_theme_mode_tr`) ships hidden (`style="display:none;"`). The
+page's `initial()` calls `init_webui_theme_mode()`, which shows the row only
+when `window.webuiTheme.supported` is true and disables the select otherwise.
+On ROG/TUF/TS/UI4/business/proart/CoBrand builds the row stays hidden and the
+select is disabled, so the setting cannot be changed from the UI there.
+
+Because the CSS links are injected by `state.js`, a page that does not load
+`state.js` (for example the login page) keeps the legacy appearance.
+
+## Where the setting lives
+
+- **nvram variable:** `webui_theme_mode`
+- **Default:** `legacy`, declared in `router_defaults[]` in
+  `release/src/router/shared/defaults.c` with the `CKN_STR8` length class.
+- **Written by:** the normal admin form apply. The select's `name` is
+  `webui_theme_mode`, and because the name is present in `router_defaults[]`,
+  the usual `validate_apply()` write gate accepts and persists it. A value that
+  is not defaulted would be silently dropped.
+- **Lifetime:** stored in nvram and committed by the apply path, so it survives
+  reboots. `rc/init.c` seeds missing defaults at boot; `state.js` treats a
+  missing, empty or unrecognised value as `legacy`.
+- **Scope:** global. It is not a per-browser or per-user preference; every
+  admin browser sees the same appearance after its next page load.
+
+At render time, `state.js` reads the value with
+`nvram_match("webui_theme_mode", "modern", "1")`, so only the boolean result
+(`1` or `""`) ever reaches JavaScript.
+
+## Supported builds / gating matrix
+
+`state.js` computes the gate once and exports it as `window.webuiTheme`:
+
+```js
+window.webuiTheme = {
+    mode: "legacy" | "modern", // effective appearance
+    supported: true | false,   // is modern allowed on this build?
+    requested: true | false    // raw stored request
+};
+```
+
+Modern is available only when **none** of these are set:
+
+| Flag | How it is detected | Result |
+|---|---|---|
+| ROG UI | `isSupport("rog")` | modern unavailable |
+| TUF UI | `isSupport("tuf")` | modern unavailable |
+| TS UI | `isSupport("TS_UI")` | modern unavailable |
+| UI4 layout | `isSupport("UI4")` | modern unavailable |
+| Business UI | `isSupport("business")` | modern unavailable |
+| ProArt UI | `isSupport("proart")` | modern unavailable |
+| Business/embedded wrapper | `parent.webWrapper` | modern unavailable |
+| Gundam CoBrand | territory `GD` or `CoBrand == 1` | modern unavailable |
+| Kimetsu CoBrand | `CoBrand == 2` | modern unavailable |
+| Eva CoBrand | `CoBrand == 3` | modern unavailable |
+| Standard build, none of the above | all checks false | modern available |
+
+Notes:
+
+- `isSupport()` keys are case-sensitive. On this branch the brand keys are
+  lowercase (`rog`, `tuf`, `business`, `proart`); `TS_UI` and `UI4` keep their
+  shipped spelling.
+- `parent.webWrapper` is a property of the enclosing frame, not an `isSupport()`
+  key. That is one reason the gate lives only in `state.js`: the ASP page cannot
+  reproduce it reliably.
+- `mode` becomes `modern` only when `supported` **and** `requested` are both
+  true. Any unknown stored value, a failed gate, or a failed request all fall
+  back to `legacy`.
+- `state.js` sets `data-webui-theme` on `<html>` for both modes. Only `modern`
+  loads the extra stylesheets.
+- `Advanced_System_Content.asp` consumes `webuiTheme.supported` only. It does
+  not duplicate the matrix, so there is a single source of truth.
+
+## Coverage matrix (Phase 1)
+
+| Surface | Phase 1 result | Notes |
+|---|---|---|
+| Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern | Base layer in `webui-modern.css` |
+| Administration → System, including the new Theme row and its description | Modern | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css` |
+| Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css` |
+| AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
+| System Log and VPN pages | Base layer only | No page-specific rules; the shell/form layer already applies |
+| Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
+| Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
+| QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2 artwork |
+| Device-map sprite icons (`.clientIcon`, `.vendorIcon`) | Legacy | Sprite artwork is Phase 2 |
+| ROG, TUF, TS, UI4, business, proart and CoBrand builds | Unchanged | The gate keeps them on their existing UI |
+
+The login page and the error pages do not load `state.js`, so they stay
+legacy. Some QIS and AiDisk pages, and some generic popups, do load it and can
+inherit the base layer; they get no page-specific rules and are not part of the
+tested matrix.
+AiMesh `*_WHITE.css` overrides only load when the page is opened with
+`current_theme=WHITE`, so they are not part of the normal legacy/modern cascade.
+
+## Browser baseline
+
+Modern mode targets current evergreen browsers: the last two major versions of
+Chrome/Edge, Firefox and Safari at the time of release. There is no browser
+sniffing or runtime feature gate.
+
+The layer relies on standard, long-supported CSS:
+
+- CSS custom properties (`var()`) for every colour, radius and spacing token
+- `:focus-visible` for keyboard focus rings
+- `mask-image`, with `-webkit-mask-image` fallbacks, for the icon pack
+- `rem` units and `rgba()` colours for sizing and translucent surfaces
+
+Older browsers degrade gracefully: they may lose some modern colours or focus
+rings, but the layout remains usable. Legacy mode is unchanged and remains the
+default, so an unsupported browser can always be switched back to it.
+
+## Performance cost
+
+Modern mode adds up to four stylesheet requests (a page that already loads
+`color-table.css` reuses it). Sizes below are uncompressed files on disk:
+
+| Asset | Size |
+|---|---:|
+| `/css/color-table.css` | 112,989 bytes (~110 KiB) |
+| `webui-modern.css` | 16,960 bytes (~17 KiB) |
+| `webui-modern-icons.css` | 12,586 bytes (~12 KiB) |
+| `webui-modern-pages.css` | 8,234 bytes (~8 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **37,780 bytes (~37 KiB)** |
+| **Total added in modern mode** | **150,769 bytes (~147 KiB)** |
+
+The layer is under the 40 KiB (40,960 byte) budget enforced by the CSS check.
+There is no new JavaScript request: `state.js` is already loaded by admin pages
+and injects the links into `<head>` while the document is still loading (with a
+`head.appendChild` fallback for late loads), so there is no flash of unstyled
+modern content.
+
+Caching: `state.js` is served with no-cache headers (`no_cache_IE7`), so
+switching modes is picked up on the next page load. `**.css` is served by the
+`cache_object` route in `release/src/router/httpd/web.c` with
+`Cache-Control: max-age=3600`, not `no_cache`; the four files are therefore
+reused for up to an hour. The stable URLs are intentional (no `?v=`
+cache-buster).
+
+The feature adds no `color-table.css` request in legacy mode; pages that
+already import it still do. It adds none of the three `webui-modern-*` files.
+
+## Rollback
+
+From the UI:
+
+1. **Administration → System → Theme**
+2. Select **Legacy**
+3. **Apply** (the page reloads in legacy mode)
+
+Over SSH:
+
+```sh
+nvram set webui_theme_mode=legacy && nvram commit
+```
+
+Then refresh the browser. No reboot and no service restart are required.
+Clearing the variable (`nvram unset webui_theme_mode`) also resolves to legacy
+in `state.js`, but setting and committing `legacy` is the supported rollback.
+
+## Security
+
+- **No remote themes or downloads.** The feature only links to local static
+  files under `/css/` and `/images/webui-modern/`. There are no `@import`
+  rules, external URLs, uploads or filesystem paths taken from nvram. The CSS
+  check rejects `@import`, `http(s)://`, `javascript:`, `expression(` and
+  `behavior:`.
+- **No raw theme value in JavaScript.** The runtime read is
+  `String(<% nvram_match("webui_theme_mode", "modern", "1"); %>)`. The server
+  compares the stored value and emits only `1` or `""`, so an attacker-chosen
+  string cannot break out of the script. `state.js` never embeds the raw
+  `webui_theme_mode` value. (`state.js` does embed other nvram values through
+  `nvram_get`; this feature adds no new raw read.)
+- **Admin-only settings and write path.** The Theme row is on the admin
+  **Administration → System** page, and Apply uses the normal authenticated
+  form and `validate_apply()` write gate. `state.js` itself is a shared script:
+  under `RTCONFIG_WIFI_SON` it is listed in `except_mime_handlers` as
+  `MIME_EXCEPTION_NOAUTH_FIRST` (`web.c:28997`), so it may be served without
+  the first authentication check. That exception predates this feature; the
+  theme block adds only the boolean `String(nvram_match(...))` output and does
+  not widen what the script exposes.
+- **No change to authentication, sessions or CSP.** The feature reuses the
+  existing form apply and write gate, adds no endpoint and no header changes.
+- **Inert assets.** The icon pack is static SVG (`currentColor`, no scripts and
+  no external references); the icon check enforces that.
+
+## Testing
+
+Run everything:
+
+```sh
+bash tests/webui-theme/run.sh
+```
+
+Run individual checks (repeatable, or comma-separated):
+
+```sh
+bash tests/webui-theme/run.sh --only docs --only contract
+bash tests/webui-theme/run.sh --only css,tokens
+bash tests/webui-theme/run.sh --only visual
+```
+
+The harness is dependency-free: `bash`, `python3`, `node` 22+ and `perl`.
+No npm, pip or network access is used.
+
+| Check | What it covers |
+|---|---|
+| `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR8` or larger |
+| `asp` | The System row is hidden by default, offers both values via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
+| `state` | `state.js` markers, the `nvram_match`/`String()` prelude, block placement, injected CSS paths exist, no `?v=` |
+| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, layer size and `!important` audit |
+| `tokens` | Every `var(--x)` is defined in the modern CSS or `color-table.css`, or has a fallback; no ROG-only fonts |
+| `icons` | SVG count and XML, 24×24 `viewBox`, `currentColor`, size limit, no scripts/external refs, every legacy painted icon covered or exempted |
+| `dict-static` | All 25 `*.dict` files define the three theme keys plus `Configuration_theme`, with no duplicates |
+| `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (all 25 dicts, keys survive in the generated `EN.dict`) and a `gendict.pl` smoke test |
+| `dict` | `dict-static` + `dict-pipeline` |
+| `matrix` | `node:vm` run of the `state.js` block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object |
+| `contract` | Every CSS/icon path injected by `state.js` exists; the ASP row and `EN.dict` agree on the three keys |
+| `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern` and `Administration - System` |
+| `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/` |
+
+`--only visual` needs `google-chrome`, `google-chrome-stable`, `chromium` or
+`chromium-browser`. Without one it prints `SKIP visual: no headless Chrome` and
+exits 0, so it never blocks a build on browser availability. `static` runs
+every static check (including `dict-static`), while `dict` runs both dictionary
+checks.
+
+## Developer notes
+
+- **Scoping is mandatory.** Every selector in `css/webui-modern/*.css` must
+  start with `html[data-webui-theme="modern"]`. Only `@media` and `@supports`
+  at-rules are allowed. No `@import`, external URL, `javascript:`,
+  `expression(` or `behavior:`.
+- **Use the tokens, not a second palette.** The `--wm-*` aliases at the top of
+  `webui-modern.css` map to `color-table.css` tokens and carry plain
+  fallbacks. Use `var(--wm-surface, #1C1C1E)` or a token with a fallback such
+  as `var(--neutral-110, #1C1C1E)`. Do not hard-code a parallel colour set.
+- **Keep the layer under 40 KiB.** The three `webui-modern-*` files together
+  must stay below 40,960 bytes; the CSS check reports the exact size and fails
+  at or above it.
+- **`!important` needs a reason.** Use it only when an inline style or a
+  legacy ID-scoped rule cannot be outranked, and put a one-line justification
+  comment next to the declaration. The check reports the total and the number
+  without an adjacent comment.
+- **Adding an icon.** Put a 24×24 `viewBox` SVG in
+  `images/webui-modern/icons/` using `currentColor`, no scripts and no external
+  references, and keep each file under 4 KiB. Add the mask rule and the
+  selector mapping to the header comment of `webui-modern-icons.css`. Every
+  `.menu_*` and `css/icon.css` class that paints a background image must be
+  covered or listed in a `webui-icon-exempt: .selector (reason)` comment (vendor
+  logos are exempt). The pack currently has 19 icons.
+- **Adding dictionary keys.** Add non-empty values for every new key to all 25
+  language `*.dict` files; the label reuses the existing `Configuration_theme`
+  key. Do not duplicate keys. `LnxDictPrep` and `gendict.pl` must both succeed.
+- **Adding a stylesheet.** Append it to the link list in `state.js` in load
+  order and update the expected list in
+  `tests/webui-theme/check_theme_resolution.mjs`. Do not add `?v=`; the tests
+  reject it and the CSS route does not need it.
+- **Run the tests while iterating.** `--only css --only tokens --only icons
+  --only contract` is the fast loop; run the full harness before committing.
+
+## Limitations and next phases
+
+Phase 1 limitations:
+
+- Modern is dark-only; there is no light variant.
+- The shell keeps its fixed 998px width and 185/204px menu columns; this is not
+  a responsive redesign.
+- The setting is global, not per user or per browser.
+- Login, QIS, error pages, generic popups and AiDisk are not styled; the
+  AiProtection weakness scan card is covered.
+- Network-map/AiMesh topology canvases, QoS band selector artwork and
+  device-map sprite icons still use their legacy artwork.
+- System Log and VPN pages get the base layer only.
+- Visual verification is fixture-based; there is no automated hardware
+  screenshot test.
+
+Next phases:
+
+- **Phase 2:** login/QIS coverage, light/dark variants, more icons and `<img>`
+  replacements, topology and QoS artwork, accessibility (contrast, focus,
+  reduced motion).
+- **Phase 3:** remote/downloadable themes. This needs a separate security
+  review (signing, update channel, CSP implications).
+- **Phase 4:** dual-theme image research and development.
+
+## Release-note draft
+
+For the next `updates/` note:
+
+```text
+Web interface:
+- NEW: Optional Legacy/Modern web UI appearance on standard non-branded
+  builds (not ROG/TUF/TS/UI4/business/proart/CoBrand). Switch under
+  Administration - System; applies on the next page refresh, no reboot
+  required. The default remains Legacy.
+```

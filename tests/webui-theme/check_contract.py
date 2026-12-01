@@ -3,8 +3,8 @@
 
 Checks that the runtime, the admin page and the dictionary agree on the same
 variable names and asset paths.  The user-facing docs are a separate `docs`
-check so that `contract` can go green as soon as T4 lands, while `docs` stays
-red until T8.  Stdlib only.
+check so that `contract` can go green before the documentation lands.
+Stdlib only.
 """
 
 import argparse
@@ -18,7 +18,36 @@ STATE = WWW / "state.js"
 ASP = WWW / "Advanced_System_Content.asp"
 EN_DICT = WWW / "EN.dict"
 DOCS = ROOT / "docs/webui-theme-mode.md"
+README = ROOT / "README-merlin.txt"
 DICT_KEYS = ("WebUI_theme_legacy", "WebUI_theme_modern", "WebUI_theme_mode_desc")
+DOC_TERMS = (
+    "webui_theme_mode",
+    "nvram commit",
+    "ROG",
+    "TUF",
+    "TS_UI",
+    "UI4",
+    "business",
+    "proart",
+    "webWrapper",
+    "CoBrand",
+    "String(<%",
+    "No remote",
+    "Admin-only",
+    "color-table.css",
+)
+DOC_SECTIONS = (
+    "## Security",
+    "## Rollback",
+    "## Supported builds / gating matrix",
+    "## Coverage matrix",
+)
+README_TERMS = (
+    "Web interface:",
+    "Legacy/Modern",
+    "Administration - System",
+    "standard non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand)",
+)
 CHECKS = ("contract", "docs")
 
 
@@ -97,11 +126,27 @@ def check_docs():
         return problems, ""
 
     text = read_text(DOCS)
-    if "webui_theme_mode" not in text:
-        problems.append(f"{rel(DOCS)} does not mention webui_theme_mode")
-    if "nvram commit" not in text:
-        problems.append(f"{rel(DOCS)} does not mention the rollback command 'nvram commit'")
-    return problems, f"{rel(DOCS)} mentions webui_theme_mode and the nvram commit rollback"
+    for section in DOC_SECTIONS:
+        if section not in text:
+            problems.append(f"{rel(DOCS)} is missing required section {section!r}")
+    for term in DOC_TERMS:
+        if term not in text:
+            problems.append(f"{rel(DOCS)} is missing required term {term!r}")
+
+    if not README.is_file():
+        problems.append(f"missing {rel(README)}")
+    else:
+        readme_text = read_text(README)
+        for term in README_TERMS:
+            if term not in readme_text:
+                problems.append(f"{rel(README)} is missing required term {term!r}")
+
+    return (
+        problems,
+        f"{rel(DOCS)} has {len(DOC_SECTIONS)} required sections and "
+        f"{len(DOC_TERMS)} required terms; "
+        f"{rel(README)} has {len(README_TERMS)} required terms",
+    )
 
 
 def report(name, problems, detail):
