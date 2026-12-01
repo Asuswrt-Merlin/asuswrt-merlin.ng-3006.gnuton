@@ -723,6 +723,15 @@ def check_state():
         if "?v=" in block:
             problems.append("theme block adds a ?v= cache-buster to CSS links (not allowed)")
 
+    # Menu/tab targets must live in data-url, not title: title is the browser
+    # tooltip and used to expose internal ASP filenames.
+    if not re.search(r'obj\.getAttribute\("data-url"\)', text):
+        problems.append('goToPage must read obj.getAttribute("data-url")')
+    if len(re.findall(r'data-url="', text)) < 2:
+        problems.append("menu and tab markup must emit data-url targets")
+    if re.search(r'this\);" title="', text):
+        problems.append("menu/tab markup must not put the target URL in title")
+
     detail = ""
     if start >= 0 and end > start:
         detail = (

@@ -125,8 +125,14 @@ Notes:
 | Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern | Base layer in `webui-modern.css` |
 | Administration → System, including the new Theme row and its description | Modern | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css` |
 | Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css` |
+| System Status panel (`device-map/router_status.asp`) | Modern | `.statusTitle`, `.NM_radius_bottom_container`, `.bar-container`, SVG graph text/lines and port labels in `webui-modern-pages.css` |
 | AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
-| System Log and VPN pages | Base layer only | No page-specific rules; the shell/form layer already applies |
+| AiProtection home cards | Partial | `.block_bg` surface, `.hint-color` and `.tableNoRule` text; iphoneSwitch artwork and page icons remain legacy |
+| Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; secondary entries may share a family icon |
+| System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
+| VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
+| Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
+| Footer and header branding | Legacy | Inline styles and legacy layout hacks; Phase 2 |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
 | QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2 artwork |
@@ -320,7 +326,13 @@ Phase 1 limitations:
   AiProtection weakness scan card is covered.
 - Network-map/AiMesh topology canvases, QoS band selector artwork and
   device-map sprite icons still use their legacy artwork.
-- System Log and VPN pages get the base layer only.
+- System Log gets the base layer only. VPN status and the IPv6 empty state
+  need a real-configuration check before they are claimed as covered.
+- AiProtection/Parental Controls still use the legacy iphoneSwitch PNG
+  sprites; only their surfaces and hint text are recoloured.
+- The Parental Controls client table is still a single tall row in Phase 1;
+  the layout refactor is Phase 2.
+- Footer links and header branding still use their inline legacy layout.
 - Visual verification is fixture-based; there is no automated hardware
   screenshot test.
 

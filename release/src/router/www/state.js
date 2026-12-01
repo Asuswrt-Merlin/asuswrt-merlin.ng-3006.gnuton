@@ -1829,9 +1829,12 @@ function create_wireless_notice(){
 }
 
 var goToPage = function(menu, tab, obj){
+	/* data-url keeps the target out of the browser tooltip. The title
+	 * fallback keeps older cached markup working during an upgrade. */
+	var target = obj.getAttribute("data-url") || obj.title;
 	cookie.set("clickedItem_tab", tab);
-	Session.set("lastPage", obj.title);
-	location.href = obj.title;
+	Session.set("lastPage", target);
+	location.href = target;
 }
 
 var orig_NM_table_height;
@@ -1884,7 +1887,7 @@ function showMenuTree(menuList, menuExclude){
 						menu_code += i; 
 						menu_code += ', '
 						menu_code += firstEntry;
-						menu_code += ', this);" title="';
+						menu_code += ', this);" data-url="';
 						menu_code += curMenu.tab[firstEntry].url;
 						menu_code += '" id="';
 						menu_code += curMenu.tab[firstEntry].url.split(".")[0];
@@ -1952,7 +1955,7 @@ function showMenuTree(menuList, menuExclude){
 				tab_code += clickedItem.menu; 
 				tab_code += ', ';
 				tab_code += j;
-				tab_code += ', this);" title="';
+				tab_code += ', this);" data-url="';
 				tab_code += curTab.url;
 				tab_code += '" id="';
 				tab_code += curTab.url.split(".")[0];

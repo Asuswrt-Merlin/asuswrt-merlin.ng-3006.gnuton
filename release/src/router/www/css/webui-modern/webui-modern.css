@@ -97,8 +97,7 @@ html[data-webui-theme="modern"] .copyright {
 html[data-webui-theme="modern"] .menu,
 html[data-webui-theme="modern"] .menu_blocked,
 html[data-webui-theme="modern"] .menuClicked,
-html[data-webui-theme="modern"] .menu_clicked,
-html[data-webui-theme="modern"] .menu_Split {
+html[data-webui-theme="modern"] .menu_clicked {
 	background: var(--wm-surface);
 	border: 1px solid var(--wm-border);
 	border-radius: var(--wm-radius);
@@ -123,8 +122,8 @@ html[data-webui-theme="modern"] .menu_clicked {
 
 html[data-webui-theme="modern"] .menuClicked:hover,
 html[data-webui-theme="modern"] .menu_clicked:hover {
-	background-color: var(--wm-accent-pressed);
-	border-color: var(--wm-accent-pressed);
+	background-color: var(--wm-accent);
+	border-color: var(--wm-accent);
 }
 
 html[data-webui-theme="modern"] .menu a,
@@ -146,9 +145,31 @@ html[data-webui-theme="modern"] .menu_blocked a {
 	cursor: not-allowed;
 }
 
+/* Section labels stay visually quiet; they are not clickable menu cards. */
 html[data-webui-theme="modern"] .menu_Split {
+	background: transparent;
+	border: 0;
+	border-radius: 0;
 	color: var(--wm-text-muted);
+	font-family: inherit;
+	font-size: 11px;
 	font-weight: 600;
+	letter-spacing: 0.08em;
+	line-height: 1.2;
+	min-height: 0;
+	padding: 12px 8px 4px;
+	text-align: left;
+	text-shadow: none;
+	text-transform: uppercase;
+}
+
+html[data-webui-theme="modern"] .menu_Split table {
+	width: 100%;
+	height: auto;
+}
+
+html[data-webui-theme="modern"] .menu_Split td {
+	padding: 0;
 }
 
 /* ------------------------------------------------------- form containers */
@@ -210,12 +231,6 @@ html[data-webui-theme="modern"] .FormTable_table thead th {
 	color: var(--wm-text);
 	font-weight: 700;
 	padding: 10px 12px;
-}
-
-html[data-webui-theme="modern"] .FormTable td span,
-html[data-webui-theme="modern"] .FormTable_table td span {
-	background-color: transparent;
-	color: var(--wm-warning);
 }
 
 /* ------------------------------------------------------------ typography */

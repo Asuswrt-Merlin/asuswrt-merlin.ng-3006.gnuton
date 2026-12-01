@@ -198,3 +198,101 @@ html[data-webui-theme="modern"] #webui_theme_mode_tr .formfontdesc {
 	margin: 6px 0 2px;
 	max-width: 44em;
 }
+
+/* ------------------------------------------------------- System Status */
+/* NM_style.css still paints a legacy grey gradient and Times New Roman
+ * heading for the Network Map status panel; flatten it to the modern shell. */
+html[data-webui-theme="modern"] .statusTitle {
+	background: var(--wm-surface-raised, #262626);
+	border: 1px solid var(--wm-border, rgba(255, 255, 255, 0.14));
+	border-bottom: 0;
+	border-radius: var(--wm-radius, 0.625rem) var(--wm-radius, 0.625rem) 0 0;
+	box-shadow: none;
+	color: var(--wm-text, #fff);
+	font-family: inherit;
+	font-weight: 600;
+	letter-spacing: 0;
+}
+
+html[data-webui-theme="modern"] .statusTitle #helpname {
+	text-shadow: none;
+	font-family: inherit;
+	font-weight: 600;
+}
+
+html[data-webui-theme="modern"] .NM_radius_bottom_container {
+	background-color: var(--wm-surface, #1c1c1e);
+	border: 1px solid var(--wm-border, rgba(255, 255, 255, 0.14));
+	border-top: 0;
+	border-radius: 0 0 var(--wm-radius, 0.625rem) var(--wm-radius, 0.625rem);
+	box-shadow: none;
+}
+
+/* router_status.asp draws CPU/RAM bars and an SVG graph with legacy black
+ * tracks and 8px white labels. Keep the data colours, fix the surfaces. */
+html[data-webui-theme="modern"] .bar-container {
+	background-color: var(--wm-surface-raised, #262626);
+	box-shadow: inset 0 0 0 1px var(--wm-border, rgba(255, 255, 255, 0.14));
+}
+
+html[data-webui-theme="modern"] .svg-block {
+	background-color: var(--wm-surface-alt, #181818);
+	border-radius: var(--wm-radius-sm, 0.25rem);
+}
+
+html[data-webui-theme="modern"] .svg-block text {
+	fill: var(--wm-text-muted, #b3b3b3);
+	font-family: inherit;
+	font-size: 10px;
+}
+
+html[data-webui-theme="modern"] .svg-block line {
+	stroke: var(--wm-border, rgba(255, 255, 255, 0.14));
+	stroke-opacity: 1;
+}
+
+/* Ethernet port labels are 11px/85% wide inside a 25% column; let them use
+ * three columns so "2.5G WAN/LAN1" no longer wraps into a tiny stack. */
+html[data-webui-theme="modern"] .port_status_bg .label_W_bg > div,
+html[data-webui-theme="modern"] .port_status_bg .label_L_bg > div {
+	flex-basis: 33.333%;
+	min-width: 64px;
+}
+
+html[data-webui-theme="modern"] .port_status_bg .port_text {
+	font-size: 12px;
+	line-height: 1.2;
+	width: 100%;
+}
+
+/* Description/hint text is informational, not a warning. */
+html[data-webui-theme="modern"] .hint-color {
+	color: var(--wm-text-muted, #b3b3b3);
+}
+
+/* AiProtection_WebProtector.asp writes color:#FFCC00 inline. */
+html[data-webui-theme="modern"] .tableNoRule {
+	color: var(--wm-text-muted, #b3b3b3) !important; /* inline #FFCC00 */
+}
+
+/* AiProtection home cards use the legacy #444f53 surface. */
+html[data-webui-theme="modern"] .block_bg {
+	background: var(--wm-surface-raised, #262626);
+}
+
+/* AiProtection_HomeProtection.asp writes the descriptive copy inline as
+ * font-size:14px;color:#FC0; keep the data counters yellow. */
+html[data-webui-theme="modern"] .block_bg div[style*="font-size: 14px;color:#FC0"] {
+	color: var(--wm-text-muted, #b3b3b3) !important; /* inline #FC0 description */
+}
+
+/* Legacy card titles and counters carry an inline black text shadow. */
+html[data-webui-theme="modern"] .block_bg div[style*="text-shadow"] {
+	text-shadow: none !important; /* inline legacy text shadow */
+}
+
+/* The client list table writes #000 borders and a tall single row. */
+html[data-webui-theme="modern"] #mainTable_table td {
+	border-color: var(--wm-border, rgba(255, 255, 255, 0.14)) !important; /* inline #000 */
+	vertical-align: top;
+}
