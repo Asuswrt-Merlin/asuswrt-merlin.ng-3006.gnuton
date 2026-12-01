@@ -9,22 +9,21 @@
 	/* Mirror state.js: legacy CSS first, then (modern only) the attribute and
 	 * the color-table + webui-modern layers. Legacy gets no attribute and no
 	 * modern CSS, so the baseline is exactly the shipped legacy shell. */
-	var base = "../../../release/src/router/www/";
 	var modern = window.location.search.indexOf("theme=modern") !== -1;
 
 	if (modern) {
 		document.documentElement.setAttribute("data-webui-theme", "modern");
 	}
 
-	document.write('<link rel="stylesheet" href="' + base + 'index_style.css">');
-	document.write('<link rel="stylesheet" href="' + base + 'form_style.css">');
-	document.write('<link rel="stylesheet" href="' + base + 'css/icon.css">');
+	document.write('<link rel="stylesheet" href="/www/index_style.css">');
+	document.write('<link rel="stylesheet" href="/www/form_style.css">');
+	document.write('<link rel="stylesheet" href="/www/css/icon.css">');
 
 	if (modern) {
-		document.write('<link rel="stylesheet" href="' + base + 'css/color-table.css">');
-		document.write('<link rel="stylesheet" href="' + base + 'css/webui-modern/webui-modern.css">');
-		document.write('<link rel="stylesheet" href="' + base + 'css/webui-modern/webui-modern-icons.css">');
-		document.write('<link rel="stylesheet" href="' + base + 'css/webui-modern/webui-modern-pages.css">');
+		document.write('<link rel="stylesheet" href="/www/css/color-table.css">');
+		document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern.css">');
+		document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern-icons.css">');
+		document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern-pages.css">');
 	}
 })();
 </script>
@@ -32,7 +31,7 @@
 <body>
 
 <div class="banner1">
-	<img src="../../../release/src/router/www/images/New_ui/asustitle.png" width="218" height="54" alt="ASUS" align="left">
+	<img src="/images/New_ui/asustitle.png" width="218" height="54" alt="ASUS" align="left">
 	<span style="display:inline-block;margin:18px 0 0 24px;font-size:14px;font-weight:bold;">RT-BE82U</span>
 	<span class="titledown" style="float:right;margin:20px 18px 0 0;">Firmware: 3006.102.9_1</span>
 	<a href="#" class="titlebtn" style="float:right;margin:10px 16px 0 0;"><span>Logout</span></a>
@@ -118,6 +117,10 @@
 							<th>Idle timeout</th>
 							<td><span style="display:inline-block;">30 minutes (legacy warning span)</span></td>
 						</tr>
+						<tr>
+							<th>Status icon</th>
+							<td><span class="icon_check" style="display:inline-block;width:16px;height:16px;vertical-align:middle;"></span> Enabled</td>
+						</tr>
 					</tbody>
 					</table>
 
@@ -153,27 +156,44 @@
 			borderRadius: computed.borderTopLeftRadius,
 			color: computed.color,
 			fontFamily: computed.fontFamily,
+			maskImage: computed.maskImage || computed.webkitMaskImage || "",
+			webkitMaskImage: computed.webkitMaskImage || "",
+			maskSize: computed.maskSize || computed.webkitMaskSize || "",
 			padding: computed.padding
 		};
 	}
 
-	var data = {
-		theme: document.documentElement.getAttribute("data-webui-theme"),
-		body: styleOf("body"),
-		content: styleOf(".content"),
-		banner: styleOf(".banner1"),
-		menu: styleOf(".menu"),
-		formTableTd: styleOf(".FormTable tbody td"),
-		formTableTh: styleOf(".FormTable th"),
-		inputOption: styleOf(".input_option"),
-		input3Table: styleOf(".input_3_table"),
-		buttonGen: styleOf(".button_gen"),
-		formfontdesc: styleOf(".formfontdesc"),
-		scrollWidth: document.documentElement.scrollWidth,
-		innerWidth: window.innerWidth
-	};
+	function rectOf(selector) {
+		var element = document.querySelector(selector);
+		if (!element) return null;
+		var rect = element.getBoundingClientRect();
+		return {width: rect.width, height: rect.height};
+	}
 
-	document.getElementById("result").textContent = JSON.stringify(data);
+	document.fonts.ready.then(function () {
+		var data = {
+			theme: document.documentElement.getAttribute("data-webui-theme"),
+			fontsCheck: document.fonts.check("13px Roboto"),
+			body: styleOf("body"),
+			content: styleOf(".content"),
+			banner: styleOf(".banner1"),
+			menu: styleOf(".menu"),
+			menuSetting: styleOf(".menu_Setting"),
+			menuSettingRect: rectOf(".menu_Setting"),
+			iconCheck: styleOf(".icon_check"),
+			iconCheckRect: rectOf(".icon_check"),
+			formTableTd: styleOf(".FormTable tbody td"),
+			formTableTh: styleOf(".FormTable th"),
+			inputOption: styleOf(".input_option"),
+			input3Table: styleOf(".input_3_table"),
+			buttonGen: styleOf(".button_gen"),
+			formfontdesc: styleOf(".formfontdesc"),
+			scrollWidth: document.documentElement.scrollWidth,
+			innerWidth: window.innerWidth
+		};
+
+		document.getElementById("result").textContent = JSON.stringify(data);
+	});
 })();
 </script>
 </body>

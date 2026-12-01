@@ -36,14 +36,14 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `state` | `state.js` markers, `_webuiThemeRequestedModern` prelude using `nvram_match("webui_theme_mode", "modern", "1")` wrapped in `String()` (never `nvram_get`, whose raw value can contain a backslash), block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
 | `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, < 40 KiB, `!important` audit |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `css/color-table.css`, or has a fallback; no ROG-only fonts. Prints `SKIP` while no modern CSS exists |
-| `icons` | `images/webui-modern/icons/*.svg` are valid XML, use `currentColor`, no scripts or external refs |
+| `icons` | `images/webui-modern/icons/*.svg`: at least 14 SVGs, valid XML, `viewBox="0 0 24 24"`, `currentColor`, each < 4 KiB, no scripts/external refs/`url()`. Every `.menu_*`/`css/icon.css` class that paints a background image must be covered by `webui-modern-icons.css` or listed in the `webui-icon-exempt:` vendor-logo comment; icon mask `url()` targets must resolve and sprite backgrounds are rejected |
 | `dict` | `dict-static` + `dict-pipeline` |
 | `dict-static` | All 25 `*.dict` files define the three theme keys with non-space values plus `Configuration_theme`, no duplicates or commented-out matches |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (25 dicts, new keys in `EN.dict`) plus a `gendict.pl` smoke test |
 | `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/invalid requests, boolean `requested`, link order, `document.write` vs `head.appendChild`, no `?v=` |
 | `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
 | `docs` | `docs/webui-theme-mode.md` exists and mentions `webui_theme_mode` and `nvram commit` |
-| `visual` | Headless-Chrome smoke test: renders `fixtures/shell.html` with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), the body font includes Roboto, `.input_option` is rounded, and nothing overflows at 1280px. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
+| `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, and nothing overflows at 1280px. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
 
 ## Expected red during the implementation tasks
 
@@ -58,10 +58,10 @@ The harness is written before the feature. Until the corresponding task lands:
 - `tokens` skips while no modern CSS exists; it is red once modern CSS uses
   variables that are not defined in the modern CSS or `css/color-table.css`
   and have no fallback.
-- `icons` is red until T6.
 - `docs` is red until T8.
-- `visual` passes on the fixture once T5 lands, and is skipped on machines
-  without a headless Chrome. It never gates builds on Chrome availability.
+- `visual` passes on the fixture once T5 lands (T6 adds the menu/status icon
+  assertions), and is skipped on machines without a headless Chrome. It never
+  gates builds on Chrome availability.
 
 ## Notes
 

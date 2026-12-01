@@ -13,6 +13,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 FIXTURE="$SCRIPT_DIR/fixtures/shell.html"
 ARTIFACTS="$SCRIPT_DIR/.artifacts"
 
@@ -40,12 +41,58 @@ fi
 
 mkdir -p "$ARTIFACTS"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/webui-theme-visual.XXXXXX")"
+server_pid=""
 cleanup() {
+	if [ -n "$server_pid" ]; then
+		kill "$server_pid" 2>/dev/null || true
+		wait "$server_pid" 2>/dev/null || true
+	fi
 	rm -rf "$tmp"
 }
 trap cleanup EXIT
 
-URL="file://$FIXTURE"
+# The fixture and its CSS use root-relative /www/, /images/ and /fonts/ URLs
+# (as served by the router), so serve a minimal document root over HTTP.
+# file:// would resolve them to the filesystem root, and the rest of the repo
+# must not be exposed to the browser.
+docroot="$tmp/docroot"
+mkdir -p "$docroot"
+cp "$FIXTURE" "$docroot/shell.html"
+ln -s "$ROOT/release/src/router/www" "$docroot/www"
+ln -s "$ROOT/release/src/router/www/images" "$docroot/images"
+ln -s "$ROOT/release/src/router/www/fonts" "$docroot/fonts"
+
+port_file="$tmp/port"
+python3 - "$docroot" "$port_file" > "$tmp/http.log" 2>&1 <<'PY' &
+import functools
+import http.server
+import socketserver
+import sys
+
+
+class Server(socketserver.TCPServer):
+    allow_reuse_address = True
+
+
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+with Server(("127.0.0.1", 0), handler) as httpd:
+    with open(sys.argv[2], "w", encoding="utf-8") as handle:
+        handle.write(str(httpd.server_address[1]))
+    httpd.serve_forever()
+PY
+server_pid=$!
+
+tries=0
+while [ ! -s "$port_file" ] && [ "$tries" -lt 50 ]; do
+	sleep 0.1
+	tries=$((tries + 1))
+done
+if [ ! -s "$port_file" ]; then
+	echo "FAIL visual: local fixture server did not start"
+	exit 1
+fi
+port="$(cat "$port_file")"
+URL="http://127.0.0.1:$port/shell.html"
 
 chrome_common() {
 	"$CHROME" \
@@ -162,6 +209,26 @@ def background_of(entry):
     return (entry or {}).get("backgroundImage", "")
 
 
+def mask_of(entry):
+    entry = entry or {}
+    return f"{entry.get('maskImage', '')} {entry.get('webkitMaskImage', '')}"
+
+
+def rect_is_visible(entry):
+    entry = entry or {}
+    width = entry.get("width") or 0
+    height = entry.get("height") or 0
+    return width > 0 and height > 0
+
+
+def is_transparent(value):
+    try:
+        _channels, alpha = parse_rgb(value)
+    except ValueError:
+        return True
+    return alpha == 0
+
+
 def differs(left, right):
     keys = ("backgroundColor", "backgroundImage", "borderRadius", "color")
     return any((left or {}).get(key) != (right or {}).get(key) for key in keys)
@@ -179,6 +246,15 @@ expect(
 expect(
     "title_bg.png" in background_of(legacy.get("banner")),
     f"legacy .banner1 background-image lost title_bg.png: {background_of(legacy.get('banner'))!r}",
+)
+expect(
+    "icon_menues.png" in background_of(legacy.get("menuSetting")),
+    f"legacy .menu_Setting background-image lost icon_menues.png: "
+    f"{background_of(legacy.get('menuSetting'))!r}",
+)
+expect(
+    background_of(legacy.get("iconCheck")) not in ("", "none"),
+    f"legacy .icon_check has no background-image: {background_of(legacy.get('iconCheck'))!r}",
 )
 
 # Modern shell replaces the textures and repaints the surfaces.
@@ -213,6 +289,53 @@ expect(
     "roboto" in ((modern.get("body") or {}).get("fontFamily") or "").lower(),
     f"modern body font-family does not include Roboto: {(modern.get('body') or {}).get('fontFamily')!r}",
 )
+expect(
+    modern.get("fontsCheck") is True,
+    f"modern fixture did not load Roboto via /fonts/: fontsCheck={modern.get('fontsCheck')!r}",
+)
+
+# Modern icons must be mask-based, inherit the text colour and stay visible.
+modern_menu = modern.get("menuSetting") or {}
+modern_menu_mask = mask_of(modern_menu)
+expect(
+    background_of(modern_menu) == "none",
+    f"modern .menu_Setting still paints a sprite background: {background_of(modern_menu)!r}",
+)
+expect(
+    "gear.svg" in modern_menu_mask,
+    f"modern .menu_Setting mask does not reference gear.svg: {modern_menu_mask!r}",
+)
+expect(
+    not is_transparent(modern_menu.get("backgroundColor", "")),
+    f"modern .menu_Setting background-color is transparent: {modern_menu.get('backgroundColor')!r}",
+)
+expect(
+    rect_is_visible(modern.get("menuSettingRect")),
+    f"modern .menu_Setting has no rendered box: {modern.get('menuSettingRect')!r}",
+)
+expect(
+    modern_menu_mask.strip() not in ("", "none"),
+    "modern .menu_Setting has an empty mask-image",
+)
+
+modern_check = modern.get("iconCheck") or {}
+modern_check_mask = mask_of(modern_check)
+expect(
+    background_of(modern_check) == "none",
+    f"modern .icon_check still paints a sprite background: {background_of(modern_check)!r}",
+)
+expect(
+    "check.svg" in modern_check_mask,
+    f"modern .icon_check mask does not reference check.svg: {modern_check_mask!r}",
+)
+expect(
+    not is_transparent(modern_check.get("backgroundColor", "")),
+    f"modern .icon_check background-color is transparent: {modern_check.get('backgroundColor')!r}",
+)
+expect(
+    rect_is_visible(modern.get("iconCheckRect")),
+    f"modern .icon_check has no rendered box: {modern.get('iconCheckRect')!r}",
+)
 
 try:
     ratio = contrast_ratio(
@@ -243,7 +366,9 @@ if problems:
 
 print(
     "PASS visual: legacy textures intact; modern shell flat, dark, readable "
-    f"({ratio:.1f}:1 body contrast), no horizontal overflow at 1280px"
+    f"({ratio:.1f}:1 body contrast), Roboto loaded from /fonts/, "
+    "text-coloured mask icons render (menu gear, status check), "
+    "no horizontal overflow at 1280px"
 )
 PY
 status=$?

@@ -1,5 +1,356 @@
 /* webui-modern-icons.css
  * Phase 1 modern icon pack layer. Loaded by state.js only when
- * html[data-webui-theme="modern"] is set. Rules must stay scoped to
- * html[data-webui-theme="modern"].
+ * html[data-webui-theme="modern"] is set. Every rule is scoped to that
+ * attribute so legacy/Rog/TUF/UI4 pages keep the shipped sprite icons.
+ *
+ * Technique: the SVG is used as a mask, so the glyph is painted with the
+ * modern text colour (--wm-text) and follows the theme without a second
+ * colour variant. Background images from index_style.css/icon.css are set
+ * to none; mask assets live in images/webui-modern/icons/.
+ *
+ * Mapping (icon -> selectors):
+ *   dashboard.svg -> .menu_Index .menu_APP .menu_Sysinfo .menu_QIS .menu_NewDashboard
+ *   wifi.svg      -> .menu_Wireless .menu_GuestNetwork .menu_AiMesh
+ *   shield.svg    -> .menu_AiProtection .menu_AccessControl .menu_ParentalControl .menu_Firewall
+ *   gauge.svg     -> .menu_QoS .menu_BandwidthMonitor .menu_UU .menu_TrafficAnalyzer
+ *   globe.svg     -> .menu_WAN .menu_IPv6 .menu_NekworkTool .menu_OpenNAT
+ *   network.svg   -> .menu_LAN .menu_VLAN
+ *   key.svg       -> .menu_VPN .menu_PermissionManagement
+ *   gear.svg      -> .menu_Setting
+ *   document.svg  -> .menu_Log .menu_Report .menu_SMS
+ *   cloud.svg     -> .menu_AiCloud
+ *   gamepad.svg   -> .menu_GameBoost
+ *   plug.svg      -> .menu_Alexa_IFTTT
+ *   check.svg     -> .icon_check
+ *   cancel.svg    -> .icon_cancel
+ *   plus.svg      -> .add_enable
+ *   minus.svg     -> .add_disable
+ *   trash.svg     -> .remove
+ *   eye.svg       -> .icon_eye_open
+ *   eye-off.svg   -> .icon_eye_close
+ *
+ * Vendor/brand logos are intentionally not replaced:
+ * webui-icon-exempt: .menu_TencentAcceleration (vendor logo)
  */
+
+/* ------------------------------------------------------------------ menu */
+
+html[data-webui-theme="modern"] .menu_Index,
+html[data-webui-theme="modern"] .menu_APP,
+html[data-webui-theme="modern"] .menu_Sysinfo,
+html[data-webui-theme="modern"] .menu_QIS,
+html[data-webui-theme="modern"] .menu_NewDashboard {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/dashboard.svg");
+	mask-image: url("/images/webui-modern/icons/dashboard.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_Wireless,
+html[data-webui-theme="modern"] .menu_GuestNetwork,
+html[data-webui-theme="modern"] .menu_AiMesh {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/wifi.svg");
+	mask-image: url("/images/webui-modern/icons/wifi.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_AiProtection,
+html[data-webui-theme="modern"] .menu_AccessControl,
+html[data-webui-theme="modern"] .menu_ParentalControl,
+html[data-webui-theme="modern"] .menu_Firewall {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/shield.svg");
+	mask-image: url("/images/webui-modern/icons/shield.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_QoS,
+html[data-webui-theme="modern"] .menu_BandwidthMonitor,
+html[data-webui-theme="modern"] .menu_UU,
+html[data-webui-theme="modern"] .menu_TrafficAnalyzer {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/gauge.svg");
+	mask-image: url("/images/webui-modern/icons/gauge.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_WAN,
+html[data-webui-theme="modern"] .menu_IPv6,
+html[data-webui-theme="modern"] .menu_NekworkTool,
+html[data-webui-theme="modern"] .menu_OpenNAT {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/globe.svg");
+	mask-image: url("/images/webui-modern/icons/globe.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_LAN,
+html[data-webui-theme="modern"] .menu_VLAN {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/network.svg");
+	mask-image: url("/images/webui-modern/icons/network.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_VPN,
+html[data-webui-theme="modern"] .menu_PermissionManagement {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/key.svg");
+	mask-image: url("/images/webui-modern/icons/key.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_Setting {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/gear.svg");
+	mask-image: url("/images/webui-modern/icons/gear.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_Log,
+html[data-webui-theme="modern"] .menu_Report,
+html[data-webui-theme="modern"] .menu_SMS {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/document.svg");
+	mask-image: url("/images/webui-modern/icons/document.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_AiCloud {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/cloud.svg");
+	mask-image: url("/images/webui-modern/icons/cloud.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_GameBoost {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/gamepad.svg");
+	mask-image: url("/images/webui-modern/icons/gamepad.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+html[data-webui-theme="modern"] .menu_Alexa_IFTTT {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/plug.svg");
+	mask-image: url("/images/webui-modern/icons/plug.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 22px 22px;
+	mask-size: 22px 22px;
+}
+
+/* ---------------------------------------------------------------- states */
+
+html[data-webui-theme="modern"] .icon_check,
+html[data-webui-theme="modern"] .FormTable td span.icon_check,
+html[data-webui-theme="modern"] .FormTable_table td span.icon_check {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/check.svg");
+	mask-image: url("/images/webui-modern/icons/check.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 16px 16px;
+	mask-size: 16px 16px;
+}
+
+html[data-webui-theme="modern"] .icon_cancel,
+html[data-webui-theme="modern"] .FormTable td span.icon_cancel,
+html[data-webui-theme="modern"] .FormTable_table td span.icon_cancel {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/cancel.svg");
+	mask-image: url("/images/webui-modern/icons/cancel.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 16px 16px;
+	mask-size: 16px 16px;
+}
+
+html[data-webui-theme="modern"] .add_enable,
+html[data-webui-theme="modern"] .FormTable td span.add_enable,
+html[data-webui-theme="modern"] .FormTable_table td span.add_enable {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/plus.svg");
+	mask-image: url("/images/webui-modern/icons/plus.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 18px 18px;
+	mask-size: 18px 18px;
+}
+
+html[data-webui-theme="modern"] .add_disable,
+html[data-webui-theme="modern"] .FormTable td span.add_disable,
+html[data-webui-theme="modern"] .FormTable_table td span.add_disable {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/minus.svg");
+	mask-image: url("/images/webui-modern/icons/minus.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 18px 18px;
+	mask-size: 18px 18px;
+}
+
+html[data-webui-theme="modern"] .remove,
+html[data-webui-theme="modern"] .FormTable td span.remove,
+html[data-webui-theme="modern"] .FormTable_table td span.remove {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/trash.svg");
+	mask-image: url("/images/webui-modern/icons/trash.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 18px 18px;
+	mask-size: 18px 18px;
+}
+
+html[data-webui-theme="modern"] .icon_eye_open,
+html[data-webui-theme="modern"] .FormTable td span.icon_eye_open,
+html[data-webui-theme="modern"] .FormTable_table td span.icon_eye_open {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/eye.svg");
+	mask-image: url("/images/webui-modern/icons/eye.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 20px 20px;
+	mask-size: 20px 20px;
+}
+
+html[data-webui-theme="modern"] .icon_eye_close,
+html[data-webui-theme="modern"] .FormTable td span.icon_eye_close,
+html[data-webui-theme="modern"] .FormTable_table td span.icon_eye_close {
+	background-image: none;
+	background-color: var(--wm-text, #fff);
+	background-repeat: no-repeat;
+	background-position: center;
+	-webkit-mask-image: url("/images/webui-modern/icons/eye-off.svg");
+	mask-image: url("/images/webui-modern/icons/eye-off.svg");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 20px 20px;
+	mask-size: 20px 20px;
+}

@@ -25,6 +25,11 @@ MODERN_FILES = (
     "webui-modern-pages.css",
 )
 ICON_DIR = WWW / "images/webui-modern/icons"
+ICON_CSS = MODERN_DIR / "webui-modern-icons.css"
+LEGACY_ICON_CSS = WWW / "css/icon.css"
+LEGACY_INDEX_CSS = WWW / "index_style.css"
+MIN_ICONS = 14
+MAX_ICON_BYTES = 4096
 TOKEN_FILES = (WWW / "css/color-table.css",)
 STATE = WWW / "state.js"
 DEFAULTS = ROOT / "release/src/router/shared/defaults.c"
@@ -924,24 +929,79 @@ def check_dicts():
 # ---------------------------------------------------------------------------
 
 
+def iter_loose_style_rules(text):
+    """Yield (selector, body) for style rules, including block at-rules.
+
+    index_style.css uses @-moz-document, which the strict parse_rules() helper
+    rejects.  This scanner only needs the inner style rules, so at-rule blocks
+    are simply skipped.
+    """
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", text):
+        selector = match.group(1).strip()
+        if not selector or selector.startswith("@"):
+            continue
+        yield selector, match.group(2)
+
+
+def image_icon_classes(path, prefix=""):
+    """Map class -> selector for rules that paint a background image."""
+    text = strip_comments(read_text(path))
+    classes = {}
+    for selector, body in iter_loose_style_rules(text):
+        lowered = body.lower()
+        if "url(" not in lowered:
+            continue
+        if not re.search(r"background(?:-image)?\s*:", lowered):
+            continue
+        for name in re.findall(r"\.([A-Za-z_][\w-]*)", selector):
+            if prefix and not name.startswith(prefix):
+                continue
+            classes.setdefault(name, selector.strip())
+    return classes
+
+
+def modern_icon_classes(path):
+    """Return (raw text, parsed rules, selectors' class names)."""
+    raw = read_text(path)
+    code = strip_comments(raw)
+    structure = neutralize_data_urls(code)
+    rules = parse_rules(structure)
+    classes = set()
+    for rule in rules:
+        for selector in split_selector_list(rule["selector"]):
+            classes.update(re.findall(r"\.([A-Za-z_][\w-]*)", selector))
+    return raw, rules, classes
+
+
 def check_icons():
     if not ICON_DIR.is_dir():
         report("icons", [f"missing {rel(ICON_DIR)}/ (expected before T6)"], "")
         return
 
     svgs = sorted(ICON_DIR.glob("*.svg"))
-    if not svgs:
-        report("icons", [f"{rel(ICON_DIR)}/ contains no *.svg files (expected before T6)"], "")
-        return
-
     problems = []
+    if len(svgs) < MIN_ICONS:
+        problems.append(
+            f"{rel(ICON_DIR)}/ has {len(svgs)} SVGs; at least {MIN_ICONS} are required"
+        )
+
     for path in svgs:
+        size = path.stat().st_size
+        if size >= MAX_ICON_BYTES:
+            problems.append(f"{rel(path)}: {size} bytes; keep each icon under {MAX_ICON_BYTES}")
         text = read_text(path)
         try:
-            ET.fromstring(text)
+            root = ET.fromstring(text)
         except ET.ParseError as error:
             problems.append(f"{rel(path)}: invalid XML: {error}")
             continue
+        tag = root.tag.rsplit("}", 1)[-1].lower()
+        if tag != "svg":
+            problems.append(f"{rel(path)}: root element is <{tag}>, not <svg>")
+        if root.attrib.get("viewBox") != "0 0 24 24":
+            problems.append(
+                f'{rel(path)}: viewBox is {root.attrib.get("viewBox")!r}; expected "0 0 24 24"'
+            )
         if "currentColor" not in text:
             problems.append(f"{rel(path)}: does not use currentColor")
         lowered = text.lower()
@@ -949,8 +1009,99 @@ def check_icons():
             problems.append(f"{rel(path)}: contains a script or javascript: reference")
         if re.search(r'(?:href|src)\s*=\s*["\']\s*(?:https?:)?//', text, re.I):
             problems.append(f"{rel(path)}: contains an external href/src reference")
+        if "url(" in lowered:
+            problems.append(f"{rel(path)}: contains a url() reference; icons must be self-contained")
 
-    report("icons", problems, f"{len(svgs)} SVGs valid, use currentColor, no scripts/external refs")
+    if not ICON_CSS.is_file():
+        problems.append(f"missing {rel(ICON_CSS)}")
+        report("icons", problems, "")
+        return
+
+    try:
+        raw, rules, modern_classes = modern_icon_classes(ICON_CSS)
+    except CheckError as error:
+        problems.append(f"{rel(ICON_CSS)}: {error}")
+        report("icons", problems, "")
+        return
+
+    exempt = set()
+    for match in re.finditer(r"webui-icon-exempt\s*:\s*([^\n]*)", raw):
+        exempt.update(re.findall(r"\.([A-Za-z_][\w-]*)", match.group(1)))
+
+    # index_style.css paints the menu sprites, css/icon.css the check/cancel/
+    # eye/add/remove glyphs.  Every class with a background image must either
+    # be replaced here or be listed in the documented exemption comment.
+    legacy = {}
+    for path, prefix, label in (
+        (LEGACY_INDEX_CSS, "menu_", "index_style.css"),
+        (LEGACY_ICON_CSS, "", "css/icon.css"),
+    ):
+        try:
+            for name, selector in image_icon_classes(path, prefix).items():
+                legacy.setdefault(name, (label, selector))
+        except CheckError as error:
+            problems.append(f"{rel(path)}: {error}")
+
+    for name in sorted(legacy):
+        if name in modern_classes or name in exempt:
+            continue
+        label, selector = legacy[name]
+        problems.append(
+            f"{label}: {selector} (class .{name}) is not covered by "
+            "webui-modern-icons.css and is not in the webui-icon-exempt list"
+        )
+
+    for name in sorted(exempt - set(legacy)):
+        problems.append(
+            f"webui-icon-exempt lists .{name}, but no legacy rule paints a background image for it"
+        )
+
+    # Every icon mask target used by the modern layer must exist.
+    icon_urls = 0
+    for path in sorted(MODERN_DIR.glob("*.css")):
+        try:
+            code = strip_comments(read_text(path))
+        except CheckError as error:
+            problems.append(f"{rel(path)}: {error}")
+            continue
+        for _start, _end, target in iter_urls(code):
+            if not target.startswith("/images/webui-modern/icons/"):
+                continue
+            icon_urls += 1
+            resolved = WWW / target.lstrip("/")
+            if not resolved.is_file():
+                problems.append(f"{rel(path)}: icon mask target not found: {target!r}")
+
+    if icon_urls == 0:
+        problems.append("no /images/webui-modern/icons/*.svg mask targets are referenced")
+
+    # The modern icon layer must mask, never re-use a sprite background.
+    for rule in rules:
+        for match in re.finditer(
+            r"(?:^|;)\s*(background(?:-image)?)\s*:\s*([^;}]*)", rule["body"], re.I
+        ):
+            prop = match.group(1).lower()
+            value = match.group(2).strip()
+            if "url(" in value.lower():
+                problems.append(
+                    f"{rel(ICON_CSS)}:{rule['line']}: {prop} uses a sprite/url(); "
+                    "modern icons must use mask-image with background-image: none"
+                )
+            elif prop == "background-image" and re.sub(
+                r"\s*!important\s*$", "", value, flags=re.I
+            ).strip().lower() != "none":
+                problems.append(
+                    f"{rel(ICON_CSS)}:{rule['line']}: background-image is {value!r}; "
+                    "expected none"
+                )
+
+    report(
+        "icons",
+        problems,
+        f"{len(svgs)} SVGs valid (24x24, currentColor, <4 KiB, no scripts/external refs), "
+        f"{len(legacy)} legacy icon classes covered ({len(exempt)} exempt), "
+        f"{icon_urls} mask url() targets resolve",
+    )
 
 
 # ---------------------------------------------------------------------------
