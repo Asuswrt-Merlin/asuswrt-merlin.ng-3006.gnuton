@@ -39,7 +39,7 @@ EXPECTED_DICTS = 25
 SCOPE = 'html[data-webui-theme="modern"]'
 ALL_CHECKS = ("nvram", "asp", "state", "css", "tokens", "icons", "dict-static")
 FORBIDDEN_CSS = ("@import", "http://", "https://", "javascript:", "expression(", "behavior:")
-SIZE_BUDGET = 40960
+SIZE_BUDGET = 49152
 FAILURES = 0
 
 
@@ -444,6 +444,22 @@ def load_css():
         if not split or "box-sizing: border-box" not in split.group(1):
             result["problems"].append(
                 ".menu_Split must use box-sizing: border-box"
+            )
+        if ".modern_switch" not in base:
+            result["problems"].append(
+                "modern switch styles are missing from webui-modern.css"
+            )
+
+    switch_path = WWW / "switcherplugin/jquery.iphone-switch.js"
+    if switch_path.is_file():
+        switch = read_text(switch_path)
+        if 'window.webuiTheme && window.webuiTheme.mode === "modern"' not in switch:
+            result["problems"].append(
+                "jquery.iphone-switch.js is missing the modern-mode branch"
+            )
+        if ".modern_switch" not in switch:
+            result["problems"].append(
+                "jquery.iphone-switch.js does not render .modern_switch"
             )
 
     return result

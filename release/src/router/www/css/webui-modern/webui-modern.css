@@ -415,6 +415,15 @@ html[data-webui-theme="modern"] input[type="radio"] {
 	accent-color: var(--wm-accent);
 }
 
+/* --------------------------------------------------------------- switches */
+
+/* jquery.iphone-switch.js renders this instead of the legacy PNG sprite. */
+html[data-webui-theme="modern"] .modern_switch{display:inline-flex;align-items:center;width:52px;height:28px;padding:3px;box-sizing:border-box;border:1px solid var(--wm-border-strong);border-radius:999px;background-color:var(--wm-surface-raised);cursor:pointer;transition:background-color .15s ease,border-color .15s ease;vertical-align:middle}
+html[data-webui-theme="modern"] .modern_switch.is-on{background-color:var(--wm-accent-strong);border-color:var(--wm-accent-strong)}
+html[data-webui-theme="modern"] .modern_switch:focus-visible{box-shadow:var(--wm-focus-ring);outline:none}
+html[data-webui-theme="modern"] .modern_switch_knob{width:22px;height:22px;border-radius:50%;background-color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transform:translateX(0);transition:transform .15s ease}
+html[data-webui-theme="modern"] .modern_switch.is-on .modern_switch_knob{transform:translateX(24px)}
+
 /* --------------------------------------------------------------- buttons */
 
 html[data-webui-theme="modern"] .button_gen,

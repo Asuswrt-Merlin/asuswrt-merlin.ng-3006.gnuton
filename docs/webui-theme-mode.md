@@ -129,6 +129,7 @@ Notes:
 | AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
 | AiProtection home cards | Partial | `.block_bg` surface and inline description text; iphoneSwitch artwork and page icons remain legacy |
 | Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; GS aliases are mapped; secondary entries may share a family icon |
+| iphoneSwitch toggles | Modern | `jquery.iphone-switch.js` renders `.modern_switch` in modern mode; legacy/ROG/TUF keep the PNG sprite |
 | Menu/tab navigation | Modern (all modes) | Targets moved from `title` to `data-url`; internal `.asp` filenames no longer appear as browser tooltips |
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
 | VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
@@ -174,15 +175,15 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 19,184 bytes (~19 KiB) |
+| `webui-modern.css` | 20,235 bytes (~20 KiB) |
 | `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
 | `webui-modern-pages.css` | 13,067 bytes (~13 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **39,657 bytes (~39 KiB)** |
-| **Total added in modern mode** | **152,646 bytes (~149 KiB)** |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **40,708 bytes (~40 KiB)** |
+| **Total added in modern mode** | **153,697 bytes (~150 KiB)** |
 
-The layer is under the 40 KiB (40,960 byte) budget enforced by the CSS check.
-Current headroom is about 1.3 KiB; trim or deliberately raise the budget before
-adding more page rules. There is no new JavaScript request: `state.js` is already loaded by admin pages
+The layer is under the 48 KiB (49,152 byte) Phase 2 budget enforced by the CSS
+check. Current headroom is about 8 KiB for the remaining Phase 2 page rules.
+There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
 modern content.
@@ -292,8 +293,8 @@ checks.
   `webui-modern.css` map to `color-table.css` tokens and carry plain
   fallbacks. Use `var(--wm-surface, #1C1C1E)` or a token with a fallback such
   as `var(--neutral-110, #1C1C1E)`. Do not hard-code a parallel colour set.
-- **Keep the layer under 40 KiB.** The three `webui-modern-*` files together
-  must stay below 40,960 bytes; the CSS check reports the exact size and fails
+- **Keep the layer under 48 KiB.** The three `webui-modern-*` files together
+  must stay below 49,152 bytes; the CSS check reports the exact size and fails
   at or above it.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification
@@ -332,8 +333,8 @@ Phase 1 limitations:
   device-map sprite icons still use their legacy artwork.
 - System Log gets the base layer only. VPN status and the IPv6 empty state
   need a real-configuration check before they are claimed as covered.
-- AiProtection/Parental Controls still use the legacy iphoneSwitch PNG
-  sprites; only their surfaces and hint text are recoloured.
+- Modern mode uses the CSS `modern_switch`; legacy/ROG/TUF builds keep the
+  original iphoneSwitch PNG sprite.
 - The Parental Controls client table is still a single tall row in Phase 1;
   the layout refactor is Phase 2.
 - Footer links and header branding still use their inline legacy layout.
