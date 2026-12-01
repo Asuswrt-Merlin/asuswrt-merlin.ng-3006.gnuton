@@ -2,10 +2,12 @@
 #
 # Headless visual smoke test for the Legacy/Modern Web UI theme.
 #
-# Renders tests/webui-theme/fixtures/shell.html twice (legacy baseline and
-# ?theme=modern), reads the computed-style JSON written by the fixture, and
-# asserts that the modern layer actually replaces the legacy shell textures
-# without breaking readability or the 998px layout.
+# Renders two fixtures twice each (legacy baseline and ?theme=modern), reads
+# the computed-style JSON written by each fixture, and asserts that:
+#   - shell.html: the modern layer replaces the legacy shell textures without
+#     breaking readability or the 998px layout.
+#   - pages.html: the device-map light cascade (Network Map/AiMesh/QoS) and the
+#     System theme row stay dark and readable on top of the existing shell.
 #
 # Chrome is optional: without it the check prints SKIP and exits 0 so the
 # rest of run.sh still works on build machines.
@@ -14,7 +16,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-FIXTURE="$SCRIPT_DIR/fixtures/shell.html"
+FIXTURES=(shell pages)
 ARTIFACTS="$SCRIPT_DIR/.artifacts"
 
 find_chrome() {
@@ -34,10 +36,12 @@ if [ -z "$CHROME" ]; then
 	exit 0
 fi
 
-if [ ! -f "$FIXTURE" ]; then
-	echo "FAIL visual: missing fixture $FIXTURE"
-	exit 1
-fi
+for fixture in "${FIXTURES[@]}"; do
+	if [ ! -f "$SCRIPT_DIR/fixtures/$fixture.html" ]; then
+		echo "FAIL visual: missing fixture $SCRIPT_DIR/fixtures/$fixture.html"
+		exit 1
+	fi
+done
 
 mkdir -p "$ARTIFACTS"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/webui-theme-visual.XXXXXX")"
@@ -57,7 +61,9 @@ trap cleanup EXIT
 # must not be exposed to the browser.
 docroot="$tmp/docroot"
 mkdir -p "$docroot"
-cp "$FIXTURE" "$docroot/shell.html"
+for fixture in "${FIXTURES[@]}"; do
+	cp "$SCRIPT_DIR/fixtures/$fixture.html" "$docroot/$fixture.html"
+done
 ln -s "$ROOT/release/src/router/www" "$docroot/www"
 ln -s "$ROOT/release/src/router/www/images" "$docroot/images"
 ln -s "$ROOT/release/src/router/www/fonts" "$docroot/fonts"
@@ -92,7 +98,7 @@ if [ ! -s "$port_file" ]; then
 	exit 1
 fi
 port="$(cat "$port_file")"
-URL="http://127.0.0.1:$port/shell.html"
+URL_BASE="http://127.0.0.1:$port"
 
 chrome_common() {
 	"$CHROME" \
@@ -108,42 +114,60 @@ chrome_common() {
 }
 
 dump_theme() {
-	local theme="$1"
-	local output="$2"
-	chrome_common --window-size=1280,1200 --dump-dom "$URL?theme=$theme" \
-		> "$output" 2> "$tmp/$theme-dom.log"
+	local fixture="$1"
+	local theme="$2"
+	local output="$3"
+	chrome_common --window-size=1280,1200 --dump-dom "$URL_BASE/$fixture.html?theme=$theme" \
+		> "$output" 2> "$tmp/$fixture-$theme-dom.log"
 }
 
 shoot_theme() {
-	local theme="$1"
-	local size="$2"
-	local name="$3"
+	local fixture="$1"
+	local theme="$2"
+	local size="$3"
+	local name="$4"
 	chrome_common --window-size="$size" --screenshot="$ARTIFACTS/$name.png" \
-		"$URL?theme=$theme" > /dev/null 2> "$tmp/$name-shot.log"
+		"$URL_BASE/$fixture.html?theme=$theme" > /dev/null 2> "$tmp/$name-shot.log"
 	[ -s "$ARTIFACTS/$name.png" ]
 }
 
-if ! dump_theme legacy "$tmp/legacy.html"; then
-	echo "FAIL visual: headless Chrome could not render the legacy fixture"
+if ! dump_theme shell legacy "$tmp/shell-legacy.html"; then
+	echo "FAIL visual: headless Chrome could not render the legacy shell fixture"
 	exit 1
 fi
-if ! dump_theme modern "$tmp/modern.html"; then
-	echo "FAIL visual: headless Chrome could not render the modern fixture"
+if ! dump_theme shell modern "$tmp/shell-modern.html"; then
+	echo "FAIL visual: headless Chrome could not render the modern shell fixture"
+	exit 1
+fi
+if ! dump_theme pages legacy "$tmp/pages-legacy.html"; then
+	echo "FAIL visual: headless Chrome could not render the legacy pages fixture"
+	exit 1
+fi
+if ! dump_theme pages modern "$tmp/pages-modern.html"; then
+	echo "FAIL visual: headless Chrome could not render the modern pages fixture"
 	exit 1
 fi
 
 # Screenshots are captured before the assertions so a failing check still
 # leaves a legacy/modern pair to inspect.
-if ! shoot_theme legacy 1280,1200 legacy-1280; then
+if ! shoot_theme shell legacy 1280,1200 legacy-1280; then
 	echo "FAIL visual: could not write the legacy screenshot"
 	exit 1
 fi
-if ! shoot_theme modern 1280,1200 modern-1280; then
+if ! shoot_theme shell modern 1280,1200 modern-1280; then
 	echo "FAIL visual: could not write the modern screenshot"
 	exit 1
 fi
-if ! shoot_theme modern 1024,1200 modern-1024; then
+if ! shoot_theme shell modern 1024,1200 modern-1024; then
 	echo "FAIL visual: could not write the modern 1024px screenshot"
+	exit 1
+fi
+if ! shoot_theme pages legacy 1280,1200 pages-legacy-1280; then
+	echo "FAIL visual: could not write the legacy pages screenshot"
+	exit 1
+fi
+if ! shoot_theme pages modern 1280,1200 pages-modern-1280; then
+	echo "FAIL visual: could not write the modern pages screenshot"
 	exit 1
 fi
 
@@ -151,8 +175,11 @@ echo "INFO visual: screenshots:"
 echo "INFO visual:   $ARTIFACTS/legacy-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-1024.png"
+echo "INFO visual:   $ARTIFACTS/pages-legacy-1280.png"
+echo "INFO visual:   $ARTIFACTS/pages-modern-1280.png"
 
-python3 - "$tmp/legacy.html" "$tmp/modern.html" <<'PY'
+python3 - "$tmp/shell-legacy.html" "$tmp/shell-modern.html" \
+	"$tmp/pages-legacy.html" "$tmp/pages-modern.html" <<'PY'
 import html
 import json
 import re
@@ -234,8 +261,47 @@ def differs(left, right):
     return any((left or {}).get(key) != (right or {}).get(key) for key in keys)
 
 
+def brightness(value):
+    """0-1 perceived brightness (mean sRGB channel).
+
+    WCAG relative luminance under-reports saturated pastels: the legacy
+    device-map #759bae reads as a light surface (brightness 0.58) but has a
+    relative luminance of 0.30.  Surface light/dark checks use brightness;
+    text readability still uses the WCAG contrast ratio below.
+    """
+    channels, _alpha = parse_rgb(value)
+    return sum(channels) / 3.0 / 255.0
+
+
+def entry_contrast(entry):
+    entry = entry or {}
+    background = entry.get("bg") or entry.get("backgroundColor") or ""
+    try:
+        return contrast_ratio(entry.get("color", ""), background)
+    except ValueError:
+        return None
+
+
+def entry_brightness(entry):
+    entry = entry or {}
+    try:
+        return brightness(entry.get("bg") or entry.get("backgroundColor") or "")
+    except ValueError:
+        return None
+
+
+def colour_channels(entry):
+    try:
+        channels, _alpha = parse_rgb((entry or {}).get("color", ""))
+    except ValueError:
+        return None
+    return channels
+
+
 legacy = load(sys.argv[1])
 modern = load(sys.argv[2])
+pages_legacy = load(sys.argv[3])
+pages_modern = load(sys.argv[4])
 
 # Legacy baseline must still be the shipped texture-based shell.
 expect(legacy.get("theme") is None, "legacy fixture unexpectedly has data-webui-theme")
@@ -359,15 +425,200 @@ if isinstance(scroll_width, int) and isinstance(inner_width, int):
         f"modern shell overflows at 1280px: scrollWidth={scroll_width} innerWidth={inner_width}",
     )
 
+# --------------------------------------------------------------- pages.html
+# The legacy device-map.css cascade is still the light pastel table styling.
+expect(pages_legacy.get("theme") is None, "legacy pages fixture unexpectedly has data-webui-theme")
+for _key, _label in (
+    ("tbg", ".tbg"),
+    ("topMessage", ".top-messgae"),
+    ("title1", ".title1"),
+):
+    _value = entry_brightness(pages_legacy.get(_key))
+    expect(
+        _value is not None and _value > 0.4,
+        f"legacy {_label} background is not light: brightness={_value!r}",
+    )
+expect(
+    "title-bg.gif" in background_of(pages_legacy.get("title1")),
+    f"legacy .title1 lost title-bg.gif: {background_of(pages_legacy.get('title1'))!r}",
+)
+
+# Modern repaints every light device-map surface on a dark background.
+expect(pages_modern.get("theme") == "modern", "modern pages fixture is missing data-webui-theme=modern")
+for _key, _label in (
+    ("tbg", ".tbg"),
+    ("tbg1", ".tbg1"),
+    ("tbg2", ".tbg2"),
+    ("tbg3", ".tbg3"),
+    ("topMessage", ".top-messgae"),
+    ("title1", ".title1"),
+    ("status", ".status"),
+):
+    _value = entry_brightness(pages_modern.get(_key))
+    expect(
+        _value is not None and _value < 0.35,
+        f"modern {_label} background is not dark: brightness={_value!r}",
+    )
+expect(
+    background_of(pages_modern.get("title1")) == "none",
+    f"modern .title1 still paints title-bg.gif: {background_of(pages_modern.get('title1'))!r}",
+)
+
+# Normal text must reach WCAG AA on its real (effective) background.
+for _key, _label in (
+    ("tbg", ".tbg"),
+    ("tbg1", ".tbg1"),
+    ("topMessage", ".top-messgae"),
+    ("title1", ".title1"),
+    ("status", ".status"),
+    ("text", ".text"),
+    ("blockBg", ".block_bg"),
+    ("formTable", ".FormTable"),
+):
+    _ratio = entry_contrast(pages_modern.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"modern {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+
+# Green/red status text stays semantic and legible (AA large threshold).
+for _key, _label in (("tbg2", ".tbg2"), ("tbg3", ".tbg3")):
+    _ratio = entry_contrast(pages_modern.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 3.5,
+        f"modern {_label} status contrast is {_ratio!r} (need >= 3.5:1)",
+    )
+_green = colour_channels(pages_modern.get("tbg2"))
+expect(
+    _green is not None and _green[1] == max(_green) and max(_green) - min(_green) >= 40,
+    f"modern .tbg2 is no longer green: {_green!r}",
+)
+_red = colour_channels(pages_modern.get("tbg3"))
+expect(
+    _red is not None and _red[0] == max(_red) and max(_red) - min(_red) >= 40,
+    f"modern .tbg3 is no longer red: {_red!r}",
+)
+
+# The legacy light .input/.button controls are replaced and readable.
+for _key, _label in (("input", ".input"), ("button", ".button")):
+    expect(
+        differs(pages_modern.get(_key), pages_legacy.get(_key)),
+        f"modern {_label} looks identical to legacy",
+    )
+    _ratio = entry_contrast(pages_modern.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"modern {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+
+# Network Map / AiMesh band chip: legacy is the bright cyan block.
+_band_legacy = entry_brightness(pages_legacy.get("bandBlock"))
+expect(
+    _band_legacy is not None and _band_legacy > 0.5,
+    f"legacy .band_block is not the bright cyan chip: brightness={_band_legacy!r}",
+)
+# Modern turns it into a dark chip with an accent ring, readable inner label
+# even though the page JS writes style="color:#000" on the span.
+_band_modern = entry_brightness(pages_modern.get("bandBlock"))
+expect(
+    _band_modern is not None and _band_modern < 0.35,
+    f"modern .band_block is not dark: brightness={_band_modern!r}",
+)
+expect(
+    differs(pages_modern.get("bandBlock"), pages_legacy.get("bandBlock")),
+    "modern .band_block looks identical to legacy",
+)
+_band_ratio = entry_contrast(pages_modern.get("bandBlockText"))
+expect(
+    _band_ratio is not None and _band_ratio >= 4.5,
+    f"modern .band_block text contrast is {_band_ratio!r} (need >= 4.5:1)",
+)
+
+# AiProtection weakness card: legacy light-grey table, modern dark card.
+_weak_legacy = entry_brightness(pages_legacy.get("weakness"))
+expect(
+    _weak_legacy is not None and _weak_legacy > 0.6,
+    f"legacy .weakness_status lost its light-grey card: brightness={_weak_legacy!r}",
+)
+_weak_modern = entry_brightness(pages_modern.get("weakness"))
+expect(
+    _weak_modern is not None and _weak_modern < 0.35,
+    f"modern .weakness_status is not dark: brightness={_weak_modern!r}",
+)
+expect(
+    differs(pages_modern.get("weakness"), pages_legacy.get("weakness")),
+    "modern .weakness_status looks identical to legacy",
+)
+for _key, _label in (
+    ("weaknessTh", ".weakness_status th"),
+    ("weaknessTd", ".weakness_status td"),
+):
+    _ratio = entry_contrast(pages_modern.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"modern {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+for _key, _label in (
+    ("statusNo", ".status_no"),
+    ("statusNoRisk", ".status_no_risk"),
+    ("statusYes", ".status_yes"),
+):
+    _ratio = entry_contrast(pages_modern.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"modern {_label} pill text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+
+# The System theme row and its description are rendered and readable.
+expect(
+    rect_is_visible(pages_modern.get("themeRow")),
+    f"modern #webui_theme_mode_tr is not visible: {(pages_modern.get('themeRow') or {}).get('width')!r}"
+    f"x{(pages_modern.get('themeRow') or {}).get('height')!r}",
+)
+expect(
+    rect_is_visible(pages_modern.get("themeSelect")),
+    f"modern #webui_theme_mode has no rendered box: {(pages_modern.get('themeSelect') or {}).get('width')!r}"
+    f"x{(pages_modern.get('themeSelect') or {}).get('height')!r}",
+)
+_formfont_ratio = entry_contrast(pages_modern.get("formfontdesc"))
+expect(
+    _formfont_ratio is not None and _formfont_ratio >= 4.5,
+    f"modern .formfontdesc contrast is {_formfont_ratio!r} (need >= 4.5:1)",
+)
+expect(
+    differs(pages_modern.get("buttonGen"), pages_legacy.get("buttonGen")),
+    "modern pages .button_gen looks identical to legacy",
+)
+_button_ratio = entry_contrast(pages_modern.get("buttonGen"))
+expect(
+    _button_ratio is not None and _button_ratio >= 4.5,
+    f"modern pages .button_gen text contrast is {_button_ratio!r} (need >= 4.5:1)",
+)
+
+pages_scroll = pages_modern.get("scrollWidth")
+pages_inner = pages_modern.get("innerWidth")
+expect(
+    isinstance(pages_scroll, int) and isinstance(pages_inner, int),
+    "modern pages fixture did not report scrollWidth/innerWidth",
+)
+if isinstance(pages_scroll, int) and isinstance(pages_inner, int):
+    expect(
+        pages_scroll <= pages_inner + 1,
+        f"modern pages overflow at 1280px: scrollWidth={pages_scroll} innerWidth={pages_inner}",
+    )
+
 if problems:
     for problem in problems:
         print(f"FAIL visual: {problem}")
     sys.exit(1)
 
+pages_ratio = entry_contrast(pages_modern.get("tbg1")) or 0.0
 print(
     "PASS visual: legacy textures intact; modern shell flat, dark, readable "
     f"({ratio:.1f}:1 body contrast), Roboto loaded from /fonts/, "
     "text-coloured mask icons render (menu gear, status check), "
+    "device-map pages dark/readable "
+    f"(green/red status kept, .tbg1 {pages_ratio:.1f}:1), theme row visible, "
     "no horizontal overflow at 1280px"
 )
 PY

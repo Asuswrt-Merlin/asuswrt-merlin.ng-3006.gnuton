@@ -1,5 +1,200 @@
 /* webui-modern-pages.css
- * Phase 1 page-specific fixes layer. Loaded by state.js only when
- * html[data-webui-theme="modern"] is set. Rules must stay scoped to
- * html[data-webui-theme="modern"].
+ * Phase 1 page-specific fixes for the Legacy/Modern Web UI theme.
+ * Loaded by state.js only when html[data-webui-theme="modern"] is set; every
+ * rule below is scoped to that attribute so legacy pages cannot inherit it.
+ *
+ * Covered pages (only where the legacy cascade breaks in modern mode):
+ *   - System (Advanced_System_Content.asp): the new theme row's select and
+ *     description (spacing/width inside the legacy FormTable cell).
+ *   - Network Map / index (index.asp, Main_Analysis_Content.asp): the light
+ *     device-map.css banners, title strip, status strip and table rows.
+ *   - AiMesh (AiMesh.asp) and QoS EZ QoS (QoS_EZQoS.asp): they share the same
+ *     device-map.css classes with the network map.
+ *   - AiProtection (AiProtection_HomeProtection.asp): the light-grey weakness
+ *     scan card.
+ *   - System Log (Main_LogStatus_Content.asp): no page-specific rule needed;
+ *     the base .content/.FormTable/.textarea_ssh_table layer already applies.
+ *   - VPN (Advanced_VPN_*.asp): no page-specific rule needed (dark shell).
+ *
+ * Known exceptions / intentionally untouched:
+ *   - QoS band selector artwork (.qosbutton1..4, .bandtext from usp_style.css)
+ *     is image-based; replacing those images is Phase 2 artwork work.
+ *   - Network Map / AiMesh topology canvases are drawn by page JS and keep
+ *     their legacy colours in Phase 1.
+ *   - AiMesh *_WHITE.css overrides only load when current_theme=WHITE, so they
+ *     are not part of the normal legacy/modern cascade.
+ *   - Login, QIS, error pages, popups (except the AiProtection card above) and
+ *     device-map sprite icons (.clientIcon/.vendorIcon) are out of scope.
+ *
+ * Palette: consumes the --wm-* aliases from webui-modern.css (which map to
+ * color-table.css tokens) and the semantic --green-50/--red-50 tokens. Plain
+ * fallbacks follow every token so this file is standalone-safe. No @import,
+ * no external URLs, no second palette, and no declaration needs the important
+ * flag (the scoped attribute selector already outranks the legacy classes).
  */
+
+/* -------------------------------------------------------- device-map bands */
+/* device-map.css is a light stylesheet; these are its opaque pastel banners,
+ * shared by Network Map, AiMesh and QoS. */
+html[data-webui-theme="modern"] .top-messgae,
+html[data-webui-theme="modern"] .top-messgaea,
+html[data-webui-theme="modern"] .top-messgae3 {
+	background-color: var(--wm-surface-alt, #181818);
+	color: var(--wm-text, #fff);
+}
+
+/* Plain dark-on-light helper text without a background of its own. */
+html[data-webui-theme="modern"] .top-messgae1,
+html[data-webui-theme="modern"] .top-messgae2 {
+	color: var(--wm-text-muted, #b3b3b3);
+}
+
+/* ----------------------------------------------------- device-map statuses */
+
+/* .status is the light "current state" strip in the device list. */
+html[data-webui-theme="modern"] .status {
+	background-color: var(--wm-surface-raised, #262626);
+	border: 1px solid var(--wm-border, rgba(255, 255, 255, 0.14));
+	color: var(--wm-text, #fff);
+}
+
+/* Table header rows. */
+html[data-webui-theme="modern"] .tbg {
+	background-color: var(--wm-surface-raised, #262626);
+	color: var(--wm-text, #fff);
+}
+
+/* Body rows. */
+html[data-webui-theme="modern"] .tbg1,
+html[data-webui-theme="modern"] .tbg1a,
+html[data-webui-theme="modern"] .tbg2,
+html[data-webui-theme="modern"] .tbg2a,
+html[data-webui-theme="modern"] .tbg3 {
+	background-color: var(--wm-surface-alt, #181818);
+	color: var(--wm-text, #fff);
+}
+
+/* Semantic status text: green = online/OK, red = blocked/offline. */
+html[data-webui-theme="modern"] .tbg2,
+html[data-webui-theme="modern"] .tbg2a {
+	color: var(--green-50, #6fc371);
+}
+
+html[data-webui-theme="modern"] .tbg3 {
+	color: var(--red-50, #e75b4b);
+}
+
+/* Centred bold label; it has no background in the legacy stylesheet. */
+html[data-webui-theme="modern"] .text {
+	color: var(--wm-text, #fff);
+}
+
+/* The legacy title strip paints title-bg.gif behind black text. */
+html[data-webui-theme="modern"] .title1 {
+	background-color: var(--wm-surface-raised, #262626);
+	background-image: none;
+	color: var(--wm-text, #fff);
+}
+
+/* ------------------------------------------------------- device-map controls */
+
+/* Legacy .input is shared with radio/checkbox controls across the UI, so keep
+ * the native widgets and only repaint text-like inputs. */
+html[data-webui-theme="modern"] .input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="submit"]):not([type="button"]) {
+	background-color: var(--wm-surface-alt, #181818);
+	border: 1px solid var(--wm-border-strong, rgba(255, 255, 255, 0.24));
+	border-radius: var(--wm-radius-sm, 0.25rem);
+	color: var(--wm-text, #fff);
+	font-family: inherit;
+	padding: 2px 6px;
+}
+
+html[data-webui-theme="modern"] .input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="submit"]):not([type="button"]):focus-visible {
+	border-color: var(--wm-accent, #248dff);
+	box-shadow: var(--wm-focus-ring, 0 0 0 2px rgba(36, 141, 255, 0.2));
+	outline: none;
+}
+
+/* .button is a light blue control or a wrapper around .button_gen. */
+html[data-webui-theme="modern"] .button {
+	background-color: var(--wm-surface-raised, #262626);
+	border: 1px solid var(--wm-border, rgba(255, 255, 255, 0.14));
+	border-radius: var(--wm-radius-sm, 0.25rem);
+	color: var(--wm-text, #fff);
+	cursor: pointer;
+	font-family: inherit;
+}
+
+html[data-webui-theme="modern"] .button:hover {
+	border-color: var(--wm-accent, #248dff);
+}
+
+/* Network Map (index.asp) and AiMesh client badges: device-map.css paints a
+ * bright #06CCDE chip. Keep the legacy 28x11 footprint and use a dark surface
+ * with an accent ring instead. The flex centring keeps the 9px label inside
+ * the 11px box (the legacy baseline box lets it overflow). */
+html[data-webui-theme="modern"] .band_block {
+	align-items: center;
+	background-color: var(--wm-surface-raised, #262626);
+	box-shadow: inset 0 0 0 1px var(--wm-accent, #248dff);
+	color: var(--wm-text, #fff);
+	display: flex;
+	justify-content: center;
+	overflow: hidden;
+}
+
+/* client_function.js and device-map/amesh.asp write style="color:#000000"
+ * on the inner span, and .band_txt/.band_txt_chrome also force black; the
+ * inline declaration can only be beaten with !important. */
+html[data-webui-theme="modern"] .band_block span {
+	color: var(--wm-text, #fff) !important; /* JS sets an inline color:#000 */
+}
+
+/* -------------------------------------------------------- device-map tables */
+
+/* Legacy .table1px/.line use saturated blue/grey borders. */
+html[data-webui-theme="modern"] .table1px,
+html[data-webui-theme="modern"] .table1px th,
+html[data-webui-theme="modern"] .table1px td {
+	border-color: var(--wm-border, rgba(255, 255, 255, 0.14));
+}
+
+html[data-webui-theme="modern"] .line {
+	border-bottom-color: var(--wm-border, rgba(255, 255, 255, 0.14));
+}
+
+/* ------------------------------------------------------------ AiProtection */
+
+/* The weakness scan popup is a light-grey table inside a dark overlay. */
+html[data-webui-theme="modern"] .weakness_status {
+	background-color: var(--wm-surface-raised, #262626);
+	color: var(--wm-text, #fff);
+}
+
+html[data-webui-theme="modern"] .weakness_status th,
+html[data-webui-theme="modern"] .weakness_status td {
+	border-bottom-color: var(--wm-border, rgba(255, 255, 255, 0.14));
+}
+
+/* The red/orange/green pills keep their pastel fills, so their text (and any
+ * link inside them) must stay dark for contrast. */
+html[data-webui-theme="modern"] .weakness_status .status_no,
+html[data-webui-theme="modern"] .weakness_status .status_no_risk,
+html[data-webui-theme="modern"] .weakness_status .status_yes,
+html[data-webui-theme="modern"] .weakness_status .status_no a,
+html[data-webui-theme="modern"] .weakness_status .status_no_risk a,
+html[data-webui-theme="modern"] .weakness_status .status_yes a {
+	color: var(--neutral-120, #0b0b0b);
+}
+
+/* ------------------------------------------------------------------ System */
+
+/* The theme row's select and its description share one FormTable cell. */
+html[data-webui-theme="modern"] #webui_theme_mode_tr #webui_theme_mode {
+	min-width: 12em;
+}
+
+html[data-webui-theme="modern"] #webui_theme_mode_tr .formfontdesc {
+	margin: 6px 0 2px;
+	max-width: 44em;
+}
