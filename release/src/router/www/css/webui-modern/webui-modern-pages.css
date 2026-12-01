@@ -293,10 +293,12 @@ html[data-webui-theme="modern"] .FormTable td[style^="color:#FFCC00"],
 html[data-webui-theme="modern"] .FormTable td[style^="color: #FFCC00"],
 html[data-webui-theme="modern"] .FormTable td[style*=";color:#FFCC00"],
 html[data-webui-theme="modern"] .FormTable td[style*="; color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable td[style*="; color: #FFCC00"],
 html[data-webui-theme="modern"] .FormTable_table td[style^="color:#FFCC00"],
 html[data-webui-theme="modern"] .FormTable_table td[style^="color: #FFCC00"],
 html[data-webui-theme="modern"] .FormTable_table td[style*=";color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style*="; color:#FFCC00"] {
+html[data-webui-theme="modern"] .FormTable_table td[style*="; color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style*="; color: #FFCC00"] {
 	color: var(--wm-text-muted, #b3b3b3) !important; /* inline no-data/placeholder */
 }
 

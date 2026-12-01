@@ -253,23 +253,14 @@ html[data-webui-theme="modern"] .FormTable_table td span.hint-color {
 
 /* Classed text spans also inherit the legacy chip. Reset the common text
  * classes; icon spans are intentionally excluded. */
-html[data-webui-theme="modern"] .FormTable td span.formfontdesc,
-html[data-webui-theme="modern"] .FormTable td span.formfonttitle,
-html[data-webui-theme="modern"] .FormTable td span.devicepin,
-html[data-webui-theme="modern"] .FormTable td span.hint,
-html[data-webui-theme="modern"] .FormTable_table td span.formfontdesc,
-html[data-webui-theme="modern"] .FormTable_table td span.formfonttitle,
-html[data-webui-theme="modern"] .FormTable_table td span.devicepin,
-html[data-webui-theme="modern"] .FormTable_table td span.hint {
+html[data-webui-theme="modern"] .FormTable td span:is(.formfontdesc, .formfonttitle, .devicepin, .hint, .ipsec_inactive),
+html[data-webui-theme="modern"] .FormTable_table td span:is(.formfontdesc, .formfonttitle, .devicepin, .hint, .ipsec_inactive) {
 	background-color: transparent;
 }
 
 /* Unclassed warning spans lose the legacy yellow with the reset above;
  * keep the known inline-warning IDs readable. */
-html[data-webui-theme="modern"] #client_bridge_warn_text,
-html[data-webui-theme="modern"] #client_nat_warn_text,
-html[data-webui-theme="modern"] #client_ca_warn_text,
-html[data-webui-theme="modern"] #wl_nmode_x_hint {
+html[data-webui-theme="modern"] :is(#client_bridge_warn_text, #client_nat_warn_text, #client_ca_warn_text, #wl_nmode_x_hint, #ftpPortConflict, #pptpd_conflict, #update_states) {
 	color: var(--wm-warning, #FAE57D);
 }
 
