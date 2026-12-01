@@ -1,0 +1,81 @@
+# Web UI theme checks
+
+Dependency-free checks for the Legacy/Modern Web UI theme (`webui_theme_mode`,
+issue #49). They verify the nvram write gate, the System page row, the
+`state.js` runtime, the scoped CSS layer, the dictionary pipeline, the docs and
+the cross-file contract. No npm, pip or network access is needed: only `bash`,
+`python3`, `node` (22+) and `perl`.
+
+## Run
+
+```sh
+bash tests/webui-theme/run.sh                 # everything
+bash tests/webui-theme/run.sh --only matrix   # one check
+bash tests/webui-theme/run.sh --only css,tokens
+bash tests/webui-theme/run.sh --only asp --only dict
+```
+
+`--only` accepts a comma-separated list and may be repeated. Unknown names
+exit with status 2. Every check runs even after a failure; the script prints
+`PASS <name>: ...` / `FAIL <name>: ...` / `SKIP <name>: ...` and a summary, and
+exits 1 if anything failed. The summary counts user-facing names, not the
+individual sub-checks a group expands to.
+
+`dict` runs both dictionary checks. `static` runs every static check,
+including `dict-static` (but not the slower `dict-pipeline`).
+
+## Checks
+
+| Name | What it covers |
+|---|---|
+| `static` | All static checks below (including `dict-static`) |
+| `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR8`+ |
+| `asp` | `Advanced_System_Content.asp` row is hidden, has both options via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
+| `state` | `state.js` markers, `_webuiThemeRequestedModern` prelude, `nvram_get("webui_theme_mode")`, block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
+| `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, < 40 KiB, `!important` audit |
+| `tokens` | Every `var(--x)` is defined in the modern CSS or `css/color-table.css`, or has a fallback; no ROG-only fonts. Prints `SKIP` while no modern CSS exists |
+| `icons` | `images/webui-modern/icons/*.svg` are valid XML, use `currentColor`, no scripts or external refs |
+| `dict` | `dict-static` + `dict-pipeline` |
+| `dict-static` | All 25 `*.dict` files define the three theme keys with non-space values plus `Configuration_theme`, no duplicates or commented-out matches |
+| `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (25 dicts, new keys in `EN.dict`) plus a `gendict.pl` smoke test |
+| `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/invalid requests, boolean `requested`, link order, `document.write` vs `head.appendChild`, no `?v=` |
+| `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
+| `docs` | `docs/webui-theme-mode.md` exists and mentions `webui_theme_mode` and `nvram commit` |
+
+## Expected red during the implementation tasks
+
+The harness is written before the feature. Until the corresponding task lands:
+
+- `nvram` is red until T2.
+- `asp` and both dictionary checks are red until T3.
+- `state`, `matrix` and `contract` are red until T4. `contract` needs the T3
+  dictionary keys and the T4 CSS paths, so it goes green at T4.
+- `css` is red until the three `css/webui-modern/*.css` stubs exist (T4) and
+  the selector/url checks pass (T5-T7).
+- `tokens` skips while no modern CSS exists; it is red once modern CSS uses
+  variables that are not defined in the modern CSS or `css/color-table.css`
+  and have no fallback.
+- `icons` is red until T6.
+- `docs` is red until T8.
+
+## Notes
+
+- Each script resolves the repository root from its own location, so it can be
+  run from any directory.
+- Temporary files are created with `mktemp -d` and removed on exit.
+- `LnxDictPrep` needs its output directory to exist; `check_dicts.sh` creates
+  it. `gendict.pl` writes a scratch `dict.tmp` in `www/`; the script preserves
+  a pre-existing file and removes the one it creates.
+- `check_contract.py` resolves `/css/...` paths through `www/` first and then
+  through `www/sysdep/FUNCTION/*/` overlays, because per-model overlays are
+  copied over `www/` at build time. It implements both `contract` and `docs`.
+- The CSS scanner blanks `data:` URL payloads before brace accounting, so an
+  inline SVG containing `;` or `}` cannot corrupt the structural checks.
+- `window.webuiTheme.requested` must be the boolean `_webuiThemeRequestedModern`
+  value (the raw request). `window.webuiTheme.mode` is the effective
+  `legacy`/`modern` mode. The matrix rejects strings and normalized modes for
+  `requested`.
+- The `state` placement guard scans JavaScript brace depth from the top of
+  `state.js`, skipping strings, template literals, comments and regex literals.
+  Regex detection is a previous-token heuristic; it is correct for `state.js`
+  and documented in `check_static.py`.

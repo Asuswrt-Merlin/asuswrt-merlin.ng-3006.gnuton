@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Cross-file contract checks for the Web UI Legacy/Modern theme.
+
+Checks that the runtime, the admin page and the dictionary agree on the same
+variable names and asset paths.  The user-facing docs are a separate `docs`
+check so that `contract` can go green as soon as T4 lands, while `docs` stays
+red until T8.  Stdlib only.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WWW = ROOT / "release/src/router/www"
+STATE = WWW / "state.js"
+ASP = WWW / "Advanced_System_Content.asp"
+EN_DICT = WWW / "EN.dict"
+DOCS = ROOT / "docs/webui-theme-mode.md"
+DICT_KEYS = ("WebUI_theme_legacy", "WebUI_theme_modern", "WebUI_theme_mode_desc")
+CHECKS = ("contract", "docs")
+
+
+def rel(path):
+    return str(path.relative_to(ROOT))
+
+
+def read_text(path):
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def resolve_web_path(web_path):
+    """Resolve a URL path against www/, including sysdep/FUNCTION overlays.
+
+    Per-model sysdep overlays are copied over www/ during the build, so e.g.
+    /css/business-white.css only exists under sysdep/FUNCTION/UI4/css/.
+    The modern layer has no overlay and must exist directly.
+    """
+    clean = web_path.split("?", 1)[0].split("#", 1)[0]
+    direct = WWW / clean.lstrip("/")
+    if direct.is_file():
+        return direct
+    if clean.startswith("/css/"):
+        overlay_root = WWW / "sysdep/FUNCTION"
+        if overlay_root.is_dir():
+            for overlay in overlay_root.iterdir():
+                candidate = overlay / clean.lstrip("/")
+                if overlay.is_dir() and candidate.is_file():
+                    return candidate
+    return None
+
+
+def check_contract():
+    problems = []
+
+    if not STATE.is_file():
+        problems.append(f"missing {rel(STATE)}")
+        state_text = ""
+    else:
+        state_text = read_text(STATE)
+
+    # 1. Every CSS/icon path injected by state.js must resolve.
+    paths = sorted(
+        set(re.findall(r"/css/[A-Za-z0-9_./-]+\.css", state_text))
+        | set(re.findall(r"/images/webui-modern/[A-Za-z0-9_./-]+", state_text))
+    )
+    for web_path in paths:
+        if resolve_web_path(web_path) is None:
+            problems.append(f"missing asset referenced by state.js: {web_path}")
+
+    # 2. The ASP row and EN.dict must agree on the three new keys.
+    asp_text = read_text(ASP) if ASP.is_file() else ""
+    if not ASP.is_file():
+        problems.append(f"missing {rel(ASP)}")
+    en_text = read_text(EN_DICT) if EN_DICT.is_file() else ""
+    if not EN_DICT.is_file():
+        problems.append(f"missing {rel(EN_DICT)}")
+    for key in DICT_KEYS:
+        if f"<#{key}#>" not in asp_text:
+            problems.append(f"{rel(ASP)} does not reference <#{key}#>")
+        match = re.search(rf"^{re.escape(key)}=(.*)$", en_text, re.M)
+        if not match or not re.search(r"[^\s]", match.group(1)):
+            problems.append(f"{rel(EN_DICT)} does not define {key}= with a non-empty value")
+
+    detail = (
+        f"{len(paths)} state.js asset paths resolve, "
+        f"{len(DICT_KEYS)} dict keys wired in the ASP/EN.dict"
+    )
+    return problems, detail
+
+
+def check_docs():
+    problems = []
+    if not DOCS.is_file():
+        problems.append(f"missing {rel(DOCS)} (expected before T8)")
+        return problems, ""
+
+    text = read_text(DOCS)
+    if "webui_theme_mode" not in text:
+        problems.append(f"{rel(DOCS)} does not mention webui_theme_mode")
+    if "nvram commit" not in text:
+        problems.append(f"{rel(DOCS)} does not mention the rollback command 'nvram commit'")
+    return problems, f"{rel(DOCS)} mentions webui_theme_mode and the nvram commit rollback"
+
+
+def report(name, problems, detail):
+    if problems:
+        for problem in problems:
+            print(f"FAIL {name}: {problem}")
+    else:
+        print(f"PASS {name}: {detail}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Cross-file theme contract checks")
+    parser.add_argument(
+        "--only",
+        default=None,
+        help="comma-separated check names (contract, docs)",
+    )
+    args = parser.parse_args()
+
+    selected = list(CHECKS)
+    if args.only:
+        names = [name.strip() for name in args.only.split(",") if name.strip()]
+        unknown = [name for name in names if name not in CHECKS]
+        if unknown:
+            print(f"error: unknown check(s): {', '.join(unknown)}", file=sys.stderr)
+            return 2
+        selected = [name for name in CHECKS if name in names]
+    if not selected:
+        print("error: no checks selected", file=sys.stderr)
+        return 2
+
+    failed = 0
+    if "contract" in selected:
+        problems, detail = check_contract()
+        report("contract", problems, detail)
+        failed += len(problems)
+    if "docs" in selected:
+        problems, detail = check_docs()
+        report("docs", problems, detail)
+        failed += len(problems)
+
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
