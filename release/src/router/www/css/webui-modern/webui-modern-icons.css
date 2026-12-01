@@ -1,0 +1,5 @@
+/* webui-modern-icons.css
+ * Phase 1 modern icon pack layer. Loaded by state.js only when
+ * html[data-webui-theme="modern"] is set. Rules must stay scoped to
+ * html[data-webui-theme="modern"].
+ */

@@ -1,0 +1,5 @@
+/* webui-modern-pages.css
+ * Phase 1 page-specific fixes layer. Loaded by state.js only when
+ * html[data-webui-theme="modern"] is set. Rules must stay scoped to
+ * html[data-webui-theme="modern"].
+ */

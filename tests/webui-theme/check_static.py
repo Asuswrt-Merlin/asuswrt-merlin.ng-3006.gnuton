@@ -660,8 +660,34 @@ def check_state():
     elif start >= 0 and prelude_pos > start:
         problems.append(f"{prelude} must be declared before {start_marker}")
 
-    if 'nvram_get("webui_theme_mode")' not in text:
-        problems.append('missing nvram_get("webui_theme_mode") prelude read')
+    # The prelude must not embed the raw nvram value: for normal page requests
+    # ej_nvram_get() (httpd/web.c) writes a bare backslash, so a stored value
+    # ending in '\' escapes the closing quote and every page loading state.js
+    # fails with a syntax error.  nvram_match() emits a fixed "1" on a match
+    # and "" otherwise, so no user data reaches the JS source.
+    if 'nvram_get("webui_theme_mode")' in text:
+        problems.append(
+            'state.js embeds the raw nvram value: nvram_get("webui_theme_mode") '
+            "can end in a backslash and break the JS string (use nvram_match())"
+        )
+    if not re.search(
+        r'nvram_match\(\s*"webui_theme_mode"\s*,\s*"modern"\s*,\s*"1"\s*\)', text
+    ):
+        problems.append(
+            'missing nvram_match("webui_theme_mode", "modern", "1") prelude read'
+        )
+    # nvram_match() expands to 1 or "", so the tag must be normalised with
+    # String() before the comparison; the bare tag inside a JS string literal
+    # would expand to """" and be a syntax error.
+    if not re.search(r"_webuiThemeRequestedModern\s*=\s*String\(\s*<%", text):
+        problems.append(
+            f"{prelude} must wrap nvram_match() in String(): the tag expands to "
+            '1 or "" and a quoted tag would produce """" (syntax error)'
+        )
+    prelude_end = text.find("\n", prelude_pos) if prelude_pos >= 0 else -1
+    prelude_stmt = text[prelude_pos:prelude_end] if prelude_end > 0 else ""
+    if not re.search(r'===\s*"1"', prelude_stmt):
+        problems.append(f'{prelude} must compare the String() result with === "1"')
 
     if start >= 0:
         start_line = line_of(text, start)
@@ -696,7 +722,8 @@ def check_state():
     if start >= 0 and end > start:
         detail = (
             f"markers at lines {start_line}-{line_of(text, end)}, "
-            f"{len(paths)} modern CSS paths exist, no ?v="
+            f"{len(paths)} modern CSS paths exist, "
+            f'nvram_match("webui_theme_mode", "modern", "1") prelude, no ?v='
         )
     report("state", problems, detail)
 

@@ -31,7 +31,7 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `static` | All static checks below (including `dict-static`) |
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR8`+ |
 | `asp` | `Advanced_System_Content.asp` row is hidden, has both options via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
-| `state` | `state.js` markers, `_webuiThemeRequestedModern` prelude, `nvram_get("webui_theme_mode")`, block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
+| `state` | `state.js` markers, `_webuiThemeRequestedModern` prelude using `nvram_match("webui_theme_mode", "modern", "1")` wrapped in `String()` (never `nvram_get`, whose raw value can contain a backslash), block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
 | `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, < 40 KiB, `!important` audit |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `css/color-table.css`, or has a fallback; no ROG-only fonts. Prints `SKIP` while no modern CSS exists |
 | `icons` | `images/webui-modern/icons/*.svg` are valid XML, use `currentColor`, no scripts or external refs |

@@ -344,6 +344,47 @@ else if(isEva){
 	document.write('<link rel="stylesheet" type="text/css" href="/css/eva.css"></link>');
 }
 
+/* nvram_match() writes only "1" or "" (never user data); String() keeps both expansions valid JS */
+var _webuiThemeRequestedModern = String(<% nvram_match("webui_theme_mode", "modern", "1"); %>) === "1";
+/* WEBUI_THEME_START */
+var webuiTheme = (function(){
+	var supported = !isSupport("rog") && !isSupport("tuf") && !isSupport("TS_UI") &&
+	                !isSupport("UI4") && !isSupport("business") && !isSupport("proart") &&
+	                !parent.webWrapper && !isGundam && !isKimetsu && !isEva;
+	var mode = (supported && _webuiThemeRequestedModern) ? "modern" : "legacy";
+
+	document.documentElement.setAttribute("data-webui-theme", mode);
+
+	if(mode === "modern"){
+		webuiThemeAddCss("/css/color-table.css");
+		webuiThemeAddCss("/css/webui-modern/webui-modern.css");
+		webuiThemeAddCss("/css/webui-modern/webui-modern-icons.css");
+		webuiThemeAddCss("/css/webui-modern/webui-modern-pages.css");
+	}
+
+	return {
+		mode: mode,
+		supported: supported,
+		requested: _webuiThemeRequestedModern
+	};
+})();
+
+function webuiThemeAddCss(href){
+	if(document.readyState === "loading"){
+		document.write('<link rel="stylesheet" type="text/css" href="' + href + '">');
+	}
+	else{
+		var link = document.createElement("link");
+		link.rel = "stylesheet";
+		link.type = "text/css";
+		link.href = href;
+		document.head.appendChild(link);
+	}
+}
+
+window.webuiTheme = webuiTheme;
+/* WEBUI_THEME_END */
+
 var is_RU_sku = (function(){
 	var location_code = '<% nvram_get("location_code"); %>';
 	if(location_code != ''){
