@@ -40,6 +40,11 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `dict` | `dict-static` + `dict-pipeline` |
 | `dict-static` | All 25 `*.dict` files define the three theme keys with non-space values plus `Configuration_theme`, no duplicates or commented-out matches |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (25 dicts, new keys in `EN.dict`) plus a `gendict.pl` smoke test |
+
+`dict-pipeline` uses the prebuilt 32-bit `LnxDictPrep` under
+`release/src/router/tools/Lnx_AsusWrtDictPrep/`. It fails rather than skips when the
+binary or its 32-bit loader is unavailable, so a static-only CI job should select
+`static,matrix,contract,docs` and leave `dict-pipeline`/`visual` to a full local run.
 | `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/invalid requests, boolean `requested`, link order, `document.write` vs `head.appendChild`, no `?v=` |
 | `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
 | `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Modern`, `Administration - System` and the non-branded wording |

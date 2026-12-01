@@ -314,6 +314,8 @@ Phase 1 limitations:
 - The shell keeps its fixed 998px width and 185/204px menu columns; this is not
   a responsive redesign.
 - The setting is global, not per user or per browser.
+- The three new dictionary keys currently use English text in all 25
+  dictionaries; translations can be added later without code changes.
 - Login, QIS, error pages, generic popups and AiDisk are not styled; the
   AiProtection weakness scan card is covered.
 - Network-map/AiMesh topology canvases, QoS band selector artwork and
