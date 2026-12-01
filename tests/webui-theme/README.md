@@ -3,8 +3,10 @@
 Dependency-free checks for the Legacy/Modern Web UI theme (`webui_theme_mode`,
 issue #49). They verify the nvram write gate, the System page row, the
 `state.js` runtime, the scoped CSS layer, the dictionary pipeline, the docs and
-the cross-file contract. No npm, pip or network access is needed: only `bash`,
-`python3`, `node` (22+) and `perl`.
+the cross-file contract. The `visual` check additionally needs `google-chrome`
+or `chromium`; without one it prints `SKIP` and passes. No npm, pip or network
+access is needed: only `bash`, `python3`, `node` (22+), `perl` and optionally
+Chrome.
 
 ## Run
 
@@ -41,6 +43,7 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/invalid requests, boolean `requested`, link order, `document.write` vs `head.appendChild`, no `?v=` |
 | `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
 | `docs` | `docs/webui-theme-mode.md` exists and mentions `webui_theme_mode` and `nvram commit` |
+| `visual` | Headless-Chrome smoke test: renders `fixtures/shell.html` with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), the body font includes Roboto, `.input_option` is rounded, and nothing overflows at 1280px. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
 
 ## Expected red during the implementation tasks
 
@@ -57,6 +60,8 @@ The harness is written before the feature. Until the corresponding task lands:
   and have no fallback.
 - `icons` is red until T6.
 - `docs` is red until T8.
+- `visual` passes on the fixture once T5 lands, and is skipped on machines
+  without a headless Chrome. It never gates builds on Chrome availability.
 
 ## Notes
 

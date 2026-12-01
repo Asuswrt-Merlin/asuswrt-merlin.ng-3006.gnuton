@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AsusWrt-Merlin.ng Web UI theme fixture</title>
+<script>
+(function () {
+	/* Mirror state.js: legacy CSS first, then (modern only) the attribute and
+	 * the color-table + webui-modern layers. Legacy gets no attribute and no
+	 * modern CSS, so the baseline is exactly the shipped legacy shell. */
+	var base = "../../../release/src/router/www/";
+	var modern = window.location.search.indexOf("theme=modern") !== -1;
+
+	if (modern) {
+		document.documentElement.setAttribute("data-webui-theme", "modern");
+	}
+
+	document.write('<link rel="stylesheet" href="' + base + 'index_style.css">');
+	document.write('<link rel="stylesheet" href="' + base + 'form_style.css">');
+	document.write('<link rel="stylesheet" href="' + base + 'css/icon.css">');
+
+	if (modern) {
+		document.write('<link rel="stylesheet" href="' + base + 'css/color-table.css">');
+		document.write('<link rel="stylesheet" href="' + base + 'css/webui-modern/webui-modern.css">');
+		document.write('<link rel="stylesheet" href="' + base + 'css/webui-modern/webui-modern-icons.css">');
+		document.write('<link rel="stylesheet" href="' + base + 'css/webui-modern/webui-modern-pages.css">');
+	}
+})();
+</script>
+</head>
+<body>
+
+<div class="banner1">
+	<img src="../../../release/src/router/www/images/New_ui/asustitle.png" width="218" height="54" alt="ASUS" align="left">
+	<span style="display:inline-block;margin:18px 0 0 24px;font-size:14px;font-weight:bold;">RT-BE82U</span>
+	<span class="titledown" style="float:right;margin:20px 18px 0 0;">Firmware: 3006.102.9_1</span>
+	<a href="#" class="titlebtn" style="float:right;margin:10px 16px 0 0;"><span>Logout</span></a>
+</div>
+
+<table class="content" align="center" cellpadding="0" cellspacing="0">
+<tbody>
+<tr>
+	<td valign="top" width="17">&nbsp;</td>
+	<td valign="top" width="204">
+		<div id="mainMenu">
+			<div class="menu menuClicked">
+				<table><tbody><tr>
+					<td><div class="menu_Icon menu_Setting"></div></td>
+					<td class="menu_Desc">System</td>
+				</tr></tbody></table>
+			</div>
+			<div class="menu">
+				<table><tbody><tr>
+					<td><div class="menu_Icon menu_Wireless"></div></td>
+					<td class="menu_Desc">Wireless</td>
+				</tr></tbody></table>
+			</div>
+			<div class="menu_Split">Network</div>
+		</div>
+	</td>
+	<td valign="top" align="left">
+		<div id="tabMenu" class="submenuBlock">
+			<table><tbody><tr>
+				<td><div class="tabClicked">System</div></td>
+				<td><div class="tab">Operation Mode</div></td>
+				<td><div class="tab">Firmware Update</div></td>
+			</tr></tbody></table>
+			<div style="clear:both;height:10px;"></div>
+		</div>
+
+		<form id="ruleForm" method="post" action="#" onsubmit="return false;">
+		<table width="760" border="0" cellpadding="4" cellspacing="0" class="FormTitle" id="FormTitle">
+		<tbody>
+		<tr>
+			<td bgcolor="#4D595D" valign="top">
+				<div class="container">
+					<div>&nbsp;</div>
+					<div class="formfonttitle">System - System Settings</div>
+					<div style="margin:10px 0 10px 5px;" class="splitLine"></div>
+					<div class="formfontdesc">Configure the router account, time zone and
+						<a href="#">remote access</a> options.</div>
+
+					<table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
+					<thead>
+						<tr><td colspan="2">Router Account</td></tr>
+					</thead>
+					<tbody>
+						<tr>
+							<th width="40%"><a class="hintstyle" href="#">Router login name</a></th>
+							<td><input type="text" name="http_username" value="admin" size="20"></td>
+						</tr>
+						<tr>
+							<th>Router login password</th>
+							<td><input type="password" name="http_passwd" value="secret" size="20"></td>
+						</tr>
+						<tr>
+							<th><a class="hintstyle" href="#">Time zone</a></th>
+							<td>
+								<select class="input_option" name="time_zone">
+									<option>GMT+00:00 Dublin, London</option>
+									<option>GMT+01:00 Paris, Berlin</option>
+								</select>
+							</td>
+						</tr>
+						<tr>
+							<th>HTTPS LAN port</th>
+							<td>
+								<input class="input_3_table" type="text" value="8443">
+								<input class="input_macaddr_table" type="text" value="00:1A:2B:3C:4D:5E">
+							</td>
+						</tr>
+						<tr>
+							<th>Notes</th>
+							<td><textarea name="notes" rows="4" cols="48">Flat dark surface, accent focus ring and readable form labels.</textarea></td>
+						</tr>
+						<tr>
+							<th>Idle timeout</th>
+							<td><span style="display:inline-block;">30 minutes (legacy warning span)</span></td>
+						</tr>
+					</tbody>
+					</table>
+
+					<div class="apply_gen">
+						<input class="button_gen" type="button" value="Apply">
+						<input class="button_gen button_gen_dis" type="button" value="Cancel" disabled>
+					</div>
+				</div>
+			</td>
+		</tr>
+		</tbody>
+		</table>
+		</form>
+	</td>
+</tr>
+</tbody>
+</table>
+
+<div class="bottom-image"></div>
+<div class="copyright">Copyright (C) 2019-2026 AsusWrt-Merlin.ng</div>
+
+<pre id="result" style="display:none;"></pre>
+<script>
+(function () {
+	function styleOf(selector) {
+		var element = document.querySelector(selector);
+		if (!element) return null;
+		var computed = window.getComputedStyle(element);
+		return {
+			backgroundColor: computed.backgroundColor,
+			backgroundImage: computed.backgroundImage,
+			borderColor: computed.borderTopColor,
+			borderRadius: computed.borderTopLeftRadius,
+			color: computed.color,
+			fontFamily: computed.fontFamily,
+			padding: computed.padding
+		};
+	}
+
+	var data = {
+		theme: document.documentElement.getAttribute("data-webui-theme"),
+		body: styleOf("body"),
+		content: styleOf(".content"),
+		banner: styleOf(".banner1"),
+		menu: styleOf(".menu"),
+		formTableTd: styleOf(".FormTable tbody td"),
+		formTableTh: styleOf(".FormTable th"),
+		inputOption: styleOf(".input_option"),
+		input3Table: styleOf(".input_3_table"),
+		buttonGen: styleOf(".button_gen"),
+		formfontdesc: styleOf(".formfontdesc"),
+		scrollWidth: document.documentElement.scrollWidth,
+		innerWidth: window.innerWidth
+	};
+
+	document.getElementById("result").textContent = JSON.stringify(data);
+})();
+</script>
+</body>
+</html>

@@ -2,16 +2,17 @@
 #
 # Web UI Legacy/Modern theme checks (issue #49).
 #
-# Dependency-free: bash, python3, node and perl only.  Runs every check even
-# after a failure and exits 1 if any check failed.  The summary counts the
-# user-facing check names, not the individual sub-checks they expand to.
+# Dependency-free: bash, python3, node and perl only (headless Chrome optional
+# for the visual check).  Runs every check even after a failure and exits 1 if
+# any check failed.  The summary counts the user-facing check names, not the
+# individual sub-checks they expand to.
 #
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-VALID_CHECKS=(static nvram asp dict dict-static dict-pipeline state matrix css tokens icons contract docs)
+VALID_CHECKS=(static nvram asp dict dict-static dict-pipeline state matrix css tokens icons contract docs visual)
 STATIC_CHECKS=(nvram asp state css tokens icons dict-static)
 
 usage() {
@@ -34,11 +35,13 @@ Check names:
   matrix         node:vm gating and CSS-link matrix from state.js
   contract       state.js asset paths + ASP/EN.dict key agreement
   docs           docs/webui-theme-mode.md (red until T8)
+  visual         headless-Chrome computed-style smoke test (SKIP without Chrome)
 
 --only may be repeated and accepts comma-separated lists, e.g.:
   $0 --only matrix
   $0 --only asp,dict
   $0 --only css --only tokens
+  $0 --only visual
 
 Exit codes: 0 all checks passed, 1 one or more checks failed, 2 usage error.
 EOF
@@ -193,6 +196,9 @@ if [ -n "${want[contract]:-}" ]; then
 fi
 if [ -n "${want[docs]:-}" ]; then
 	run_group docs python3 "$SCRIPT_DIR/check_contract.py" --only docs
+fi
+if [ -n "${want[visual]:-}" ]; then
+	run_group visual bash "$SCRIPT_DIR/check_visual.sh"
 fi
 
 # Safety net: a requested group must have produced output.
