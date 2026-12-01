@@ -58,10 +58,21 @@ if [ "$count" -ne 25 ]; then
 	exit 1
 fi
 
+# LnxDictPrep writes positional dicts: the generated EN.dict holds one English
+# string per line in dictionary order, and the enum file maps the zero-based
+# index back to the key name ("4761=WebUI_theme_legacy").  So check both halves:
+# the key must be present in the enum file, and its value line must be non-empty.
 missing=0
 for key in "${KEYS[@]}"; do
-	if ! grep -qE "^${key}=[[:space:]]*[^[:space:]]" "$tmp/out/EN.dict"; then
-		echo "FAIL dict-pipeline: generated EN.dict is missing ${key}= with a non-empty value"
+	index="$(sed -n "s/^\([0-9][0-9]*\)=${key}\$/\1/p" "$tmp/dictenum.txt" | head -n 1)"
+	if [ -z "$index" ]; then
+		echo "FAIL dict-pipeline: generated dictenum.txt is missing the ${key} key"
+		missing=1
+		continue
+	fi
+	value="$(sed -n "$((index + 1))p" "$tmp/out/EN.dict")"
+	if [ -z "$(printf '%s' "$value" | tr -d '[:space:]')" ]; then
+		echo "FAIL dict-pipeline: generated EN.dict has an empty value for ${key} (index ${index})"
 		missing=1
 	fi
 done
