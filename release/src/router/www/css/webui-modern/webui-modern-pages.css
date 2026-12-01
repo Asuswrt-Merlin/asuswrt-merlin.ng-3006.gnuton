@@ -246,8 +246,8 @@ html[data-webui-theme="modern"] .svg-block text {
 	font-size: 10px;
 }
 
-/* Status tabs and info blocks are the remaining legacy surfaces inside the
- * router_status iframe. Keep the same raised-surface language. */
+/* Status tabs and info blocks are the remaining legacy surfaces on the
+ * device-map status panels. Keep the same raised-surface language. */
 html[data-webui-theme="modern"] .unit-block,
 html[data-webui-theme="modern"] .info-content,
 html[data-webui-theme="modern"] .tab-block {
@@ -265,13 +265,17 @@ html[data-webui-theme="modern"] .tab-block:hover {
 }
 
 /* Ethernet port labels are 11px/85% wide inside a 25% column. Scope the
- * wider cells to the status iframe so the VLAN page keeps its own grid. */
+ * wider cells to the status/AiMesh port strips so the VLAN page keeps its
+ * own fixed grid. */
 html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_W_bg > div,
-html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_L_bg > div {
+html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_L_bg > div,
+html[data-webui-theme="modern"] .port_status_bg.aimesh_page .label_W_bg > div,
+html[data-webui-theme="modern"] .port_status_bg.aimesh_page .label_L_bg > div {
 	flex: 1 1 64px;
 }
 
-html[data-webui-theme="modern"] #phy_ports .port_status_bg .port_text {
+html[data-webui-theme="modern"] #phy_ports .port_status_bg .port_text,
+html[data-webui-theme="modern"] .port_status_bg.aimesh_page .port_text {
 	font-size: 12px;
 	line-height: 1.2;
 	width: 100%;
@@ -283,11 +287,16 @@ html[data-webui-theme="modern"] #mainTable_table .hint-color {
 	color: var(--wm-text-muted, #b3b3b3);
 }
 
-/* Several pages write color:#FFCC00 inline for their empty-state row. */
-html[data-webui-theme="modern"] .FormTable td[style*="color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable td[style*="color: #FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style*="color:#FFCC00"],
-html[data-webui-theme="modern"] .FormTable_table td[style*="color: #FFCC00"] {
+/* Several pages write color:#FFCC00 inline for their empty-state row. Use
+ * start/semicolon matching so background-color:#FFCC00 is not caught. */
+html[data-webui-theme="modern"] .FormTable td[style^="color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable td[style^="color: #FFCC00"],
+html[data-webui-theme="modern"] .FormTable td[style*=";color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable td[style*="; color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style^="color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style^="color: #FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style*=";color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style*="; color:#FFCC00"] {
 	color: var(--wm-text-muted, #b3b3b3) !important; /* inline no-data/placeholder */
 }
 

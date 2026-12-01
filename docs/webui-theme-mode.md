@@ -133,7 +133,7 @@ Notes:
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
 | VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
 | Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
-| FormTable text spans | Modern | Unclassed spans lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; Parental category descriptions are muted |
+| FormTable text spans | Modern | Unclassed/classed text spans lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
 | Footer and header branding | Legacy | Inline styles and legacy layout hacks; Phase 2 |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
@@ -173,11 +173,11 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 17,972 bytes (~18 KiB) |
+| `webui-modern.css` | 19,039 bytes (~19 KiB) |
 | `webui-modern-icons.css` | 7,384 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 12,509 bytes (~12 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **37,865 bytes (~37 KiB)** |
-| **Total added in modern mode** | **150,854 bytes (~147 KiB)** |
+| `webui-modern-pages.css` | 13,287 bytes (~13 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **39,710 bytes (~39 KiB)** |
+| **Total added in modern mode** | **152,699 bytes (~149 KiB)** |
 
 The layer is under the 40 KiB (40,960 byte) budget enforced by the CSS check.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
@@ -338,9 +338,9 @@ Phase 1 limitations:
 - Menu/tab targets now live in `data-url`. This removes the internal `.asp`
   tooltip in every UI mode, including legacy/ROG/TUF; the `title` fallback in
   `goToPage()` keeps older cached markup working.
-- Only Parental Controls category descriptions are muted via
+- Client-table category descriptions are muted via
   `#mainTable_table .hint-color`; global `.hint-color` warnings keep their
-  legacy yellow.
+  legacy yellow, and known inline warning spans keep the warning colour.
 - Visual verification is fixture-based; there is no automated hardware
   screenshot test. The status/port/span fixtures are still missing.
 
