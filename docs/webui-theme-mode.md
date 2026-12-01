@@ -55,6 +55,24 @@ select is disabled, so the setting cannot be changed from the UI there.
 Because the CSS links are injected by `state.js`, a page that does not load
 `state.js` (for example the login page) keeps the legacy appearance.
 
+## Local preview
+
+`tools/webui-preview/preview.py` serves the real `release/src/router/www`
+pages with mock router state, so the appearance and page CSS can be inspected
+in a desktop browser without building firmware:
+
+```sh
+python3 tools/webui-preview/preview.py --theme modern
+```
+
+Open `http://127.0.0.1:8099/__preview/` to choose a device profile
+(`rt-be82u`, `rt-be58u`, `rt-be82m`, `gt-be98`, `gt-be98-rog`) and switch
+between Legacy and Modern. The tool evaluates the same `<% ... %>` and
+`<#Dictionary#>` tags as the router, applies the same model/brand file
+overlays as `release/src/router/www/Makefile`, and mocks `appGet.cgi`. It is a
+development aid, not an emulator: nvram and client data are fake and forms do
+not apply. The automated checks in `tests/webui-theme/` remain the gate.
+
 ## Where the setting lives
 
 - **nvram variable:** `webui_theme_mode`
@@ -134,8 +152,10 @@ Notes:
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
 | VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
 | Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
+| `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
+| Footer | Modern | Links, search field, help/search icons and copyright |
 | FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
-| Footer and header branding | Legacy | Inline styles and legacy layout hacks; Phase 2 |
+| Header branding | Legacy | Inline float/negative-margin layout; Phase 2 |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
 | QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2 artwork |
@@ -175,14 +195,14 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 20,235 bytes (~20 KiB) |
+| `webui-modern.css` | 22,136 bytes (~22 KiB) |
 | `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 13,067 bytes (~13 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **40,708 bytes (~40 KiB)** |
-| **Total added in modern mode** | **153,697 bytes (~150 KiB)** |
+| `webui-modern-pages.css` | 13,255 bytes (~13 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **42,797 bytes (~42 KiB)** |
+| **Total added in modern mode** | **155,786 bytes (~152 KiB)** |
 
 The layer is under the 48 KiB (49,152 byte) Phase 2 budget enforced by the CSS
-check. Current headroom is about 8 KiB for the remaining Phase 2 page rules.
+check. Current headroom is about 6 KiB for the remaining Phase 2 page rules.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -337,7 +357,7 @@ Phase 1 limitations:
   original iphoneSwitch PNG sprite.
 - The Parental Controls client table is still a single tall row in Phase 1;
   the layout refactor is Phase 2.
-- Footer links and header branding still use their inline legacy layout.
+- Header branding still uses its inline float/negative-margin layout.
 - Menu/tab targets now live in `data-url`. This removes the internal `.asp`
   tooltip in every UI mode, including legacy/ROG/TUF; the `title` fallback in
   `goToPage()` keeps older cached markup working.

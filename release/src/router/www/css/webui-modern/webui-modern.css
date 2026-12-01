@@ -237,6 +237,12 @@ html[data-webui-theme="modern"] .FormTable_table thead th {
 	padding: 10px 12px;
 }
 
+html[data-webui-theme="modern"] .list_table{background-color:var(--wm-surface);border-color:var(--wm-border);color:var(--wm-text)}
+html[data-webui-theme="modern"] .list_table td,
+html[data-webui-theme="modern"] .list_table th{border-color:var(--wm-border);color:var(--wm-text);font-family:inherit}
+html[data-webui-theme="modern"] .list_table th{background-color:var(--wm-surface-raised)}
+html[data-webui-theme="modern"] .list_table .whenClick{background-color:var(--wm-accent-soft);color:var(--wm-text)}
+
 /* Legacy form_style.css paints unclassed FormTable spans with a blue-grey
  * chip. Keep text spans on the modern surface; icon spans keep their own
  * mask background from webui-modern-icons.css. */
@@ -601,6 +607,41 @@ html[data-webui-theme="modern"] ::-webkit-scrollbar-thumb {
 /* Keeps the thumb visible against the flat track on hover. */
 html[data-webui-theme="modern"] ::-webkit-scrollbar-thumb:hover {
 	background-color: var(--neutral-60, #818181) !important; /* beat legacy thumb */
+}
+
+/* ---------------------------------------------------------------- footer */
+html[data-webui-theme="modern"] #footer > div[style] {
+	margin-top: 16px !important; /* legacy -75px overlap */
+	margin-left: auto !important; /* legacy 205px offset */
+}
+html[data-webui-theme="modern"] #bottom_help_title,
+html[data-webui-theme="modern"] #bottom_help_link a,
+html[data-webui-theme="modern"] #registration_link,
+html[data-webui-theme="modern"] #fb_link,
+html[data-webui-theme="modern"] #app_icon,
+html[data-webui-theme="modern"] #faq_bottom {
+	color: var(--wm-accent-hover);
+	font-weight: 600 !important; /* inline bolder */
+	text-decoration: none !important; /* inline underline */
+}
+html[data-webui-theme="modern"] #bottom_help_link a:hover,
+html[data-webui-theme="modern"] #registration_link:hover,
+html[data-webui-theme="modern"] #fb_link:hover,
+html[data-webui-theme="modern"] #app_icon:hover,
+html[data-webui-theme="modern"] #faq_bottom:hover {
+	color: var(--wm-accent);
+	text-decoration: underline !important; /* hover feedback */
+}
+html[data-webui-theme="modern"] .input_FAQ_table {
+	background: var(--wm-surface-alt);
+	border-color: var(--wm-border-strong);
+	border-radius: var(--wm-radius-sm);
+	color: var(--wm-text);
+	font-family: inherit;
+}
+html[data-webui-theme="modern"] #bottom_help_icon,
+html[data-webui-theme="modern"] .bottom_help_FAQ_icon {
+	filter: grayscale(1) brightness(1.7);
 }
 
 /* ------------------------------------------------------ small viewports */
