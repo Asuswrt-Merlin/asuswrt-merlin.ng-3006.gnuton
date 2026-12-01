@@ -414,6 +414,38 @@ def load_css():
             f"modern CSS layer is {result['size']} bytes; budget is < {SIZE_BUDGET} bytes"
         )
 
+    # Regression guards for the visual-QA review. These are text-level because
+    # the current visual fixture does not render the status panel, VLAN page or
+    # Parental Controls table yet.
+    pages_path = MODERN_DIR / "webui-modern-pages.css"
+    base_path = MODERN_DIR / "webui-modern.css"
+    if pages_path.is_file() and base_path.is_file():
+        pages = read_text(pages_path)
+        base = read_text(base_path)
+        if "#phy_ports .port_status_bg" not in pages:
+            result["problems"].append(
+                "port rules must be scoped to #phy_ports so the VLAN page keeps its grid"
+            )
+        if re.search(r'html\[data-webui-theme="modern"\]\s+\.hint-color\s*\{', pages):
+            result["problems"].append(
+                "global .hint-color must stay a warning colour; scope the muted rule"
+            )
+        if "#mainTable_table .hint-color" not in pages:
+            result["problems"].append(
+                "Parental Controls .hint-color muted rule is missing"
+            )
+        if ".FormTable td span:not([class])" not in base:
+            result["problems"].append(
+                "FormTable unclassed span reset is missing"
+            )
+        split = re.search(
+            r'html\[data-webui-theme="modern"\] \.menu_Split\s*\{([^}]*)\}', base
+        )
+        if not split or "box-sizing: border-box" not in split.group(1):
+            result["problems"].append(
+                ".menu_Split must use box-sizing: border-box"
+            )
+
     return result
 
 

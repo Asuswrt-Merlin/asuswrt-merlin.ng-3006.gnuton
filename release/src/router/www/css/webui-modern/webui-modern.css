@@ -122,8 +122,11 @@ html[data-webui-theme="modern"] .menu_clicked {
 
 html[data-webui-theme="modern"] .menuClicked:hover,
 html[data-webui-theme="modern"] .menu_clicked:hover {
-	background-color: var(--wm-accent);
-	border-color: var(--wm-accent);
+	/* Keep the active fill (4.96:1 with white); indicate hover with a
+	 * lighter ring instead of lowering text contrast. */
+	background-color: var(--wm-accent-strong);
+	border-color: var(--wm-accent-hover);
+	box-shadow: inset 0 0 0 1px var(--wm-accent-hover);
 }
 
 html[data-webui-theme="modern"] .menu a,
@@ -150,6 +153,7 @@ html[data-webui-theme="modern"] .menu_Split {
 	background: transparent;
 	border: 0;
 	border-radius: 0;
+	box-sizing: border-box;
 	color: var(--wm-text-muted);
 	font-family: inherit;
 	font-size: 11px;
@@ -231,6 +235,20 @@ html[data-webui-theme="modern"] .FormTable_table thead th {
 	color: var(--wm-text);
 	font-weight: 700;
 	padding: 10px 12px;
+}
+
+/* Legacy form_style.css paints unclassed FormTable spans with a blue-grey
+ * chip. Keep text spans on the modern surface; icon spans keep their own
+ * mask background from webui-modern-icons.css. */
+html[data-webui-theme="modern"] .FormTable td span:not([class]),
+html[data-webui-theme="modern"] .FormTable_table td span:not([class]) {
+	background-color: transparent;
+	color: inherit;
+}
+
+html[data-webui-theme="modern"] .FormTable td span.hint-color,
+html[data-webui-theme="modern"] .FormTable_table td span.hint-color {
+	background-color: transparent;
 }
 
 /* ------------------------------------------------------------ typography */

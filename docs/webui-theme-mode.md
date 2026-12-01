@@ -125,13 +125,15 @@ Notes:
 | Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern | Base layer in `webui-modern.css` |
 | Administration → System, including the new Theme row and its description | Modern | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css` |
 | Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css` |
-| System Status panel (`device-map/router_status.asp`) | Modern | `.statusTitle`, `.NM_radius_bottom_container`, `.bar-container`, SVG graph text/lines and port labels in `webui-modern-pages.css` |
+| System Status panel | Partial | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are Phase 2 |
 | AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
-| AiProtection home cards | Partial | `.block_bg` surface, `.hint-color` and `.tableNoRule` text; iphoneSwitch artwork and page icons remain legacy |
-| Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; secondary entries may share a family icon |
+| AiProtection home cards | Partial | `.block_bg` surface and inline description text; iphoneSwitch artwork and page icons remain legacy |
+| Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; GS aliases are mapped; secondary entries may share a family icon |
+| Menu/tab navigation | Modern (all modes) | Targets moved from `title` to `data-url`; internal `.asp` filenames no longer appear as browser tooltips |
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
 | VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
 | Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
+| FormTable text spans | Modern | Unclassed spans lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; Parental category descriptions are muted |
 | Footer and header branding | Legacy | Inline styles and legacy layout hacks; Phase 2 |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
@@ -159,9 +161,9 @@ The layer relies on standard, long-supported CSS:
 - `mask-image`, with `-webkit-mask-image` fallbacks, for the icon pack
 - `rem` units and `rgba()` colours for sizing and translucent surfaces
 
-Older browsers degrade gracefully: they may lose some modern colours or focus
-rings, but the layout remains usable. Legacy mode is unchanged and remains the
-default, so an unsupported browser can always be switched back to it.
+The icon pack requires mask support. On a browser that lacks it, stay on legacy
+mode; colours and layout otherwise degrade gracefully, and legacy mode is
+unchanged and remains the default.
 
 ## Performance cost
 
@@ -171,11 +173,11 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 16,960 bytes (~17 KiB) |
-| `webui-modern-icons.css` | 12,586 bytes (~12 KiB) |
-| `webui-modern-pages.css` | 8,234 bytes (~8 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **37,780 bytes (~37 KiB)** |
-| **Total added in modern mode** | **150,769 bytes (~147 KiB)** |
+| `webui-modern.css` | 17,972 bytes (~18 KiB) |
+| `webui-modern-icons.css` | 7,384 bytes (~7 KiB) |
+| `webui-modern-pages.css` | 12,509 bytes (~12 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **37,865 bytes (~37 KiB)** |
+| **Total added in modern mode** | **150,854 bytes (~147 KiB)** |
 
 The layer is under the 40 KiB (40,960 byte) budget enforced by the CSS check.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
@@ -301,7 +303,7 @@ checks.
   selector mapping to the header comment of `webui-modern-icons.css`. Every
   `.menu_*` and `css/icon.css` class that paints a background image must be
   covered or listed in a `webui-icon-exempt: .selector (reason)` comment (vendor
-  logos are exempt). The pack currently has 19 icons.
+  logos are exempt). The pack currently has 32 icons.
 - **Adding dictionary keys.** Add non-empty values for every new key to all 25
   language `*.dict` files; the label reuses the existing `Configuration_theme`
   key. Do not duplicate keys. `LnxDictPrep` and `gendict.pl` must both succeed.
@@ -333,8 +335,14 @@ Phase 1 limitations:
 - The Parental Controls client table is still a single tall row in Phase 1;
   the layout refactor is Phase 2.
 - Footer links and header branding still use their inline legacy layout.
+- Menu/tab targets now live in `data-url`. This removes the internal `.asp`
+  tooltip in every UI mode, including legacy/ROG/TUF; the `title` fallback in
+  `goToPage()` keeps older cached markup working.
+- Only Parental Controls category descriptions are muted via
+  `#mainTable_table .hint-color`; global `.hint-color` warnings keep their
+  legacy yellow.
 - Visual verification is fixture-based; there is no automated hardware
-  screenshot test.
+  screenshot test. The status/port/span fixtures are still missing.
 
 Next phases:
 

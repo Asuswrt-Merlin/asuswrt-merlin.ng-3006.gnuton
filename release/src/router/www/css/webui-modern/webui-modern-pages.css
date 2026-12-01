@@ -246,28 +246,49 @@ html[data-webui-theme="modern"] .svg-block text {
 	font-size: 10px;
 }
 
-html[data-webui-theme="modern"] .svg-block line {
-	stroke: var(--wm-border, rgba(255, 255, 255, 0.14));
-	stroke-opacity: 1;
+/* Status tabs and info blocks are the remaining legacy surfaces inside the
+ * router_status iframe. Keep the same raised-surface language. */
+html[data-webui-theme="modern"] .unit-block,
+html[data-webui-theme="modern"] .info-content,
+html[data-webui-theme="modern"] .tab-block {
+	background-color: var(--wm-surface-raised, #262626);
+	color: var(--wm-text, #fff);
 }
 
-/* Ethernet port labels are 11px/85% wide inside a 25% column; let them use
- * three columns so "2.5G WAN/LAN1" no longer wraps into a tiny stack. */
-html[data-webui-theme="modern"] .port_status_bg .label_W_bg > div,
-html[data-webui-theme="modern"] .port_status_bg .label_L_bg > div {
-	flex-basis: 33.333%;
-	min-width: 64px;
+html[data-webui-theme="modern"] .info-title {
+	color: var(--wm-text-muted, #b3b3b3);
 }
 
-html[data-webui-theme="modern"] .port_status_bg .port_text {
+html[data-webui-theme="modern"] .tab-click,
+html[data-webui-theme="modern"] .tab-block:hover {
+	background-color: var(--wm-accent-strong, #006ce1);
+}
+
+/* Ethernet port labels are 11px/85% wide inside a 25% column. Scope the
+ * wider cells to the status iframe so the VLAN page keeps its own grid. */
+html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_W_bg > div,
+html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_L_bg > div {
+	flex: 1 1 64px;
+}
+
+html[data-webui-theme="modern"] #phy_ports .port_status_bg .port_text {
 	font-size: 12px;
 	line-height: 1.2;
 	width: 100%;
 }
 
-/* Description/hint text is informational, not a warning. */
-html[data-webui-theme="modern"] .hint-color {
+/* Parental Controls category descriptions are informational; keep the
+ * global .hint-color warning colour for real warnings elsewhere. */
+html[data-webui-theme="modern"] #mainTable_table .hint-color {
 	color: var(--wm-text-muted, #b3b3b3);
+}
+
+/* Several pages write color:#FFCC00 inline for their empty-state row. */
+html[data-webui-theme="modern"] .FormTable td[style*="color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable td[style*="color: #FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style*="color:#FFCC00"],
+html[data-webui-theme="modern"] .FormTable_table td[style*="color: #FFCC00"] {
+	color: var(--wm-text-muted, #b3b3b3) !important; /* inline no-data/placeholder */
 }
 
 /* AiProtection_WebProtector.asp writes color:#FFCC00 inline. */
@@ -291,8 +312,7 @@ html[data-webui-theme="modern"] .block_bg div[style*="text-shadow"] {
 	text-shadow: none !important; /* inline legacy text shadow */
 }
 
-/* The client list table writes #000 borders and a tall single row. */
+/* The client list table writes #000 borders. */
 html[data-webui-theme="modern"] #mainTable_table td {
 	border-color: var(--wm-border, rgba(255, 255, 255, 0.14)) !important; /* inline #000 */
-	vertical-align: top;
 }
