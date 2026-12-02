@@ -29,7 +29,9 @@ ANY_THEME = "any"
 # Light palette values from webui-modern-light.css.
 LIGHT_BG = "rgb(245, 247, 250)"
 LIGHT_SURFACE = "rgb(255, 255, 255)"
+LIGHT_SURFACE_ALT = "rgb(240, 242, 245)"
 LIGHT_TEXT = "rgb(26, 26, 26)"
+LIGHT_ACCENT = "rgb(0, 96, 200)"
 LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
 
 
@@ -269,6 +271,27 @@ LOGIN_SELECTORS = {
     "#login_filed": selector(count=1, visible=True),
 }
 
+# The light login card keeps data-webui-theme="modern" and adds the light
+# variant; the page/card/title/body colours come from the light login file.
+# Hidden states (.nologin, captcha) still report computed colours.
+LIGHT_LOGIN_SELECTORS = {
+    "body.wrapper": selector(count=1, background_color=LIGHT_BG),
+    "#login_filed": selector(count=1, visible=True),
+    ".div_table.main_field_gap": selector(
+        count=1, visible=True, background_color=LIGHT_SURFACE
+    ),
+    ".title_name": selector(count=1, visible=True, color=LIGHT_ACCENT),
+    ".signin_hint": selector(count=1, visible=True, color=LIGHT_ACCENT),
+    "#login_filed .p1": selector(min_count=1, min_visible=1, color=LIGHT_TEXT),
+    ".nologin": selector(
+        min_count=2, background_color=LIGHT_SURFACE_ALT, color=LIGHT_TEXT
+    ),
+    "#captcha_img_div": selector(count=1, background_color=LIGHT_SURFACE),
+    "input.button": selector(
+        count=1, visible=True, background_color=LIGHT_ACCENT, color=LIGHT_SURFACE
+    ),
+}
+
 LOGIN_SHORT_SELECTORS = {
     ".div_table.main_field_gap": selector(visible=True, max_top=20),
     "#login_filed": selector(count=1, visible=True),
@@ -340,9 +363,9 @@ ADVANCED_SYSTEM_SELECTORS = {
     "#webui_theme_mode": selector(selected_value=MODERN),
 }
 
-# The light setting is not yet an <option>, so only assert the row is visible.
 ADVANCED_SYSTEM_LIGHT_SELECTORS = {
     "#webui_theme_mode_tr": selector(visible=True),
+    "#webui_theme_mode": selector(selected_value=MODERN_LIGHT),
 }
 
 # Light shell palette: body canvas and the white banner surface. The network
@@ -509,8 +532,7 @@ SCENARIOS = [
         args=["--nvram", "wrs_enable=1"],
     ),
     # Modern light: the admin layer keeps data-webui-theme="modern" and adds
-    # data-webui-variant="light" plus the fourth modern stylesheet.  Login light
-    # and the System <option> land in later slices, so only admin pages here.
+    # data-webui-variant="light" plus the fourth modern stylesheet.
     scenario(
         "modern-light-admin", "light", "rt-be82u", MODERN_LIGHT,
         [page("/index.asp", LIGHT_INDEX_SELECTORS)],
@@ -525,6 +547,20 @@ SCENARIOS = [
             ),
         ],
         window_size="1024,900",
+    ),
+    # The login page is pre-auth and uses its own gate; light keeps the modern
+    # theme attribute, adds variant=light and loads the dark then light login
+    # stylesheets (modern_links=2). The captcha refresh glyph is a dark SVG
+    # painted with the legacy #ABB2BB fill, so light must filter it.
+    scenario(
+        "modern-light-login", "light", "rt-be82u", MODERN_LIGHT,
+        [page("/Main_Login.asp", LIGHT_LOGIN_SELECTORS, banner=False)],
+        evals=[
+            (
+                "getComputedStyle(document.getElementById('reCaptcha')).filter",
+                "brightness(0)",
+            ),
+        ],
     ),
     scenario(
         "legacy-admin", "legacy", "rt-be82u", LEGACY,
@@ -575,30 +611,51 @@ SCENARIOS = [
         ],
         banner_overlap=False,
     ),
+    # The same branded gate with modern-light stored must still render legacy
+    # login with no variant and zero modern stylesheets.
+    scenario(
+        "branded-rog-light", "branded", "gt-be98-rog", MODERN_LIGHT,
+        [
+            page(
+                "/Main_Login.asp",
+                LOGIN_SELECTORS,
+                theme=False,
+                modern_links=0,
+                banner=False,
+                allow_errors=(r"chdom\.json",),
+            ),
+        ],
+        banner_overlap=False,
+    ),
 ]
 
 for feature in ("tuf", "TS_UI", "UI4", "business", "proart"):
-    SCENARIOS.append(
-        scenario(
-            "branded-feature-" + feature, "branded", "rt-be82u", MODERN,
-            [page("/Main_Login.asp", LOGIN_SELECTORS, theme=LEGACY,
-                  banner=False)],
-            args=["--feature", feature + "=1"],
+    for theme in (MODERN, MODERN_LIGHT):
+        suffix = "-light" if theme == MODERN_LIGHT else ""
+        SCENARIOS.append(
+            scenario(
+                "branded-feature-" + feature + suffix, "branded", "rt-be82u",
+                theme,
+                [page("/Main_Login.asp", LOGIN_SELECTORS, theme=LEGACY,
+                      banner=False)],
+                args=["--feature", feature + "=1"],
+            )
         )
-    )
 
 for name, key, value in (
     ("branded-cobrand", "CoBrand", "1"),
     ("branded-gd", "territory_code", "GD/01"),
 ):
-    SCENARIOS.append(
-        scenario(
-            name, "branded", "rt-be82u", MODERN,
-            [page("/Main_Login.asp", LOGIN_SELECTORS, theme=LEGACY,
-                  banner=False)],
-            args=["--nvram", key + "=" + value],
+    for theme in (MODERN, MODERN_LIGHT):
+        suffix = "-light" if theme == MODERN_LIGHT else ""
+        SCENARIOS.append(
+            scenario(
+                name + suffix, "branded", "rt-be82u", theme,
+                [page("/Main_Login.asp", LOGIN_SELECTORS, theme=LEGACY,
+                      banner=False)],
+                args=["--nvram", key + "=" + value],
+            )
         )
-    )
 
 
 def find_chrome():
@@ -835,19 +892,14 @@ def check_page(failures, scenario_spec, page_spec, report):
     if expected_theme == ANY_THEME:
         pass
     elif expected_theme == MODERN:
-        if page_spec["path"] == "/Main_Login.asp":
-            # The login light variant attribute lands with the login slice;
-            # the dark login gate sets data-webui-theme only for now.
-            pass
-        else:
-            expected_variant = (
-                "light" if scenario_spec["theme_arg"] == MODERN_LIGHT else "dark"
+        expected_variant = (
+            "light" if scenario_spec["theme_arg"] == MODERN_LIGHT else "dark"
+        )
+        if actual_variant != expected_variant:
+            add_failure(
+                failures, where,
+                f"variant {actual_variant!r} != {expected_variant!r}",
             )
-            if actual_variant != expected_variant:
-                add_failure(
-                    failures, where,
-                    f"variant {actual_variant!r} != {expected_variant!r}",
-                )
     elif actual_variant is not None:
         add_failure(
             failures, where,

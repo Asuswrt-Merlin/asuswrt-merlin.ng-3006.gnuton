@@ -31,8 +31,10 @@ ICON_DIR = WWW / "images/webui-modern/icons"
 ICON_CSS = MODERN_DIR / "webui-modern-icons.css"
 PAGES_CSS = MODERN_DIR / "webui-modern-pages.css"
 LOGIN_CSS = MODERN_DIR / "webui-modern-login.css"
+LOGIN_LIGHT_CSS = MODERN_DIR / "webui-modern-login-light.css"
 LOGIN_ASP = WWW / "Main_Login.asp"
 LOGIN_CSS_PATH = "/css/webui-modern/webui-modern-login.css"
+LOGIN_LIGHT_CSS_PATH = "/css/webui-modern/webui-modern-login-light.css"
 APP_PAGE = WWW / "APP_Installation.asp"
 PARENTAL_PAGE = WWW / "ParentalControl.asp"
 LEGACY_ICON_CSS = WWW / "css/icon.css"
@@ -838,23 +840,30 @@ def login_gate_matrix(gate):
 
 
 def check_login_gate():
-    """Main_Login.asp pre-auth gate, its matrix and its stylesheet link."""
+    """Main_Login.asp pre-auth gate, its matrix and its stylesheet links."""
     problems = []
     if not LOGIN_ASP.is_file():
         problems.append(f"missing {rel(LOGIN_ASP)}")
         return problems, ""
 
     login = read_text(LOGIN_ASP)
-    if LOGIN_CSS_PATH not in login:
-        problems.append(f"{rel(LOGIN_ASP)} does not reference {LOGIN_CSS_PATH}")
-    if not LOGIN_CSS.is_file():
-        problems.append(f"missing {rel(LOGIN_CSS)}")
-    if not re.search(
-        r"document\.write\(\s*'<link[^']*" + re.escape(LOGIN_CSS_PATH), login
+    for path in (LOGIN_CSS_PATH, LOGIN_LIGHT_CSS_PATH):
+        if path not in login:
+            problems.append(f"{rel(LOGIN_ASP)} does not reference {path}")
+        resolved = WWW / path.lstrip("/")
+        if not resolved.is_file():
+            problems.append(f"missing {rel(resolved)}")
+    for path, label in (
+        (LOGIN_CSS_PATH, "dark"),
+        (LOGIN_LIGHT_CSS_PATH, "light"),
     ):
-        problems.append(
-            f"{rel(LOGIN_ASP)} must inject {LOGIN_CSS_PATH} with document.write()"
-        )
+        if not re.search(
+            r"document\.write\(\s*'<link[^']*" + re.escape(path), login
+        ):
+            problems.append(
+                f"{rel(LOGIN_ASP)} must inject the {label} login stylesheet "
+                f"{path} with document.write()"
+            )
 
     start_marker = "/* WEBUI_THEME_LOGIN_START"
     end_marker = "/* WEBUI_THEME_LOGIN_END */"
@@ -878,17 +887,19 @@ def check_login_gate():
         if 'nvram_get("webui_theme_mode")' in login:
             problems.append(
                 f'{rel(LOGIN_ASP)} embeds the raw nvram theme value; use '
-                'nvram_match("webui_theme_mode", "modern", "1")'
+                'nvram_match("webui_theme_mode", "modern"/"modern-light", "1")'
             )
-        if not re.search(
-            r'String\(\s*<%\s*nvram_match\(\s*"webui_theme_mode"\s*,\s*'
-            r'"modern"\s*,\s*"1"\s*\)\s*;?\s*%>\s*\)\s*===\s*"1"',
-            gate,
-        ):
-            problems.append(
-                'login gate must read String(<% nvram_match("webui_theme_mode", '
-                '"modern", "1"); %>) === "1"'
-            )
+        for mode in ("modern", "modern-light"):
+            if not re.search(
+                r'String\(\s*<%\s*nvram_match\(\s*"webui_theme_mode"\s*,\s*'
+                r'"' + re.escape(mode) + r'"\s*,\s*"1"\s*\)\s*;?\s*%>\s*\)'
+                r'\s*===\s*"1"',
+                gate,
+            ):
+                problems.append(
+                    'login gate must read String(<% nvram_match("webui_theme_mode", '
+                    f'"{mode}", "1"); %>) === "1"'
+                )
         if not re.search(
             r'"<%\s*nvram_get\(\s*"territory_code"\s*\)\s*;\s*%>"'
             r'\.search\(\s*"GD"\s*\)\s*!=\s*-1',
@@ -915,37 +926,103 @@ def check_login_gate():
                         f"state.js={state_matrix[field]!r}"
                     )
         branch = re.search(
-            r"if\s*\(\s*requested\s*&&\s*supported\s*\)\s*\{"
-            r"(?P<modern>.*?)\}\s*else\s*\{(?P<legacy>.*?)\}",
+            r"if\s*\(\s*\(\s*requested\s*\|\|\s*requestedLight\s*\)\s*&&\s*"
+            r"supported\s*\)\s*\{(?P<modern>.*?)\}\s*else\s*\{(?P<legacy>.*?)\}",
             gate,
             re.S,
         )
         if branch is None:
             problems.append(
-                "login gate must branch on if(requested && supported){...}else{...}"
+                "login gate must branch on "
+                "if((requested || requestedLight) && supported){...}else{...}"
             )
         else:
             modern_branch = branch.group("modern")
+            legacy_branch = branch.group("legacy")
             if (
                 "document.write" not in modern_branch
                 or LOGIN_CSS_PATH not in modern_branch
             ):
                 problems.append(
-                    "login stylesheet link must be inside "
-                    "if(requested && supported){...}, not the legacy branch"
+                    "dark login stylesheet link must be inside "
+                    "if((requested || requestedLight) && supported){...}, "
+                    "not the legacy branch"
+                )
+            if not re.search(
+                r'var\s+variant\s*=\s*requestedLight\s*\?\s*"light"\s*:\s*"dark"\s*;',
+                modern_branch,
+            ):
+                problems.append(
+                    'the modern branch must derive '
+                    'var variant = requestedLight ? "light" : "dark"'
                 )
             if 'setAttribute("data-webui-theme", "modern")' not in modern_branch:
                 problems.append(
-                    'the if(requested && supported) branch must set '
-                    'data-webui-theme="modern"'
+                    'the modern branch must set data-webui-theme="modern"'
+                )
+            if 'setAttribute("data-webui-variant", variant)' not in modern_branch:
+                problems.append(
+                    "the modern branch must set data-webui-variant from the "
+                    "derived variant"
                 )
             if (
                 'setAttribute("data-webui-theme", "legacy")'
-                not in branch.group("legacy")
+                not in legacy_branch
             ):
                 problems.append(
                     'the else branch must set data-webui-theme="legacy"'
                 )
+            if "data-webui-variant" in legacy_branch:
+                problems.append(
+                    "the legacy branch must not set data-webui-variant"
+                )
+            if LOGIN_LIGHT_CSS_PATH in legacy_branch:
+                problems.append(
+                    "the legacy branch must not load the light login stylesheet"
+                )
+            dark_pos = modern_branch.find(LOGIN_CSS_PATH)
+            light_pos = modern_branch.find(LOGIN_LIGHT_CSS_PATH)
+            if dark_pos >= 0 and light_pos >= 0 and dark_pos > light_pos:
+                problems.append(
+                    "login gate must load the dark login stylesheet before "
+                    "the light one"
+                )
+            light_block = re.search(
+                r'if\s*\(\s*variant\s*===\s*"light"\s*\)\s*\{(?P<light>.*?)\}',
+                modern_branch,
+                re.S,
+            )
+            if light_block is None:
+                problems.append(
+                    "login gate must guard the light login stylesheet with "
+                    'if(variant === "light"){...}'
+                )
+            else:
+                light_inside = light_block.group("light")
+                if LOGIN_LIGHT_CSS_PATH not in light_inside:
+                    problems.append(
+                        "the light login stylesheet must be inside "
+                        'if(variant === "light"){...}'
+                    )
+                if LOGIN_CSS_PATH in light_inside:
+                    problems.append(
+                        "the dark login stylesheet must not be inside the "
+                        "light branch"
+                    )
+                outside = (
+                    modern_branch[: light_block.start()]
+                    + modern_branch[light_block.end() :]
+                )
+                if LOGIN_LIGHT_CSS_PATH in outside:
+                    problems.append(
+                        "the light login stylesheet must not load outside the "
+                        "light branch"
+                    )
+        if len(re.findall(r"data-webui-variant", gate)) != 1:
+            problems.append(
+                "login gate must set data-webui-variant exactly once, in the "
+                "modern branch"
+            )
         for mode in ("modern", "legacy"):
             if not re.search(
                 rf'setAttribute\(\s*"data-webui-theme"\s*,\s*"{mode}"\s*\)',
@@ -967,12 +1044,16 @@ def check_login_gate():
         if "?v=" in gate:
             problems.append("login gate adds a ?v= cache-buster to its CSS link")
 
-    detail = "; login gate matrix matches state.js and the CSS link is in the modern branch"
+    detail = (
+        "; login gate matrix matches state.js, both modern values are read, "
+        "dark then light login links load only in the modern branch, "
+        "the variant is set in the modern branch only"
+    )
     return problems, detail
 
 
 def check_login_tokens(css_result):
-    """The login stylesheet must carry its own tokens, with fallbacks."""
+    """The login stylesheets must carry their own tokens, with fallbacks."""
     problems = []
     if not LOGIN_CSS.is_file():
         return [f"missing {rel(LOGIN_CSS)}"], ""
@@ -1016,9 +1097,66 @@ def check_login_tokens(css_result):
                     f"var({name}) is not defined locally and has no fallback "
                     "(the login page does not load color-table.css)"
                 )
+
+    light_tokens = {}
+    light_code = ""
+    light_bytes = 0
+    if not LOGIN_LIGHT_CSS.is_file():
+        problems.append(f"missing {rel(LOGIN_LIGHT_CSS)}")
+    else:
+        light_bytes = LOGIN_LIGHT_CSS.stat().st_size
+        light_tokens = wm_token_map(
+            css_result["parsed"], LOGIN_LIGHT_CSS, LIGHT_SCOPE
+        )
+        if not light_tokens:
+            problems.append(
+                f"{rel(LOGIN_LIGHT_CSS)} must define its light --wm-* palette "
+                f"in the {LIGHT_SCOPE} scope"
+            )
+        warning = re.sub(r"\s+", "", light_tokens.get("--wm-warning", ""))
+        if warning.upper() != "#7A5B00":
+            problems.append(
+                f"{rel(LOGIN_LIGHT_CSS)} --wm-warning is "
+                f"{light_tokens.get('--wm-warning')!r}; expected #7A5B00"
+            )
+        for path, _raw, code, rules in css_result["parsed"]:
+            if path != LOGIN_LIGHT_CSS:
+                continue
+            light_code = code
+            for rule in rules:
+                for selector in split_selector_list(rule["selector"]):
+                    if not selector.startswith(LIGHT_SCOPE):
+                        problems.append(
+                            f"{rel(path)}:{rule['line']}: selector is not "
+                            f"light-scoped: {selector!r} (must start with "
+                            f"{LIGHT_SCOPE})"
+                        )
+        if light_code:
+            local = set(re.findall(r"(--[-\w]+)\s*:", light_code))
+            inherited = set(login_tokens)
+            for arguments, position in iter_var_calls(light_code):
+                match = re.match(r"\s*(--[-\w]+)\s*(,|$)", arguments)
+                if not match:
+                    problems.append(
+                        f"{rel(LOGIN_LIGHT_CSS)}:"
+                        f"{line_of(light_code, position)}: malformed var()"
+                    )
+                    continue
+                name = match.group(1)
+                if match.group(2) == ",":
+                    continue
+                if name not in local and name not in inherited:
+                    problems.append(
+                        f"{rel(LOGIN_LIGHT_CSS)}:"
+                        f"{line_of(light_code, position)}: var({name}) is not "
+                        "defined locally, inherited from the dark login file, "
+                        "or fallbacked"
+                    )
     detail = (
         f"; login CSS {LOGIN_CSS.stat().st_size} bytes, "
-        f"{len(login_tokens)} local --wm-* tokens match the base"
+        f"{len(login_tokens)} local --wm-* tokens match the base; "
+        f"light login CSS {light_bytes} bytes, "
+        f"{len(light_tokens)} light --wm-* tokens with #7A5B00 warning"
     )
     return problems, detail
 

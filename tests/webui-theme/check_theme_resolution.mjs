@@ -22,6 +22,7 @@ const END = '/* WEBUI_THEME_END */';
 const LOGIN_START = '/* WEBUI_THEME_LOGIN_START';
 const LOGIN_END = '/* WEBUI_THEME_LOGIN_END */';
 const LOGIN_CSS = '/css/webui-modern/webui-modern-login.css';
+const LOGIN_LIGHT_CSS = '/css/webui-modern/webui-modern-login-light.css';
 const MODERN = 'modern';
 const MODERN_LIGHT = 'modern-light';
 const MODERN_HREFS = [
@@ -182,7 +183,12 @@ function replaceLoginAspTags(block, config) {
   rendered = replace(
     rendered,
     '<% nvram_match("webui_theme_mode","modern","1"); %>',
-    config.requested ? '"1"' : '""',
+    config.requested === MODERN ? '"1"' : '""',
+  );
+  rendered = replace(
+    rendered,
+    '<% nvram_match("webui_theme_mode","modern-light","1"); %>',
+    config.requested === MODERN_LIGHT ? '"1"' : '""',
   );
   for (const value of ['1', '2', '3']) {
     rendered = replace(
@@ -226,6 +232,9 @@ function runLoginBlock(block, config) {
     themeAttributes: attributes
       .filter(([name]) => name === 'data-webui-theme')
       .map(([, value]) => value),
+    variantAttributes: attributes
+      .filter(([name]) => name === 'data-webui-variant')
+      .map(([, value]) => value),
     hrefs: hrefsFromWrites(written),
   };
 }
@@ -253,23 +262,46 @@ function checkLoginCase(block, config) {
   }
 
   if (config.expected === 'modern') {
-    if (!arraysEqual(result.hrefs, [LOGIN_CSS])) {
+    const expectedVariant = config.requested === MODERN_LIGHT ? 'light' : 'dark';
+    if (result.variantAttributes.length !== 1) {
       problems.push(
-        `${config.name}: document.write hrefs ${JSON.stringify(result.hrefs)} ` +
-          `!= ${JSON.stringify([LOGIN_CSS])}`,
+        `${config.name}: data-webui-variant was set ` +
+          `${result.variantAttributes.length} times, expected once`,
+      );
+    } else if (result.variantAttributes[0] !== expectedVariant) {
+      problems.push(
+        `${config.name}: data-webui-variant=` +
+          `${JSON.stringify(result.variantAttributes[0])}, ` +
+          `expected ${JSON.stringify(expectedVariant)}`,
       );
     }
-  } else if (result.hrefs.length > 0) {
-    problems.push(
-      `${config.name}: legacy mode injected links ${JSON.stringify(result.hrefs)}`,
-    );
+    const expectedHrefs =
+      expectedVariant === 'light' ? [LOGIN_CSS, LOGIN_LIGHT_CSS] : [LOGIN_CSS];
+    if (!arraysEqual(result.hrefs, expectedHrefs)) {
+      problems.push(
+        `${config.name}: document.write hrefs ${JSON.stringify(result.hrefs)} ` +
+          `!= ${JSON.stringify(expectedHrefs)}`,
+      );
+    }
+  } else {
+    if (result.variantAttributes.length > 0) {
+      problems.push(
+        `${config.name}: legacy mode set data-webui-variant=` +
+          `${JSON.stringify(result.variantAttributes)}`,
+      );
+    }
+    if (result.hrefs.length > 0) {
+      problems.push(
+        `${config.name}: legacy mode injected links ${JSON.stringify(result.hrefs)}`,
+      );
+    }
   }
   return problems;
 }
 
 function loginCases() {
   const base = {
-    requested: true,
+    requested: MODERN,
     flags: [],
     coBrand: '',
     territory: 'US/01',
@@ -279,50 +311,63 @@ function loginCases() {
   const cases = [
     {
       ...base,
-      name: 'all support keys false, no CoBrand, non-GD territory',
+      name: 'modern: all support keys false, no CoBrand, non-GD territory',
     },
-    { ...base, name: 'legacy requested', requested: false, expected: 'legacy' },
+    {
+      ...base,
+      name: 'modern-light: all support keys false, no CoBrand, non-GD territory',
+      requested: MODERN_LIGHT,
+    },
+    { ...base, name: 'legacy requested', requested: 'legacy', expected: 'legacy' },
   ];
-  for (const gate of LOGIN_SUPPORT_GATES) {
+  for (const mode of [MODERN, MODERN_LIGHT]) {
+    for (const gate of LOGIN_SUPPORT_GATES) {
+      cases.push({
+        ...base,
+        name: `${mode}: ${gate}=true`,
+        requested: mode,
+        flags: [gate],
+        expected: 'legacy',
+      });
+    }
+    for (const coBrand of ['1', '2', '3']) {
+      cases.push({
+        ...base,
+        name: `${mode}: CoBrand=${coBrand}`,
+        requested: mode,
+        coBrand,
+        expected: 'legacy',
+      });
+    }
     cases.push({
       ...base,
-      name: `${gate}=true`,
-      flags: [gate],
+      name: `${mode}: territory_code=GD/01`,
+      requested: mode,
+      territory: 'GD/01',
+      expected: 'legacy',
+    });
+    cases.push({
+      ...base,
+      name: `${mode}: territory_code=GD'/01`,
+      requested: mode,
+      territory: "GD'/01",
+      expected: 'legacy',
+    });
+    cases.push({
+      ...base,
+      name: `${mode}: parent.webWrapper=true`,
+      requested: mode,
+      webWrapper: true,
+      expected: 'legacy',
+    });
+    cases.push({
+      ...base,
+      name: `${mode}: parent.webWrapper throws`,
+      requested: mode,
+      webWrapper: 'throw',
       expected: 'legacy',
     });
   }
-  for (const coBrand of ['1', '2', '3']) {
-    cases.push({
-      ...base,
-      name: `CoBrand=${coBrand}`,
-      coBrand,
-      expected: 'legacy',
-    });
-  }
-  cases.push({
-    ...base,
-    name: 'territory_code=GD/01',
-    territory: 'GD/01',
-    expected: 'legacy',
-  });
-  cases.push({
-    ...base,
-    name: "territory_code=GD'/01",
-    territory: "GD'/01",
-    expected: 'legacy',
-  });
-  cases.push({
-    ...base,
-    name: 'parent.webWrapper=true',
-    webWrapper: true,
-    expected: 'legacy',
-  });
-  cases.push({
-    ...base,
-    name: 'parent.webWrapper throws',
-    webWrapper: 'throw',
-    expected: 'legacy',
-  });
   return cases;
 }
 
@@ -348,22 +393,27 @@ function runLoginMatrix(block) {
     [
       'drop !isSupport("rog")',
       (source) => source.replace('!isSupport("rog")', 'isSupport("rog")'),
-      'rog=true',
+      'modern: rog=true',
     ],
     [
       'invert !coBrand',
       (source) => source.replace('!coBrand', 'coBrand'),
-      'CoBrand=1',
+      'modern: CoBrand=1',
     ],
     [
       'invert !gundam',
       (source) => source.replace('!gundam', 'gundam'),
-      'territory_code=GD/01',
+      'modern: territory_code=GD/01',
     ],
     [
       'invert parent.webWrapper check',
       (source) => source.replace('if(parent.webWrapper)', 'if(!parent.webWrapper)'),
-      'parent.webWrapper=true',
+      'modern: parent.webWrapper=true',
+    ],
+    [
+      'force the dark variant',
+      (source) => source.replace('requestedLight ? "light" : "dark"', '"dark"'),
+      'modern-light: all support keys false, no CoBrand, non-GD territory',
     ],
   ];
   let caught = 0;
@@ -579,7 +629,7 @@ function main() {
   try {
     new vm.Script(
       replaceLoginAspTags(loginBlock, {
-        requested: true,
+        requested: MODERN,
         coBrand: '',
         territory: 'US/01',
       }),
@@ -599,8 +649,10 @@ function main() {
     `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/invalid ` +
       'requests, boolean requested + requestedMode, variant attribute, link order, ' +
       'document.write + head.appendChild paths, no ?v=, branded no variant); ' +
-      `${loginSummary.count} login cases (requested/legacy, six build gates, CoBrand 1/2/3, ` +
-      `GD/01 and GD'/01, webWrapper true/throw); ${loginSummary.mutations} mutation self-tests`,
+      `${loginSummary.count} login cases (modern dark/light, legacy, six build ` +
+      'gates, CoBrand 1/2/3, GD/01 and GD\'/01, webWrapper true/throw, two light ' +
+      'links, one dark link); ' +
+      `${loginSummary.mutations} mutation self-tests`,
   );
 }
 

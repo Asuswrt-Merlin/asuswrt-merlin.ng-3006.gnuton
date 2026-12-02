@@ -18,6 +18,7 @@ STATE = WWW / "state.js"
 ASP = WWW / "Advanced_System_Content.asp"
 LOGIN = WWW / "Main_Login.asp"
 LOGIN_CSS = "/css/webui-modern/webui-modern-login.css"
+LOGIN_LIGHT_CSS = "/css/webui-modern/webui-modern-login-light.css"
 EN_DICT = WWW / "EN.dict"
 DOCS = ROOT / "docs/webui-theme-mode.md"
 README = ROOT / "README-merlin.txt"
@@ -125,26 +126,40 @@ def check_contract():
         f"{len(DICT_KEYS)} dict keys wired in the ASP/EN.dict"
     )
 
-    # 3. The pre-auth login gate must reference a stylesheet that exists.
+    # 3. The pre-auth login gate must reference the dark and light stylesheets
+    #    that exist and load dark before light.
     login_css_count = 0
+    login_light_count = 0
     if not LOGIN.is_file():
         problems.append(f"missing {rel(LOGIN)}")
     else:
         login_text = read_text(LOGIN)
         login_css_count = login_text.count(LOGIN_CSS)
-        if LOGIN_CSS not in login_text:
+        login_light_count = login_text.count(LOGIN_LIGHT_CSS)
+        for path in (LOGIN_CSS, LOGIN_LIGHT_CSS):
+            if path not in login_text:
+                problems.append(
+                    f"{rel(LOGIN)} does not reference {path} in its pre-auth gate"
+                )
+            elif resolve_web_path(path) is None:
+                problems.append(f"missing login stylesheet asset: {path}")
+            if not re.search(
+                r"document\.write\(\s*'<link[^']*" + re.escape(path),
+                login_text,
+            ):
+                problems.append(
+                    f"{rel(LOGIN)} must inject {path} with document.write()"
+                )
+        dark_pos = login_text.find(LOGIN_CSS)
+        light_pos = login_text.find(LOGIN_LIGHT_CSS)
+        if dark_pos >= 0 and light_pos >= 0 and dark_pos > light_pos:
             problems.append(
-                f"{rel(LOGIN)} does not reference {LOGIN_CSS} in its pre-auth gate"
+                f"{rel(LOGIN)} must reference {LOGIN_CSS} before {LOGIN_LIGHT_CSS}"
             )
-        elif resolve_web_path(LOGIN_CSS) is None:
-            problems.append(f"missing login stylesheet asset: {LOGIN_CSS}")
-        if not re.search(
-            r"document\.write\(\s*'<link[^']*" + re.escape(LOGIN_CSS), login_text
-        ):
-            problems.append(
-                f"{rel(LOGIN)} must inject {LOGIN_CSS} with document.write()"
-            )
-        detail += f", login gate references {LOGIN_CSS} ({login_css_count}x)"
+        detail += (
+            f", login gate references {LOGIN_CSS} ({login_css_count}x) and "
+            f"{LOGIN_LIGHT_CSS} ({login_light_count}x)"
+        )
 
     return problems, detail
 

@@ -107,9 +107,9 @@ list of every page. The selections are stored in cookies:
 * `preview_theme` - `legacy`, `modern` (dark) or `modern-light`
 
 The appearance selector offers all three values. `modern-light` stores
-`webui_theme_mode=modern-light`; the pages then set
+`webui_theme_mode=modern-light`; admin and login pages then set
 `data-webui-theme="modern"` plus `data-webui-variant="light"` and load the
-admin light stylesheet after the dark pages layer.
+light admin or login stylesheet after the dark layer.
 
 They can also be set with a redirect, which is handy in scripts:
 
@@ -184,12 +184,12 @@ If Chrome/Chromium is not installed the command prints
 - `theme` is the `data-webui-theme` attribute (`null` when the page does not
   set it, e.g. the branded ROG login overlay; the base `Main_Login.asp` sets
   `legacy` or `modern` itself).
-- `variant` is the `data-webui-variant` attribute (`dark`/`light` for admin
-  pages; `null` when the page sets no variant, including the current dark
-  login gate).
+- `variant` is the `data-webui-variant` attribute: `dark` or `light` for modern
+  admin and login pages; `null` when the page sets no variant (legacy, branded
+  builds and branded login overlays).
 - `modernLinks` counts `link[href*="/css/webui-modern/"]`: 3 for a dark admin
-  page, 4 for a light admin page, 1 for the dark login and 2 for a light login
-  (the login light wiring lands with L2); 0 for legacy.
+  page, 4 for a light admin page, 1 for the dark login and 2 for the light
+  login; 0 for legacy.
 - `overflow` is `scrollWidth > clientWidth` on the root element.
 - `banner` reports `.banner1`, its visible direct children, pairwise child
   overlaps and child containment (`contained` / `outOfBounds`).

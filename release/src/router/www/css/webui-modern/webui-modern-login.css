@@ -11,6 +11,9 @@ html[data-webui-theme="modern"] {
 	--wm-radius-sm: var(--radius-xs, 0.25rem);
 }
 
+html[data-webui-theme="modern"]::-webkit-scrollbar-track{background-color:var(--wm-bg)!important}/* inline rules use !important */
+html[data-webui-theme="modern"]::-webkit-scrollbar-thumb{background-color:var(--wm-accent)!important}
+
 html[data-webui-theme="modern"] body.wrapper{background:var(--wm-bg);color:var(--wm-text);display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box}
 html[data-webui-theme="modern"] body.wrapper>form{width:100%;max-width:520px}
 html[data-webui-theme="modern"] .div_table.main_field_gap{display:block;width:auto;margin:0;padding:32px;background:var(--wm-surface);border:1px solid var(--wm-border);border-radius:0.625rem}

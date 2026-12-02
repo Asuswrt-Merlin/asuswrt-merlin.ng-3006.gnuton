@@ -15,7 +15,9 @@ Files involved:
 | Modern layer | `release/src/router/www/css/webui-modern/webui-modern.css` |
 | Modern icons | `release/src/router/www/css/webui-modern/webui-modern-icons.css` |
 | Page fixes | `release/src/router/www/css/webui-modern/webui-modern-pages.css` |
+| Light admin layer | `release/src/router/www/css/webui-modern/webui-modern-light.css` |
 | Login layer | `release/src/router/www/css/webui-modern/webui-modern-login.css` |
+| Light login layer | `release/src/router/www/css/webui-modern/webui-modern-login-light.css` |
 | Icon files | `release/src/router/www/images/webui-modern/icons/*.svg` |
 | Checks | `tests/webui-theme/` |
 
@@ -30,8 +32,9 @@ The admin UI has three theme settings:
   listed in the coverage matrix below. The pre-auth login page uses a
   self-contained variant of the same layer because it cannot load `state.js`.
 - **Modern Light**: the same modern layer with a light palette instead of the
-  dark one on admin pages. It uses the same gating as Modern; login-page light
-  wiring lands in L2.
+  dark one. It uses the same gating as Modern; admin pages add
+  `webui-modern-light.css`, and the pre-auth login page adds
+  `webui-modern-login-light.css` after the dark login stylesheet.
 
 The modern layer is opt-in and global. The setting is read while `state.js` is
 rendered, so the new appearance applies on the next page load after Apply.
@@ -66,9 +69,10 @@ select is disabled, so the setting cannot be changed from the UI there.
 Because the CSS links are injected by `state.js`, admin pages get the modern
 layer from that script. The login page does not load `state.js`, so
 `Main_Login.asp` has a small pre-auth gate that mirrors the same matrix and
-injects `webui-modern-login.css` only in modern mode. Modern Light login remains
-on the legacy login page until the L2 wiring lands. Other pages that do not
-load `state.js` keep the legacy appearance.
+injects `webui-modern-login.css` for either modern value. Modern Light also sets
+`data-webui-variant="light"` and appends `webui-modern-login-light.css` after the
+dark login stylesheet; Modern sets `data-webui-variant="dark"`. Other pages that
+do not load `state.js` keep the legacy appearance.
 
 ## Local preview
 
@@ -168,11 +172,12 @@ Notes:
 - `mode` becomes `modern` only when `supported` **and** `requested` are both
   true. Any unknown stored value, a failed gate, or a failed request all fall
   back to `legacy`.
-- For admin pages `state.js` sets `data-webui-theme` on `<html>` for both modes.
+- For admin pages `state.js` sets `data-webui-theme` on `<html>` for both modes
+  and always sets `data-webui-variant` (`dark` or `light`) when mode is modern.
   Both modern values load the extra stylesheets (Modern Light adds the light
-  admin file). The base `Main_Login.asp` sets the
-  same attribute itself (both `modern` and `legacy` explicitly); branded login
-  overlays may set no attribute at all.
+  admin file). The base `Main_Login.asp` sets the same theme attribute itself
+  (both `modern` and `legacy` explicitly) and sets the same variant attribute in
+  the modern branch; branded login overlays may set no attribute at all.
 - `Advanced_System_Content.asp` consumes `webuiTheme.supported` only. It does
   not duplicate the matrix, so there is a single source of truth for admin
   pages.
@@ -184,11 +189,14 @@ Notes:
   `in_territory_code("GD")` with `"<% nvram_get("territory_code"); %>".search("GD") != -1`
   (a substring test, so `GD/01` and a GD value containing a single quote are
   caught), and probes `parent.webWrapper` in `try/catch`. The territory value is
-  a double-quoted literal; `check_static.py` pins that exact form. The
-  `String(<% nvram_match("webui_theme_mode", "modern", "1"); %>)` wrapper keeps
-  both expansions valid JavaScript. `check_static.py` pins the login
-  names/values from `state.js`; `check_theme_resolution.mjs` executes the gate
-  across the 15-case matrix and fails on drift. The page fails closed to legacy
+  a double-quoted literal; `check_static.py` pins that exact form. It reads both
+  modern values with
+  `String(<% nvram_match("webui_theme_mode", "modern"/"modern-light", "1"); %>)`
+  so both expansions stay valid JavaScript, derives the variant from the light
+  read, and loads the light login stylesheet only inside the light branch.
+  `check_static.py` pins the login names/values from `state.js`;
+  `check_theme_resolution.mjs` executes the gate across the 29-case
+  dark/light/branded matrix and fails on drift. The page fails closed to legacy
   on any exception.
 
 ## Coverage matrix (Phase 2 core)
@@ -213,7 +221,7 @@ Notes:
 | USB application icons | Modern | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document (`#fileflex_png`; its apps_array fallback now uses `fileflex_png`, not the Download Master ID), unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible |
 | FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
 | Header branding | Modern | Single 54px flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar |
-| Login page | Modern dark only | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix and injects `webui-modern-login.css` only in modern mode. Until the L2 wiring lands, the pre-auth gate handles only `modern`; Modern Light login is not yet covered. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; on viewports under 600px high the pseudo-footer is hidden and the card starts at the top so it cannot overlap. `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login |
+| Login page | Modern dark/light | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix, sets `data-webui-variant` in the modern branch, and injects `webui-modern-login.css` for either modern value. The dark login stylesheet also repaints the inline `!important` scrollbar track/thumb with `--wm-bg`/`--wm-accent`. Modern Light adds `webui-modern-login-light.css` after the dark login stylesheet, overriding the page/card/input/captcha surfaces, the title, the captcha refresh glyph and the legacy `#fff`/`#93d2d9`/`#FC0` literals; the shipped title icon and `#reCaptcha` SVG are darkened for the light card. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; on viewports under 600px high the pseudo-footer is hidden and the card starts at the top so it cannot overlap. `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login with no variant and no modern stylesheets |
 | QIS wizard | Separate mobile UI | QIS V3 (`QIS_wizard.htm`) is a jQuery Mobile wizard: it loads the shared `css/color-table.css` plus its own `mobile/css/jquery.mobile.css`, `mobile/css/qis.css` and `mobile/css/icon.css`, and sets `data-asuswrt-theme`. It gets no modern rules and is not redesigned in Phase 2 |
 | Error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. Some QIS/AiDisk/popup pages load `state.js` and inherit the base layer only. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2b |
@@ -222,10 +230,10 @@ Notes:
 | ROG, TUF, TS, UI4, business, proart and CoBrand builds | Unchanged | The gate keeps them on their existing UI |
 
 The login page does not load `state.js`; its own gate and
-`webui-modern-login.css` cover it, and the stylesheet is never requested in
-legacy or branded mode. The pre-auth gate still handles only `modern`;
-`modern-light` login wiring is planned for L2 and is not covered by the current
-checks. QIS V3 is a separate mobile UI and gets no modern rules.
+`webui-modern-login.css` cover it, and neither login stylesheet is requested in
+legacy or branded mode. Modern Light adds `webui-modern-login-light.css` only
+when the gate resolves to light. QIS V3 is a separate mobile UI and gets no
+modern rules.
 Error pages, generic popups and AiDisk keep the legacy appearance, or inherit
 the base layer only where they already load `state.js`; they are not part of the
 tested matrix.
@@ -262,9 +270,9 @@ plus `webui-modern.css`, `webui-modern-icons.css` and
 `webui-modern-pages.css`; a page that already loads `color-table.css` reuses
 it). A Modern Light admin page requests five: the same four plus
 `webui-modern-light.css`. The dark login page requests one stylesheet
-(`webui-modern-login.css`); the Modern Light login page will request two
-(adding `webui-modern-login-light.css` when the L2 wiring lands). Login pages
-do not load `color-table.css`. Sizes below are uncompressed files on disk:
+(`webui-modern-login.css`); the Modern Light login page requests two, adding
+`webui-modern-login-light.css` after the dark login file. Login pages do not
+load `color-table.css`. Sizes below are uncompressed files on disk:
 
 | Asset | Size |
 |---|---:|
@@ -272,20 +280,20 @@ do not load `color-table.css`. Sizes below are uncompressed files on disk:
 | `webui-modern.css` | 22,901 bytes (~22.4 KiB) |
 | `webui-modern-icons.css` | 6,933 bytes (~6.8 KiB) |
 | `webui-modern-pages.css` | 23,402 bytes (~22.9 KiB) |
-| `webui-modern-login.css` | 3,303 bytes (~3.2 KiB) |
+| `webui-modern-login.css` | 3,537 bytes (~3.5 KiB) |
 | `webui-modern-light.css` | 2,613 bytes (~2.6 KiB) |
-| `webui-modern-login-light.css` | 596 bytes (~0.6 KiB) |
-| **Modern layer subtotal** (four dark + two light files) | **59,748 bytes (~58.3 KiB)** |
-| Dark files | 56,539 bytes (~55.2 KiB) |
-| Light files | 3,209 bytes (admin 2,613 + login 596) |
-| **Colour table plus all modern files** | **172,737 bytes (~168.7 KiB)** |
+| `webui-modern-login-light.css` | 1,190 bytes (~1.2 KiB) |
+| **Modern layer subtotal** (four dark + two light files) | **60,576 bytes (~59.2 KiB)** |
+| Dark files | 56,773 bytes (~55.4 KiB) |
+| Light files | 3,803 bytes (admin 2,613 + login 1,190) |
+| **Colour table plus all modern files** | **173,565 bytes (~169.5 KiB)** |
 
 The CSS check enforces the split budget directly: the dark files must stay
-below 57,344 bytes (the 56 KiB Phase 2 core target) and currently have 805
+below 57,344 bytes (the 56 KiB Phase 2 core target) and currently have 571
 bytes of headroom; `webui-modern-light.css` is capped at 5,500 bytes and
 `webui-modern-login-light.css` at 1,200 bytes; the two light files together are
 capped at 6,700 bytes; and the total must stay below 65,536 bytes (the
-documented 64 KiB Phase 2b cap) with 5,788 bytes of headroom. The check prints
+documented 64 KiB Phase 2b cap) with 4,960 bytes of headroom. The check prints
 the current total, dark and light sizes plus every limit and its headroom.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
@@ -303,8 +311,8 @@ cache-buster).
 The feature adds no `color-table.css` request in legacy mode; pages that
 already import it still do. It adds none of the modern layer files (four dark
 and two light), and the login page requests `webui-modern-login.css` only when
-its gate resolves to modern (Modern Light login adds the light login file in
-L2).
+its gate resolves to a modern value; Modern Light also requests
+`webui-modern-login-light.css`.
 
 ## Rollback
 
@@ -331,13 +339,13 @@ in `state.js`, but setting and committing `legacy` is the supported rollback.
   stylesheet. There are no `@import` rules, external URLs, uploads or
   filesystem paths taken from nvram. The CSS check rejects `@import`,
   `http(s)://`, `javascript:`, `expression(` and `behavior:`.
-- **No raw theme value in JavaScript.** Both runtime reads use
-  `String(<% nvram_match("webui_theme_mode", "modern", "1"); %>)`: `state.js`
-  for admin pages and the inline gate in `Main_Login.asp`. The server compares
-  the stored value and emits only `1` or `""`, so an attacker-chosen string
-  cannot break out of the script. Neither file embeds the raw
-  `webui_theme_mode` value. (`state.js` does embed other nvram values through
-  `nvram_get`; this feature adds no new raw read.)
+- **No raw theme value in JavaScript.** Each runtime read uses
+  `String(<% nvram_match("webui_theme_mode", "modern"/"modern-light", "1"); %>)`:
+  two reads in `state.js` for admin pages and two in the inline gate in
+  `Main_Login.asp`. The server compares the stored value and emits only `1` or
+  `""`, so an attacker-chosen string cannot break out of the script. Neither
+  file embeds the raw `webui_theme_mode` value. (`state.js` does embed other
+  nvram values through `nvram_get`; this feature adds no new raw read.)
 - **CoBrand and territory read-only checks.** The login gate compares
   `CoBrand` with `nvram_match` for `1`, `2` and `3` and runs a substring
   `search("GD")` on the read-only factory `territory_code` SKU; it never writes
@@ -357,14 +365,16 @@ in `state.js`, but setting and committing `legacy` is the supported rollback.
   the first authentication check. That exception predates this feature; the
   theme block adds only the boolean `String(nvram_match(...))` output and does
   not widen what the script exposes. The login page is pre-auth by definition
-  and only chooses a local stylesheet from that boolean and the read-only build
+  and only chooses local stylesheets from those booleans and the read-only build
   matrix; it exposes no credentials or user data.
 - **No change to authentication, sessions or CSP.** The feature reuses the
   existing form apply and write gate, adds no endpoint and no header changes.
 - **Inert assets.** The icon pack is static SVG (`currentColor`, no scripts and
-  no external references); the icon check enforces that. The login stylesheet
-  adds no image of its own; the shipped title icon is inherited from the legacy
-  inline CSS.
+  no external references); the icon check enforces that. The login stylesheets
+  add no image of their own; the shipped title icon and the inline `#reCaptcha`
+  SVG are inherited from the legacy markup and only darkened with a CSS filter
+  in light mode. The dark scrollbar override changes only the colour of the
+  existing browser scrollbar.
 
 ## Testing
 
@@ -397,17 +407,17 @@ No npm, pip or network access is used.
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR16` or larger, and the longest option value (12 bytes) fits the declared class |
 | `asp` | The System row is hidden by default, offers all three values via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
 | `state` | `state.js` markers, the `nvram_match`/`String()` prelude, block placement, injected CSS paths exist, no `?v=` |
-| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix and stylesheet placement, and the split size budget: dark below 57,344 bytes (56 KiB), light admin ≤5,500 bytes, login light ≤1,200 bytes, light total ≤6,700 bytes, total below 65,536 bytes (64 KiB) |
-| `tokens` | Every `var(--x)` is defined in the modern CSS or `color-table.css`, or has a fallback; login CSS local tokens/fallbacks are compared with the base; no ROG-only fonts |
+| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix (both modern reads, variant, dark→light link order) and stylesheet placement, and the split size budget: dark below 57,344 bytes (56 KiB), light admin ≤5,500 bytes, login light ≤1,200 bytes, light total ≤6,700 bytes, total below 65,536 bytes (64 KiB) |
+| `tokens` | Every `var(--x)` is defined in the modern CSS or `color-table.css`, or has a fallback; login CSS local tokens/fallbacks are compared with the base; the light login block is light-scoped, covers the dark login tokens plus `--wm-warning: #7A5B00`, and only reads local/inherited tokens or fallbacks; no ROG-only fonts |
 | `icons` | SVG count and XML, 24×24 `viewBox`, `currentColor`, size limit, no scripts/external refs, every legacy painted icon covered or exempted |
 | `dict-static` | All 25 `*.dict` files define the four theme keys plus `Configuration_theme`, with no duplicates |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (all 25 dicts, keys survive in the generated `EN.dict`) and a `gendict.pl` smoke test |
 | `dict` | `dict-static` + `dict-pipeline` |
-| `matrix` | `node:vm` run of the extracted `state.js` theme block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object (including a throwing `parent.webWrapper` getter); plus the `Main_Login.asp` pre-auth gate across 15 requested/branded/CoBrand/GD/single-quote/webWrapper cases with 4 mutation self-tests. The rest of `state.js` is not executed; `check_static.py` pins the guarded top-of-file `parent.webWrapper` probe |
-| `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references a stylesheet that resolves; the ASP row and `EN.dict` agree on the four keys |
+| `matrix` | `node:vm` run of the extracted `state.js` theme block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object (including a throwing `parent.webWrapper` getter); plus the `Main_Login.asp` pre-auth gate across 29 modern-dark/modern-light/legacy/branded/CoBrand/GD/single-quote/webWrapper cases, asserting the variant, one dark link and two light links, with 5 mutation self-tests. The rest of `state.js` is not executed; `check_static.py` pins the guarded top-of-file `parent.webWrapper` probe |
+| `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references the dark and light stylesheets, which resolve in dark→light order; the ASP row and `EN.dict` agree on the four keys |
 | `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern`, `Modern Light` and `Administration - System` |
 | `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/` |
-| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 41 pages across 26 modern/legacy/branded scenarios. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme, modern link counts, banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, APP icon masks, AiProtection home card masks and accent fills, Parental Controls populated/empty (including `.add_btn` and the add/delete/generate handler eval), IPv6 empty/enabled and `disabled`/`dhcp6`, the IPv61 `dhcp6` input surface in visible and hidden states, VPN inactive/configured, the System theme row, the AiProtection/YandexDNS `#mainTable_table` rows, the login card, and the short-view login footer/card position. For the open language menu it asserts the navigation top is unchanged and a `<dd>` paints below the 54px banner. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
+| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 53 pages across 37 modern/light/legacy/branded scenarios. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme and variant, modern link counts (one dark login link, two light login links), banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, APP icon masks, AiProtection home card masks and accent fills, Parental Controls populated/empty (including `.add_btn` and the add/delete/generate handler eval), IPv6 empty/enabled and `disabled`/`dhcp6`, the IPv61 `dhcp6` input surface in visible and hidden states, VPN inactive/configured, the System theme row (including the selected Modern Light option), the AiProtection/YandexDNS `#mainTable_table` rows, the light login card colours and `#login_filed`, the light `#reCaptcha` filter, the dark login card, and the short-view login footer/card position. The light stored value is also checked on ROG and the TUF/TS_UI/UI4/business/proart/CoBrand/GD gates, which must keep the legacy login with no variant and zero modern links. For the open language menu it asserts the navigation top is unchanged and a `<dd>` paints below the 54px banner. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
 
 `--only visual` and `--only preview` need `google-chrome`,
 `google-chrome-stable`, `chromium` or `chromium-browser`. Without one they print
@@ -447,12 +457,14 @@ pip or network access is involved.
   login page does not load `color-table.css`, it re-declares the `--wm-*`
   subset it uses with the same values and fallbacks; the static check compares
   those values with `webui-modern.css` and rejects a `var()` that is neither
-  local nor fallbacked.
+  local nor fallbacked. The two light files are deliberate light values, not
+  aliases of the dark files; `webui-modern-login-light.css` inherits the dark
+  login tokens at runtime and only needs to declare the palette it changes.
 - **Keep the layer inside the split budget.** The dark `webui-modern-*` files
-  together must stay below the 57,344-byte Phase 2 core target (805 bytes of
+  together must stay below the 57,344-byte Phase 2 core target (571 bytes of
   headroom); the light admin file is limited to 5,500 bytes, the login light
   file to 1,200 bytes and both light files to 6,700 bytes; the total must stay
-  below the 65,536-byte Phase 2b cap (5,788 bytes of headroom). The CSS check
+  below the 65,536-byte Phase 2b cap (4,960 bytes of headroom). The CSS check
   reports every size and limit.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification
@@ -462,8 +474,10 @@ pip or network access is involved.
   matrix (`rog`, `tuf`, `TS_UI`, `UI4`, `business`, `proart`, CoBrand 1/2/3,
   `GD` territory, `parent.webWrapper`). If a new branded build is added, update
   both places; `check_static.py` derives the expected names from `state.js`.
-  The gate must set `data-webui-theme` to both `modern` and `legacy` and fail
-  closed on any exception.
+  The gate must read both modern values, set `data-webui-theme` to both
+  `modern` and `legacy`, set `data-webui-variant` only in the modern branch,
+  load the dark login stylesheet before the optional light one, and fail closed
+  on any exception.
 - **Adding an icon.** Put a 24×24 `viewBox` SVG in
   `images/webui-modern/icons/` using `currentColor`, no scripts and no external
   references, and keep each file under 4 KiB. Add the mask rule and the
@@ -476,10 +490,11 @@ pip or network access is involved.
   key. Do not duplicate keys. `LnxDictPrep` and `gendict.pl` must both succeed.
 - **Adding a stylesheet.** Append it to the link list in `state.js` in load
   order and update the expected list in
-  `tests/webui-theme/check_theme_resolution.mjs`. The login stylesheet is the
-  exception: `Main_Login.asp` injects `webui-modern-login.css` with
-  `document.write()` through its own gate, so it is not in the `state.js` list.
-  Do not add `?v=`; the tests reject it and the CSS route does not need it.
+  `tests/webui-theme/check_theme_resolution.mjs`. The login stylesheets are the
+  exception: `Main_Login.asp` injects `webui-modern-login.css` and then, only
+  for the light variant, `webui-modern-login-light.css` with `document.write()`
+  through its own gate, so they are not in the `state.js` list. Do not add
+  `?v=`; the tests reject it and the CSS route does not need it.
 - **Run the tests while iterating.** `--only css --only tokens --only icons
   --only contract` is the fast loop; run the full harness before committing.
 
@@ -488,7 +503,11 @@ pip or network access is involved.
 Current limitations:
 
 - Modern Light is a palette variant of the same modern layer, not a separate
-  theme engine; there is no automatic light/dark switching.
+  theme engine; there is no automatic light/dark switching. The login title
+  icon is darkened with a filter; light-mode treatment of legacy PNG artwork
+  that does not follow tokens (for example `.parental_table .remove_btn` /
+  `accountdelete.png`, topology canvases and QoS band images) is deferred to
+  L3.
 - The shell keeps its fixed 998px width and 185/204px menu columns; this is not
   a responsive redesign.
 - The setting is global, not per user or per browser.
@@ -522,9 +541,9 @@ Current limitations:
 
 Next phases:
 
-- **Phase 2b:** the Modern Light palette (admin pages now; the login-page
-  wiring lands with L2), more icons and `<img>` replacements, topology and QoS
-  artwork, and accessibility (contrast, focus, reduced motion).
+- **Phase 2b:** more icons and `<img>` replacements, topology and QoS
+  artwork, light-mode treatment of legacy PNG icons, and accessibility
+  (contrast, focus, reduced motion).
 - **Phase 3:** remote/downloadable themes. This needs a separate security
   review (signing, update channel, CSP implications).
 - **Phase 4:** dual-theme image research and development.
