@@ -29,10 +29,15 @@ python3 tools/webui-preview/preview.py --audit
 
 # Capture real pages with headless Chrome
 python3 tools/webui-preview/preview.py --shot /index.asp /Advanced_System_Content.asp
+
+# Render pages and print one JSON report per page
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --probe --selector ".banner1" --selector ".app_list::after" \
+  /index.asp /APP_Installation.asp
 ```
 
 Only Python 3.8+ is required. `node` is used by `--audit`, and Chrome/Chromium
-by `--shot`; both are optional.
+by `--shot` and `--probe`; both are optional.
 
 ## Profiles
 
@@ -120,6 +125,113 @@ Everything else is intentionally shallow. Unknown ASP functions render as an
 empty string and are listed by `--verbose` and `--audit`; the form apply path
 does not write anything.
 
+## Probes and scenarios
+
+`--probe PAGE...` starts the same temporary server as `--shot` and runs headless
+Chrome with `--dump-dom` for each page. The server appends
+`__preview_bare=1&__preview_probe=1`, injects an error collector immediately
+after `<head>` (before the first script) and a reporter before `</body>`, so
+uncaught errors, unhandled rejections and `console.error` calls are captured.
+One compact JSON object is printed per page. Chrome's virtual time budget lets
+page `setTimeout` initialisers run before the report is collected.
+
+If Chrome/Chromium is not installed the command prints
+`SKIP probe: no Chrome/Chromium found` and exits 0, matching the visual check.
+
+### Report shape
+
+```json
+{
+  "page": "/index.asp",
+  "title": "ASUS Wireless Router ...",
+  "theme": "modern",
+  "modernLinks": 3,
+  "scrollWidth": 1280,
+  "clientWidth": 1280,
+  "overflow": false,
+  "banner": {
+    "present": true,
+    "rect": {"x": 141, "y": 10, "width": 998, "height": 54},
+    "children": [{"label": "img", "tag": "img",
+                  "rect": {"x": 155, "y": 18.5, "width": 145.33, "height": 36,
+                           "top": 18.5, "right": 300.33, "bottom": 54.5, "left": 155}}],
+    "overlaps": [],
+    "contained": true,
+    "outOfBounds": []
+  },
+  "brokenImages": [],
+  "errors": [],
+  "selectors": {}
+}
+```
+
+- `theme` is the `data-webui-theme` attribute (`null` when the page does not
+  set it, e.g. the current login page).
+- `modernLinks` counts `link[href*="/css/webui-modern/"]`.
+- `overflow` is `scrollWidth > clientWidth` on the root element.
+- `banner` reports `.banner1`, its visible direct children, pairwise child
+  overlaps and child containment (`contained` / `outOfBounds`).
+- `brokenImages` lists only visible `img[src]` elements with
+  `naturalWidth === 0`, so a hidden or still-empty captcha image is not an
+  error.
+- `errors` contains `error`, `unhandledrejection` and `console.error` entries
+  with `message`, `source`, `line` and `column`. A short allowlist covers
+  preview-only noise (currently the `ResizeObserver` loop warning).
+
+`--selector CSS` (repeatable) adds an entry to `selectors` keyed by the CSS
+text: `count`, `visibleCount`, `childCount`, first-element `rect`, `display`,
+`visibility`, `color`, `backgroundImage`, `backgroundColor`, `innerText`
+(trimmed) and, for form controls, `value` (`selectedValue` for `<select>`).
+`innerText` is truncated at 2000 characters and `innerTextTruncated` is always
+a boolean. A selector that matches nothing returns those keys, plus the pseudo
+fields, with `null`/`0`/empty-string defaults. Pseudo-elements are supported by
+appending
+`::before` or `::after`; they report `content`, `backgroundColor`,
+`backgroundImage`, `maskImage` and `zIndex`, while the rect and visibility come
+from the originating element:
+
+```sh
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --probe --selector ".app_list" --selector ".app_list::before" \
+  --selector ".app_list::after" /APP_Installation.asp
+```
+
+### Scenario flags
+
+All four flags are repeatable and can be mixed in one run:
+
+| Flag | Effect |
+|---|---|
+| `--nvram KEY=VALUE` | Overrides the mock nvram map. Applied **after** `build_nvram()` sets `webui_theme_mode`, so it also overrides `--theme`. |
+| `--asp NAME=VALUE` | Replaces the result of a simple ASP hook, e.g. `get_ipv6net_array` or `ipv6_pinholes`. |
+| `--sysinfo KEY=VALUE` | Sets an entry in the `sysinfo()` map (default `"0"`), e.g. `pid.vpnserver1` or `vpnstatus.server.1`. |
+| `--feature KEY=VALUE` | Forces a `get_ui_support()` key, e.g. `tuf=1` or `openvpnd=0`. Numeric values become numbers. |
+
+Example scenarios:
+
+```sh
+# Parental Controls with one rule
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE=1 \
+  --nvram MULTIFILTER_MAC=AA:BB:CC:DD:EE:01 \
+  --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
+  --nvram "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>" \
+  --probe --selector "#mainTable_table tr" /ParentalControl.asp
+
+# IPv6 configuration rows (the hook emits JavaScript statements)
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --asp 'get_ipv6net_array=var ipv6cfgarray = [["IPv6 Connection Type","Native"],[]]; var ipv6clientarray = [[]];' \
+  --probe --selector "#ipv6config tr" /Main_IPV6Status_Content.asp
+
+# Branded login gate
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --feature tuf=1 --probe --selector "#login_filed" /Main_Login.asp
+```
+
+`--probe` is a development loop, not part of the default theme check. The
+manual probe sequence in `tests/webui-theme/README.md` is the one used while
+editing the modern theme.
+
 ## Audit and screenshots
 
 `--audit` renders every page and JavaScript file through the same ASP/dictionary
@@ -144,6 +256,10 @@ the capture. The output files are ignored by git.
   build's `cp -rfL ... || true` behaviour.
 * The classic web UI is targeted; the new `dashboard/` and mobile UI trees are
   not part of the page list.
+* `--probe /QIS_wizard.htm` currently fails: the preview `/check_Auth.cgi`
+  returns an empty body and the page redirects to `/Main_Login.asp` without the
+  probe query. Probing QIS needs a `check_Auth.cgi` mock or a
+  redirect-preserving probe; this is deferred to the QIS verification slice.
 * Do not expose the server on an untrusted network. It only listens on
   `127.0.0.1` by default and serves the repository's web tree.
 

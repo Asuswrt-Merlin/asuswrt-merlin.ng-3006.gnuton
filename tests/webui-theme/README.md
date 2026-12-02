@@ -4,9 +4,9 @@ Dependency-free checks for the Legacy/Modern Web UI theme (`webui_theme_mode`,
 issue #49). They verify the nvram write gate, the System page row, the
 `state.js` runtime, the scoped CSS layer, the dictionary pipeline, the docs and
 the cross-file contract. The `visual` check additionally needs `google-chrome`
-or `chromium`; without one it prints `SKIP` and passes. No npm, pip or network
-access is needed: only `bash`, `python3`, `node` (22+), `perl` and optionally
-Chrome.
+or `chromium`; without one it prints `SKIP` and passes. The manual real-page
+`--probe` loop described below also uses Chrome. No npm, pip or network access
+is needed: only `bash`, `python3`, `node` (22+), `perl` and optionally Chrome.
 
 ## Run
 
@@ -49,6 +49,48 @@ binary or its 32-bit loader is unavailable, so a static-only CI job should selec
 | `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
 | `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Modern`, `Administration - System` and the non-branded wording |
 | `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
+
+## Manual real-page probe (not a check yet)
+
+`tools/webui-preview/preview.py --probe` renders the real pages in headless
+Chrome and prints one JSON report per page. It is the development loop for
+real-page work. It is deliberately **not** wired into `run.sh` yet; the
+committed `preview` check arrives with the close-out and stays opt-in. Without
+Chrome the command prints `SKIP probe: ...` and exits 0.
+
+```sh
+# Header and APP page, with selector detail
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --probe --selector ".banner1" --selector ".app_list" \
+  --selector ".app_list::after" /index.asp /APP_Installation.asp
+
+# Parental Controls scenario
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE=1 \
+  --nvram MULTIFILTER_MAC=AA:BB:CC:DD:EE:01 \
+  --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
+  --nvram "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>" \
+  --probe --selector "#mainTable_table tr" /ParentalControl.asp
+
+# IPv6 rows, VPN status and the branded login gate
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --asp 'get_ipv6net_array=var ipv6cfgarray = [["IPv6 Connection Type","Native"],[]]; var ipv6clientarray = [[]];' \
+  --sysinfo pid.vpnserver1=1 \
+  --probe /Main_IPV6Status_Content.asp /Advanced_VPNStatus.asp
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --feature tuf=1 --probe --selector "#login_filed" /Main_Login.asp
+```
+
+Check each report for non-empty `errors`, `brokenImages`, `overflow: true`,
+`banner.contained: false` or `banner.overlaps`, then inspect the per-selector
+fields. The scenario flags `--nvram`, `--asp`, `--sysinfo` and `--feature` are
+repeatable; `--nvram` is applied after the theme default so it can override
+`webui_theme_mode`. The JSON schema is documented in
+`tools/webui-preview/README.md`.
+
+The default `run.sh` does not require Chrome: the `visual` check runs when
+Chrome is available and prints `SKIP` when it is not. `--only visual` remains
+the only automated Chrome check until the opt-in `preview` check lands.
 
 ## Expected red during the implementation tasks
 

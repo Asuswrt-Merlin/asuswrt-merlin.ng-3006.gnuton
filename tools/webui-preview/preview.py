@@ -16,7 +16,7 @@ It is a development aid, not an emulator:
 * only the profiles in ``profiles.json`` are available.
 
 Requires Python 3.8+ (stdlib only).  Chrome and node are optional, and are only
-used by ``--shot`` and ``--audit`` respectively.
+used by ``--shot``/``--probe`` and ``--audit`` respectively.
 """
 
 import argparse
@@ -37,7 +37,7 @@ import webbrowser
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Dict, List, Match, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, List, Match, Optional, Sequence, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 WWW = ROOT / "release/src/router/www"
@@ -191,7 +191,109 @@ COMMON_FEATURES = {
     "vpn_fusion": 1,
     "hide_mumimo": 1,
     "nt_center": 1,
+    "openvpnd": 1,
 }
+
+# The real ASP hooks emit JavaScript statements, not expressions.  These
+# defaults match an idle, unmounted router so the pages render instead of
+# waiting for state that never arrives.
+APPS_STATE_IDLE = "\n".join(
+    (
+        'apps_dev = "";',
+        'apps_mounted_path = "";',
+        'apps_state_upgrade = "4";',
+        'apps_state_update = "2";',
+        'apps_state_remove = "2";',
+        'apps_state_enable = "2";',
+        'apps_state_switch = "5";',
+        'apps_state_autorun = "4";',
+        'apps_state_install = "5";',
+        'apps_state_error = "0";',
+        'apps_download_file = "";',
+        'apps_download_percent = "0";',
+        'apps_depend_do = "";',
+        'apps_depend_action = "";',
+        'apps_depend_action_target = "";',
+    )
+)
+IPV6_PINHOLES = "var pinholesarray = [[]];"
+IPV6_NET_ARRAYS = "var ipv6cfgarray = [[]]; var ipv6clientarray = [[]];"
+
+# Hooks that emit function definitions rather than an expression, mirroring
+# the no-disk branches in web.c and initial_web_hook.c.
+DISK_FUNCTIONS = "\n".join(
+    (
+        "function foreign_disks() { return []; }",
+        "function foreign_disk_interface_names() { return []; }",
+        "function foreign_disk_model_info() { return []; }",
+        "function foreign_disk_total_size() { return []; }",
+        "function foreign_disk_total_mounted_number() { return []; }",
+        "function foreign_disk_pool_number() { return []; }",
+        "function total_disk_sizes() { return []; }",
+        "function disk_interface_names() { return []; }",
+        "function pool_names() { return []; }",
+        "function pool_types() { return []; }",
+        "function pool_devices() { return []; }",
+        "function pool_mirror_counts() { return []; }",
+        "function pool_status() { return []; }",
+        "function pool_kilobytes() { return []; }",
+        "function pool_kilobytes_in_use() { return []; }",
+        "function pool_encryption_password_is_missing() { return []; }",
+        "function disk_usage() { return []; }",
+        "function per_pane_pool_usage_kilobytes() { return []; }",
+    )
+)
+
+
+AIDISK_FUNCTIONS = "\n".join(
+    (
+        "function get_cifs_status() { return 0; }",
+        "function get_ftp_status() { return 0; }",
+        "function get_webdav_status() { return 0; }",
+        "function get_dms_status() { return 0; }",
+        "function get_share_management_status(protocol) {",
+        "    if (protocol == 'cifs' || protocol == 'ftp' || protocol == 'webdav') return 0;",
+        "    return -1;",
+        "}",
+        "function get_sharedfolder_in_pool(poolName) { return []; }",
+    )
+)
+PERMISSIONS_FUNCTIONS = "\n".join(
+    (
+        "function get_account_permissions_in_pool(account, pool) { return []; }",
+        "function get_group_permissions_in_pool(group, pool) { return []; }",
+    )
+)
+
+
+def wanlink_functions(name: str, ctx: "RenderContext") -> str:
+    """Emit the JavaScript functions the wanlink() hooks normally define."""
+    prefix = name + "_"
+    proto = ctx.nvram.get("wan_proto", "dhcp")
+    values = (
+        ("status", "1"),
+        ("statusstr", json.dumps("Connected")),
+        ("type", json.dumps(proto)),
+        ("ipaddr", json.dumps(ctx.nvram.get("wan0_ipaddr", ""))),
+        ("netmask", json.dumps(ctx.nvram.get("wan0_netmask", ""))),
+        ("gateway", json.dumps(ctx.nvram.get("wan0_gateway", ""))),
+        ("dns", json.dumps(ctx.nvram.get("wan0_dns", ""))),
+        ("lease", "0"),
+        ("expires", "0"),
+    )
+    lines = [
+        "function %s%s() { return %s;}" % (prefix, key, value)
+        for key, value in values
+    ]
+    if name == "wanlink":
+        lines.append("function is_private_subnet() { return '1';}")
+    return "\n".join(lines)
+
+# Console messages that only exist because this is a mock preview.  Keep this
+# list short and specific; anything else is a real page error.
+PROBE_ALLOWLIST = (
+    r"^ResizeObserver loop (completed|limit exceeded)",
+)
 
 ASP_RE = re.compile(r"<%(.*?)%>", re.S)
 DICT_RE = re.compile(r"<#([^<>#\r\n]+)#>")
@@ -366,12 +468,24 @@ class Profile:
 
 
 @dataclass
+class MockOverrides:
+    """Scenario overrides supplied on the command line."""
+
+    nvram: Dict[str, str] = field(default_factory=dict)
+    asp: Dict[str, str] = field(default_factory=dict)
+    sysinfo: Dict[str, str] = field(default_factory=dict)
+    features: Dict[str, object] = field(default_factory=dict)
+
+
+@dataclass
 class RenderContext:
     profile: Profile
     theme: str
     query: Dict[str, List[str]]
     nvram: Dict[str, str]
     ui_support: Dict[str, int]
+    asp: Dict[str, str] = field(default_factory=dict)
+    sysinfo: Dict[str, str] = field(default_factory=dict)
     unknown: Set[str] = field(default_factory=set)
     missing_dict: Set[str] = field(default_factory=set)
 
@@ -496,13 +610,27 @@ def build_ui_support(profile: Profile) -> Dict[str, int]:
     return support
 
 
-def make_context(profile: Profile, theme: str, query: Dict[str, List[str]]) -> RenderContext:
+def make_context(
+    profile: Profile,
+    theme: str,
+    query: Dict[str, List[str]],
+    overrides: Optional[MockOverrides] = None,
+) -> RenderContext:
+    overrides = overrides or MockOverrides()
+    # Apply scenario nvram after build_nvram() has set webui_theme_mode, so an
+    # explicit --nvram value always wins over the --theme default.
+    nvram = build_nvram(profile, theme)
+    nvram.update(overrides.nvram)
+    ui_support = build_ui_support(profile)
+    ui_support.update(overrides.features)
     return RenderContext(
         profile=profile,
         theme=theme,
         query=query,
-        nvram=build_nvram(profile, theme),
-        ui_support=build_ui_support(profile),
+        nvram=nvram,
+        ui_support=ui_support,
+        asp=dict(overrides.asp),
+        sysinfo=dict(overrides.sysinfo),
     )
 
 
@@ -524,6 +652,8 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
             return default
         return unquote(args[index])
 
+    if name in ctx.asp:
+        return ctx.asp[name]
     if name in ("nvram_get", "nvram_default_get", "wl_nvram_get"):
         return nvram_escape(ctx.nvram.get(arg(0), ""))
     if name == "nvram_clean_get":
@@ -572,12 +702,29 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
         return '"00:00:00:00:00:00"'
     if name == "uptime":
         return "Thu Jan  1 00:00:00 2026 (0 secs since boot)"
-    if name in ("wanlink", "first_wanlink", "secondary_wanlink", "wanstate", "dual_wanstate"):
+    if name in ("wanlink", "first_wanlink", "secondary_wanlink"):
+        if args:
+            return "1"
+        return wanlink_functions(name, ctx)
+    if name in ("wanstate", "dual_wanstate"):
         return "1"
+    if name == "ajax_wanstate":
+        return "<wan>0</wan>\n<wan>0</wan>\n<wan>0</wan>"
+    if name == "secondary_ajax_wanstate":
+        return "<wan>0</wan>\n<wan>0</wan>\n<wan>0</wan>"
+    if name == "ajax_dualwanstate":
+        return (
+            "<first_wan>0</first_wan>\n"
+            "<first_wan>0</first_wan>\n"
+            "<first_wan>0</first_wan>\n"
+            "<second_wan>0</second_wan>\n"
+            "<second_wan>0</second_wan>\n"
+            "<second_wan>0</second_wan>"
+        )
     if name in ("wan_bonding_speed", "wan_bonding_p1_status", "wan_bonding_p2_status"):
         return "0"
     if name == "sysinfo":
-        return "0"
+        return ctx.sysinfo.get(arg(0), "0")
     if name == "wl_nband_info":
         return "[" + ", ".join("'%s'" % band for band in ctx.nbands) + "]"
     if name == "wl_get_guestnetwork":
@@ -618,16 +765,22 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
         # These hooks emit JavaScript statements (they populate arrays that
         # the page has already declared), not an expression value.
         return ""
+    if name == "apps_info":
+        return "[]"
+    if name == "apps_state_info":
+        return APPS_STATE_IDLE
+    if name == "apps_action":
+        return ""
+    if name == "ipv6_pinholes":
+        return IPV6_PINHOLES
+    if name == "get_ipv6net_array":
+        return IPV6_NET_ARRAYS
     if name in (
-        "apps_info",
-        "apps_state_info",
-        "apps_action",
         "UI_cloud_status",
         "httpd_cert_info",
         "login_error_info",
         "get_wan_lan_status",
         "get_clientlist",
-        "get_clientlist_from_json_database",
         "get_basic_clientlist",
     ):
         if name == "get_wan_lan_status":
@@ -649,8 +802,14 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
                 separators=(",", ":"),
             )
         return "{}"
+    if name in ("available_disk_names_and_sizes", "disk_pool_mapping_info"):
+        return DISK_FUNCTIONS
+    if name == "get_clientlist_from_json_database":
+        return '{"maclist":[],"ClientAPILevel":"2"}'
     if name == "get_AiDisk_status":
-        return "0"
+        return AIDISK_FUNCTIONS
+    if name in ("get_permissions_of_account", "get_permissions_of_group"):
+        return PERMISSIONS_FUNCTIONS
     if name == "bwdpi_engine_status":
         return '{"DpiEngine":0}'
     if name == "wan_ipv6_network":
@@ -660,12 +819,21 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
     if name in ("abs_index_page", "rel_index_page"):
         return "index.asp" if name == "rel_index_page" else "/index.asp"
     if name == "show_usb_path":
-        return ""
-    if name in ("check_pw", "find_word", "networkmap_page"):
+        # Match the real no-device result (web.c:12586-12589).  A fake disk
+        # belongs in an explicit --asp show_usb_path=... scenario, not in the
+        # default mock.
+        return "[]"
+    if name == "radio_status":
+        return "radio_2=1;\nradio_5=1;"
+    if name in ("check_pw", "find_word"):
         return "0"
+    if name == "networkmap_page":
+        return "index.asp"
+    if name == "abs_networkmap_page":
+        return "/index.asp"
     if name in ("update_variables", "convert_asus_variables", "asus_nvram_commit",
                 "show_file_content", "notify_services", "start_autodet",
-                "login_state_hook", "radio_status"):
+                "login_state_hook"):
         return ""
     if name in ("is_logined_hook",):
         return "1"
@@ -714,7 +882,6 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
         "get_route_array",
         "get_tcclass_array",
         "get_tcfilter_array",
-        "get_ipv6net_array",
         "get_all_groups",
         "get_onboardinglist",
         "yadns_clients",
@@ -725,7 +892,6 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
         "get_MS_WAN_list",
         "get_MS_WAN_list_Pri",
         "get_vpnc_nondef_wan_prof_list",
-        "available_disk_names_and_sizes",
     ):
         return "[]"
     if name in (
@@ -889,10 +1055,17 @@ class PreviewHTTPServer(ThreadingHTTPServer):
 
 
 class PreviewApp:
-    def __init__(self, args: argparse.Namespace, default_profile: str, profiles: Dict[str, Profile]):
+    def __init__(
+        self,
+        args: argparse.Namespace,
+        default_profile: str,
+        profiles: Dict[str, Profile],
+        overrides: Optional[MockOverrides] = None,
+    ):
         self.args = args
         self.default_profile = default_profile
         self.profiles = profiles
+        self.overrides = overrides or MockOverrides()
         self.dictionary = load_dictionary()
         self.is_support_keys = discover_is_support_keys()
         global DICT, IS_SUPPORT_KEYS
@@ -1030,7 +1203,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
             render = b"<%" in data or b"<#" in data
 
         if render:
-            ctx = make_context(profile, theme, query)
+            ctx = make_context(profile, theme, query, self.app.overrides)
             text = render_text(data.decode("utf-8", errors="replace"), ctx)
             if self.app.args.verbose and (ctx.unknown or ctx.missing_dict):
                 if ctx.unknown:
@@ -1045,15 +1218,19 @@ class PreviewHandler(BaseHTTPRequestHandler):
                         % (path, ", ".join(sorted(ctx.missing_dict))),
                         file=sys.stderr,
                     )
-            body = text.encode("utf-8")
             content_type = content_type_for(suffix)
-            if (
-                content_type.startswith("text/html")
-                and not self.app.args.no_toolbar
-                and "__preview_bare" not in query
-                and "<body" in text.lower()
-            ):
-                body = inject_badge(text).encode("utf-8")
+            if content_type.startswith("text/html") and "__preview_probe" in query:
+                text = inject_probe(text, path, self.app.args.selector)
+                body = text.encode("utf-8")
+            else:
+                body = text.encode("utf-8")
+                if (
+                    content_type.startswith("text/html")
+                    and not self.app.args.no_toolbar
+                    and "__preview_bare" not in query
+                    and "<body" in text.lower()
+                ):
+                    body = inject_badge(text).encode("utf-8")
             return self.send_bytes(200, content_type, body, head)
 
         return self.send_bytes(200, content_type_for(suffix), data, head)
@@ -1132,7 +1309,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
     def send_appget(
         self, profile: Profile, theme: str, query: Dict[str, List[str]], head: bool
     ) -> None:
-        ctx = make_context(profile, theme, query)
+        ctx = make_context(profile, theme, query, self.app.overrides)
         hook = query.get("hook", [""])[0]
         payload: Dict[str, object] = {}
         for part in hook.split(";"):
@@ -1186,6 +1363,8 @@ def appget_value(name: str, args: List[str], ctx: RenderContext) -> object:
             return default
         return unquote(args[index])
 
+    if name in ctx.asp:
+        return ctx.asp[name]
     if name in ("nvram_get", "nvram_default_get", "wl_nvram_get"):
         return nvram_escape(ctx.nvram.get(arg(0), ""))
     if name in ("nvram_char_to_ascii", "wl_nvram_char_to_ascii"):
@@ -1205,8 +1384,8 @@ def appget_value(name: str, args: List[str], ctx: RenderContext) -> object:
         return char_to_ascii(ctx.query.get(arg(0), [""])[0])
     if name == "get_clientlist":
         return {}
-    if name in ("get_clientlist_from_json_database",):
-        return {}
+    if name == "get_clientlist_from_json_database":
+        return {"maclist": [], "ClientAPILevel": "2"}
     if name in ("get_cfg_clientlist", "get_wol_clientlist", "get_basic_clientlist"):
         return []
     if name == "language_support_list":
@@ -1236,7 +1415,7 @@ def appget_value(name: str, args: List[str], ctx: RenderContext) -> object:
     if name in ("wanlink", "first_wanlink", "secondary_wanlink", "wanstate", "dual_wanstate"):
         return 1
     if name == "sysinfo":
-        return "0"
+        return ctx.sysinfo.get(arg(0), "0")
     if name == "get_default_reboot_time":
         return 0
     if name == "get_wan_lan_status":
@@ -1246,7 +1425,13 @@ def appget_value(name: str, args: List[str], ctx: RenderContext) -> object:
     if name in ("get_all_accounts", "get_ipv6clients_array", "get_stbPortMappings",
                 "get_rbkList", "get_folder_tree"):
         return []
-    if name in ("apps_info", "apps_state_info", "apps_action", "UI_cloud_status"):
+    if name == "apps_info":
+        return []
+    if name == "apps_state_info":
+        return {}
+    if name == "apps_action":
+        return ""
+    if name == "UI_cloud_status":
         return {}
     if name == "find_word":
         return 0
@@ -1266,6 +1451,329 @@ def inject_badge(html: str) -> str:
     if index == -1:
         return html + snippet
     return html[:index] + snippet + html[index:]
+
+
+PROBE_COLLECTOR_TEMPLATE = r"""<script>
+(function () {
+	if (window.__previewProbe && window.__previewProbe.installed) return;
+	var state = window.__previewProbe = {
+		installed: true,
+		errors: [],
+		allow: __ALLOWLIST__
+	};
+	function allowed(message) {
+		for (var i = 0; i < state.allow.length; i++) {
+			try {
+				if (new RegExp(state.allow[i]).test(message)) return true;
+			}
+			catch (error) { /* ignore an invalid allowlist entry */ }
+		}
+		return false;
+	}
+	function record(type, message, source, line, column) {
+		if (message === null || message === undefined) message = "";
+		message = String(message);
+		if (!message || allowed(message)) return;
+		state.errors.push({
+			type: type,
+			message: message,
+			source: source ? String(source) : "",
+			line: line || 0,
+			column: column || 0
+		});
+	}
+	window.addEventListener("error", function (event) {
+		if (!event) return;
+		/* Resource load failures are reported separately as brokenImages. */
+		if (!event.message && !event.error) return;
+		var message = event.message || (event.error && event.error.message) || String(event.error || "");
+		record("error", message, event.filename, event.lineno, event.colno);
+	});
+	window.addEventListener("unhandledrejection", function (event) {
+		var reason = event ? event.reason : null;
+		var message = reason && reason.message ? reason.message : String(reason === undefined ? "" : reason);
+		var source = reason && reason.stack ? String(reason.stack).split("\n")[1] || "" : "";
+		record("unhandledrejection", message, source, 0, 0);
+	});
+	var originalConsoleError = console.error;
+	console.error = function () {
+		var parts = [];
+		for (var i = 0; i < arguments.length; i++) {
+			var value = arguments[i];
+			if (value && value.message) parts.push(String(value.message));
+			else parts.push(String(value));
+		}
+		record("console.error", parts.join(" "));
+		if (originalConsoleError) return originalConsoleError.apply(console, arguments);
+	};
+})();
+</script>"""
+
+
+PROBE_REPORTER_TEMPLATE = r"""<script>
+(function () {
+	var CONFIG = __CONFIG__;
+	var reported = false;
+
+	function round(value) {
+		return Math.round(value * 100) / 100;
+	}
+
+	function rectOf(element) {
+		var box = element.getBoundingClientRect();
+		return {
+			x: round(box.x),
+			y: round(box.y),
+			width: round(box.width),
+			height: round(box.height),
+			top: round(box.top),
+			right: round(box.right),
+			bottom: round(box.bottom),
+			left: round(box.left)
+		};
+	}
+
+	function labelOf(element) {
+		if (element.id) return "#" + element.id;
+		var classes = (element.getAttribute("class") || "").trim().split(/\s+/).filter(Boolean);
+		if (classes.length) return "." + classes.join(".");
+		return element.tagName ? element.tagName.toLowerCase() : "unknown";
+	}
+
+	function isVisible(element, style) {
+		var box = element.getBoundingClientRect();
+		if (box.width <= 0 || box.height <= 0) return false;
+		if (!style) style = window.getComputedStyle(element);
+		return style.display !== "none" && style.visibility !== "hidden" &&
+			style.visibility !== "collapse";
+	}
+
+	function bannerReport() {
+		var banner = document.querySelector(".banner1");
+		if (!banner) return { present: false };
+		var box = banner.getBoundingClientRect();
+		var children = [];
+		for (var i = 0; i < banner.children.length; i++) {
+			var child = banner.children[i];
+			var style = window.getComputedStyle(child);
+			if (!isVisible(child, style)) continue;
+			children.push({
+				label: labelOf(child),
+				tag: child.tagName ? child.tagName.toLowerCase() : "",
+				rect: rectOf(child)
+			});
+		}
+		var overlaps = [];
+		for (var a = 0; a < children.length; a++) {
+			for (var b = a + 1; b < children.length; b++) {
+				var first = children[a].rect;
+				var second = children[b].rect;
+				var width = Math.min(first.right, second.right) - Math.max(first.left, second.left);
+				var height = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
+				if (width > 1 && height > 1) {
+					overlaps.push([children[a].label, children[b].label]);
+				}
+			}
+		}
+		var outOfBounds = [];
+		var tolerance = 1;
+		for (var c = 0; c < children.length; c++) {
+			var childRect = children[c].rect;
+			if (childRect.left < box.left - tolerance ||
+			    childRect.top < box.top - tolerance ||
+			    childRect.right > box.right + tolerance ||
+			    childRect.bottom > box.bottom + tolerance) {
+				outOfBounds.push(children[c].label);
+			}
+		}
+		return {
+			present: true,
+			rect: rectOf(banner),
+			children: children,
+			overlaps: overlaps,
+			contained: outOfBounds.length === 0,
+			outOfBounds: outOfBounds
+		};
+	}
+
+	function brokenImageReport() {
+		var broken = [];
+		var images = document.querySelectorAll("img[src]");
+		for (var i = 0; i < images.length; i++) {
+			var image = images[i];
+			if (!isVisible(image)) continue;
+			if (image.naturalWidth !== 0) continue;
+			broken.push({
+				src: image.getAttribute("src") || "",
+				alt: image.getAttribute("alt") || "",
+				id: image.id || "",
+				className: image.getAttribute("class") || ""
+			});
+		}
+		return broken;
+	}
+
+	function selectorReport(selector) {
+		var pseudo = "";
+		var match = /::?(before|after)\s*$/.exec(selector);
+		var base = selector;
+		if (match) {
+			pseudo = "::" + match[1].toLowerCase();
+			base = selector.slice(0, match.index).trim() || "*";
+		}
+		var elements;
+		try {
+			elements = document.querySelectorAll(base);
+		}
+		catch (error) {
+			return { selector: selector, error: String(error && error.message || error) };
+		}
+		var visibleCount = 0;
+		for (var i = 0; i < elements.length; i++) {
+			if (isVisible(elements[i])) visibleCount++;
+		}
+		var result = {
+			selector: selector,
+			count: elements.length,
+			visibleCount: visibleCount
+		};
+		if (pseudo) result.pseudo = pseudo;
+		if (!elements.length) {
+			result.childCount = 0;
+			result.rect = null;
+			result.display = null;
+			result.visibility = null;
+			result.color = null;
+			result.backgroundImage = null;
+			result.backgroundColor = null;
+			result.innerText = "";
+			result.innerTextTruncated = false;
+			result.value = null;
+			result.selectedValue = null;
+			result.content = null;
+			result.maskImage = null;
+			result.zIndex = null;
+			return result;
+		}
+		var element = elements[0];
+		var style = window.getComputedStyle(element);
+		var text = element.innerText !== undefined ? element.innerText : element.textContent;
+		text = String(text === null || text === undefined ? "" : text).trim();
+		result.childCount = element.children ? element.children.length : 0;
+		result.rect = rectOf(element);
+		result.display = style.display;
+		result.visibility = style.visibility;
+		result.color = style.color;
+		result.backgroundImage = style.backgroundImage;
+		result.innerText = text.length > 2000 ? text.slice(0, 2000) : text;
+		result.innerTextTruncated = text.length > 2000;
+		var tag = element.tagName ? element.tagName.toLowerCase() : "";
+		if (tag === "input" || tag === "textarea" || tag === "select") {
+			result.value = String(element.value === undefined || element.value === null ? "" : element.value);
+			if (tag === "select") result.selectedValue = result.value;
+		}
+		if (pseudo) {
+			var pseudoStyle = window.getComputedStyle(element, pseudo);
+			result.content = pseudoStyle.content;
+			result.backgroundColor = pseudoStyle.backgroundColor;
+			result.backgroundImage = pseudoStyle.backgroundImage;
+			result.maskImage = pseudoStyle.maskImage || pseudoStyle.webkitMaskImage || "none";
+			result.zIndex = pseudoStyle.zIndex;
+		}
+		else {
+			result.backgroundColor = style.backgroundColor;
+		}
+		return result;
+	}
+
+	function collect() {
+		var root = document.documentElement;
+		var selectors = {};
+		for (var i = 0; i < CONFIG.selectors.length; i++) {
+			selectors[CONFIG.selectors[i]] = selectorReport(CONFIG.selectors[i]);
+		}
+		var errors = [];
+		if (window.__previewProbe && window.__previewProbe.errors) {
+			errors = window.__previewProbe.errors.slice();
+		}
+		return {
+			page: CONFIG.page,
+			title: document.title,
+			theme: root.getAttribute("data-webui-theme"),
+			modernLinks: document.querySelectorAll('link[href*="/css/webui-modern/"]').length,
+			scrollWidth: root.scrollWidth,
+			clientWidth: root.clientWidth,
+			overflow: root.scrollWidth > root.clientWidth,
+			banner: bannerReport(),
+			brokenImages: brokenImageReport(),
+			errors: errors,
+			selectors: selectors
+		};
+	}
+
+	function report() {
+		if (reported) return;
+		reported = true;
+		var payload;
+		try {
+			payload = collect();
+		}
+		catch (error) {
+			payload = { page: CONFIG.page, error: String(error && error.stack || error) };
+		}
+		var holder = document.createElement("script");
+		holder.type = "application/json";
+		holder.id = "__preview_probe__";
+		holder.textContent = JSON.stringify(payload).replace(/</g, "\\u003c");
+		(document.body || document.documentElement).appendChild(holder);
+	}
+
+	if (document.readyState === "complete") {
+		window.setTimeout(report, 0);
+	}
+	else {
+		window.addEventListener("load", function () { window.setTimeout(report, 2500); });
+	}
+	window.setTimeout(report, 6000);
+})();
+</script>"""
+
+
+PROBE_REPORT_RE = re.compile(
+    r'<script\b[^>]*\bid=["\']__preview_probe__["\'][^>]*>(.*?)</script>',
+    re.S | re.I,
+)
+
+
+def inject_probe(html: str, page: str, selectors: Sequence[str]) -> str:
+    """Inject the error collector and reporter used by --probe."""
+    allowlist = json.dumps(list(PROBE_ALLOWLIST))
+    collector = PROBE_COLLECTOR_TEMPLATE.replace("__ALLOWLIST__", allowlist)
+    config = json.dumps(
+        {"page": page, "selectors": list(selectors)},
+        separators=(",", ":"),
+    ).replace("</", "<\\/")
+    reporter = PROBE_REPORTER_TEMPLATE.replace("__CONFIG__", config)
+    head = re.search(r"<head\b[^>]*>", html, re.I)
+    if head:
+        html = html[: head.end()] + collector + html[head.end() :]
+    else:
+        html = collector + html
+    index = html.lower().rfind("</body>")
+    if index == -1:
+        return html + reporter
+    return html[:index] + reporter + html[index:]
+
+
+def extract_probe_report(dom: str) -> Optional[dict]:
+    match = PROBE_REPORT_RE.search(dom)
+    if not match:
+        return None
+    try:
+        payload = json.loads(match.group(1))
+    except (TypeError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
 # ---------------------------------------------------------------------------
@@ -1590,7 +2098,7 @@ def inline_scripts(text: str) -> List[str]:
 
 
 def audit(app: PreviewApp, profile: Profile) -> int:
-    ctx = make_context(profile, app.args.theme, {})
+    ctx = make_context(profile, app.args.theme, {}, app.overrides)
     resolved: Dict[str, Path] = {}
     for path in WWW.rglob("*"):
         if not path.is_file():
@@ -1749,9 +2257,95 @@ def shot(app: PreviewApp, server: PreviewHTTPServer, pages: Sequence[str]) -> in
     return 0 if results == len(pages) else 1
 
 
+def probe(app: PreviewApp, server: PreviewHTTPServer, pages: Sequence[str]) -> int:
+    """Render pages with Chrome --dump-dom and print one JSON object per page."""
+    chrome = find_chrome()
+    if not chrome:
+        print("SKIP probe: no Chrome/Chromium found")
+        return 0
+    host, port = server.server_address[:2]
+    if host in ("0.0.0.0", "::", ""):
+        host = "127.0.0.1"
+    failures = 0
+    for page in pages:
+        page_path = page if page.startswith("/") else "/" + page
+        url = f"http://{host}:{port}{page_path}"
+        url += ("&" if "?" in url else "?") + "__preview_bare=1&__preview_probe=1"
+        profile_dir = Path(tempfile.mkdtemp(prefix="webui-preview-probe-"))
+        command = [
+            chrome,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--no-first-run",
+            "--disable-dev-shm-usage",
+            "--hide-scrollbars",
+            "--force-device-scale-factor=1",
+            f"--user-data-dir={profile_dir}",
+            f"--window-size={app.args.window_size}",
+            "--virtual-time-budget=8000",
+            "--dump-dom",
+            url,
+        ]
+        try:
+            proc = subprocess.run(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+        except OSError as error:
+            shutil.rmtree(profile_dir, ignore_errors=True)
+            failures += 1
+            print(
+                json.dumps(
+                    {"page": page_path, "error": f"could not run Chrome: {error}"},
+                    ensure_ascii=False,
+                )
+            )
+            continue
+        finally:
+            shutil.rmtree(profile_dir, ignore_errors=True)
+
+        report = extract_probe_report(proc.stdout)
+        if report is None:
+            failures += 1
+            payload: Dict[str, object] = {
+                "page": page_path,
+                "error": "probe reporter did not run",
+                "chromeExit": proc.returncode,
+            }
+            stderr_lines = [line for line in proc.stderr.splitlines() if line.strip()]
+            if stderr_lines:
+                payload["chromeStderr"] = stderr_lines[-1]
+            print(json.dumps(payload, ensure_ascii=False))
+            continue
+        print(json.dumps(report, ensure_ascii=False))
+    return 0 if failures == 0 else 1
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+
+
+def parse_key_values(values: Optional[Sequence[str]], option: str) -> Dict[str, str]:
+    parsed: Dict[str, str] = {}
+    for item in values or []:
+        if "=" not in item:
+            raise ValueError(f"{option} expects KEY=VALUE, got {item!r}")
+        key, value = item.split("=", 1)
+        if not key:
+            raise ValueError(f"{option} expects a non-empty key, got {item!r}")
+        parsed[key] = value
+    return parsed
+
+
+def parse_features(values: Optional[Sequence[str]]) -> Dict[str, object]:
+    features: Dict[str, object] = {}
+    for key, value in parse_key_values(values, "--feature").items():
+        features[key] = int(value) if re.fullmatch(r"-?\d+", value) else value
+    return features
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
@@ -1764,6 +2358,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
             "  preview.py --profile gt-be98-rog --theme modern\n"
             "  preview.py --audit\n"
             "  preview.py --shot /index.asp /Advanced_System_Content.asp\n"
+            "  preview.py --probe /index.asp --selector '.banner1 img'\n"
+            "  preview.py --probe /ParentalControl.asp --nvram MULTIFILTER_ALL=1\n"
         ),
     )
     parser.add_argument("--host", default="127.0.0.1", help="listen address (default: 127.0.0.1)")
@@ -1775,11 +2371,89 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--verbose", action="store_true", help="log requests and unhandled ASP calls")
     parser.add_argument("--list-profiles", action="store_true", help="list profiles and exit")
     parser.add_argument("--audit", action="store_true", help="render every page/script and check JS syntax")
-    parser.add_argument("--shot", nargs="+", metavar="PAGE", help="capture screenshots instead of serving")
+    parser.add_argument(
+        "--shot",
+        nargs="*",
+        metavar="PAGE",
+        help="capture screenshots instead of serving",
+    )
+    parser.add_argument(
+        "--probe",
+        nargs="*",
+        metavar="PAGE",
+        help="render pages with headless Chrome and print one JSON object per page",
+    )
+    parser.add_argument(
+        "--selector",
+        action="append",
+        default=[],
+        metavar="CSS",
+        help="selector to inspect during --probe; repeat for more selectors",
+    )
+    parser.add_argument(
+        "--nvram",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="override mock nvram after webui_theme_mode is set; repeatable",
+    )
+    parser.add_argument(
+        "--asp",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="override the result of a simple ASP hook; repeatable",
+    )
+    parser.add_argument(
+        "--sysinfo",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="set a sysinfo() map entry; repeatable",
+    )
+    parser.add_argument(
+        "--feature",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="force a get_ui_support() key/value; repeatable",
+    )
     parser.add_argument("--out", help="screenshot directory (default: tools/webui-preview/.artifacts)")
     parser.add_argument("--window-size", default="1280,1600", help="screenshot window size")
     parser.add_argument("--open", action="store_true", help="open the control page in a browser")
+    parser.add_argument(
+        "pages",
+        nargs="*",
+        metavar="PAGE",
+        help="pages for --shot/--probe (may also follow the option directly)",
+    )
     return parser.parse_args(argv)
+
+
+def run_temp_server(
+    app: PreviewApp,
+    args: argparse.Namespace,
+    runner: Callable[[PreviewHTTPServer], int],
+) -> int:
+    profile = profile_for_args(args, app)
+    app.args.profile = profile.id
+    try:
+        server = PreviewHTTPServer((args.host, 0), PreviewHandler)
+    except OSError as error:
+        print(f"error: could not start preview server: {error}", file=sys.stderr)
+        return 2
+    server.app = app  # type: ignore[attr-defined]
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        if not wait_for_port(args.host, port):
+            print("error: preview server did not start", file=sys.stderr)
+            return 2
+        return runner(server)
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -1807,32 +2481,42 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"{profile_id:14s} {profile.model:10s} {profile.ui:8s}{marker}")
         return 0
 
-    app = PreviewApp(args, default_profile, profiles)
+    try:
+        overrides = MockOverrides(
+            nvram=parse_key_values(args.nvram, "--nvram"),
+            asp=parse_key_values(args.asp, "--asp"),
+            sysinfo=parse_key_values(args.sysinfo, "--sysinfo"),
+            features=parse_features(args.feature),
+        )
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+
+    app = PreviewApp(args, default_profile, profiles, overrides)
+
+    if args.pages and args.shot is None and args.probe is None:
+        print(
+            "error: page arguments require --shot or --probe",
+            file=sys.stderr,
+        )
+        return 2
 
     if args.audit:
         profile = profile_for_args(args, app)
         return audit(app, profile)
 
-    if args.shot:
-        profile = profile_for_args(args, app)
-        app.args.profile = profile.id
-        try:
-            server = PreviewHTTPServer((args.host, 0), PreviewHandler)
-        except OSError as error:
-            print(f"error: could not start preview server: {error}", file=sys.stderr)
+    if args.probe is not None:
+        pages = list(args.probe) + list(args.pages)
+        if not pages:
+            print("error: --probe needs at least one page", file=sys.stderr)
             return 2
-        server.app = app  # type: ignore[attr-defined]
-        port = server.server_address[1]
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            if not wait_for_port(args.host, port):
-                print("error: preview server did not start", file=sys.stderr)
-                return 2
-            return shot(app, server, args.shot)
-        finally:
-            server.shutdown()
-            server.server_close()
+        return run_temp_server(app, args, lambda server: probe(app, server, pages))
+    if args.shot is not None:
+        pages = list(args.shot) + list(args.pages)
+        if not pages:
+            print("error: --shot needs at least one page", file=sys.stderr)
+            return 2
+        return run_temp_server(app, args, lambda server: shot(app, server, pages))
 
     try:
         server = PreviewHTTPServer((args.host, args.port), PreviewHandler)
