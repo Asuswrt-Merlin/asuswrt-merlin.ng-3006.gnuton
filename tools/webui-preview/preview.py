@@ -1674,6 +1674,8 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 		}
 		if (pseudo) {
 			var pseudoStyle = window.getComputedStyle(element, pseudo);
+			result.display = pseudoStyle.display;
+			result.visibility = pseudoStyle.visibility;
 			result.content = pseudoStyle.content;
 			result.backgroundColor = pseudoStyle.backgroundColor;
 			result.backgroundImage = pseudoStyle.backgroundImage;

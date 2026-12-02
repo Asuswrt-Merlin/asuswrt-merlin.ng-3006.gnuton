@@ -34,12 +34,15 @@ Modern is opt-in and global. The setting is read while `state.js` is rendered,
 so the new appearance applies on the next page load after Apply. There is no
 reboot, no service restart and no change to the router's network behaviour.
 
-The modern layer is CSS-only with one small inline gate on the login page: it
-does not replace page markup or JavaScript, does not download anything, and
-every rule is scoped to `html[data-webui-theme="modern"]`. On an unsupported
-build, or when the stored value is anything other than `modern`, `state.js`
-sets the attribute to `legacy` and loads no extra stylesheet. The login page
-mirrors that decision in `Main_Login.asp`.
+The modern layer does not ship alternate page templates/markup; it restyles the
+existing markup via scoped CSS and a few small hooks, and does not download
+anything. Every rule is scoped to `html[data-webui-theme="modern"]`; the runtime
+hooks are deliberately small: the System switch in
+`Advanced_System_Content.asp`, the modern-only Parental Controls class and the
+`data-url` menu targets. The login page also uses one small inline gate. On an
+unsupported build, or when the stored value is anything other than `modern`,
+`state.js` sets the attribute to `legacy` and loads no extra stylesheet. The
+login page mirrors that decision in `Main_Login.asp`.
 
 ## How to switch
 
@@ -134,9 +137,12 @@ Notes:
   lowercase (`rog`, `tuf`, `business`, `proart`); `TS_UI` and `UI4` keep their
   shipped spelling.
 - `parent.webWrapper` is a property of the enclosing frame, not an `isSupport()`
-  key. Admin pages read it inside `state.js`; the login page probes it in a
-  `try/catch` and any exception (for example a cross-origin parent) fails
-  closed to legacy.
+  key. On the theme path, `state.js` guards two reads with `try/catch`: the
+  top-of-file business-wrapper link and the theme block; legacy code later in
+  the file also reads it. The login page probes it in a `try/catch`. Any
+  exception in the guarded probes fails closed to legacy (for example a
+  cross-origin parent). The `node:vm` matrix executes only the theme block;
+  `check_static.py` pins the guarded top-of-file probe separately.
 - `mode` becomes `modern` only when `supported` **and** `requested` are both
   true. Any unknown stored value, a failed gate, or a failed request all fall
   back to `legacy`.
@@ -152,12 +158,14 @@ Notes:
   `window.webuiTheme`; it must choose its stylesheet before `<body>`. Its small
   inline gate repeats the same six `isSupport()` keys and the three
   `String(<% nvram_match("CoBrand", "N", "1"); %>) === "1"` checks, mirrors
-  `in_territory_code("GD")` with `'<% nvram_get("territory_code"); %>'.search("GD") != -1`
-  (a substring test, so `GD/01` is caught), and probes `parent.webWrapper` in
-  `try/catch`. `String(<% nvram_match("webui_theme_mode", "modern", "1"); %>)`
-  keeps both expansions valid JavaScript. `check_static.py` pins the login
+  `in_territory_code("GD")` with `"<% nvram_get("territory_code"); %>".search("GD") != -1`
+  (a substring test, so `GD/01` and a GD value containing a single quote are
+  caught), and probes `parent.webWrapper` in `try/catch`. The territory value is
+  a double-quoted literal; `check_static.py` pins that exact form. The
+  `String(<% nvram_match("webui_theme_mode", "modern", "1"); %>)` wrapper keeps
+  both expansions valid JavaScript. `check_static.py` pins the login
   names/values from `state.js`; `check_theme_resolution.mjs` executes the gate
-  across the 14-case matrix and fails on drift. The page fails closed to legacy
+  across the 15-case matrix and fails on drift. The page fails closed to legacy
   on any exception.
 
 ## Coverage matrix (Phase 2 core)
@@ -178,11 +186,11 @@ Notes:
 | Parental Controls client table | Modern | `ParentalControl.asp` adds `.parental_table` only in modern mode. Each client row is a 110px / flexible / 52px / 52px card with a 50×50 icon, name/MAC stack, status select and edit/remove buttons; the header, column labels, add-rule toolbar and empty-state row are styled. The other `#mainTable_table` users keep their legacy table layout |
 | `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
 | Footer | Modern | Links, search field, help/search icons and copyright |
-| Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; topology canvases remain legacy |
-| USB application icons | Modern | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document; unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible |
+| Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/M.2/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; the `ring_USBdisk_*` wrappers keep their legacy `white_04.gif`, and topology canvases remain legacy |
+| USB application icons | Modern | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document (`#fileflex_png`; its apps_array fallback now uses `fileflex_png`, not the Download Master ID), unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible |
 | FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
 | Header branding | Modern | Single 54px flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar |
-| Login page | Modern | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix and injects `webui-modern-login.css` only in modern mode. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login |
+| Login page | Modern | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix and injects `webui-modern-login.css` only in modern mode. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; on viewports under 600px high the pseudo-footer is hidden and the card starts at the top so it cannot overlap. `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login |
 | QIS wizard | Separate mobile UI | QIS V3 (`QIS_wizard.htm`) is a jQuery Mobile wizard: it loads the shared `css/color-table.css` plus its own `mobile/css/jquery.mobile.css`, `mobile/css/qis.css` and `mobile/css/icon.css`, and sets `data-asuswrt-theme`. It gets no modern rules and is not redesigned in Phase 2 |
 | Error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. Some QIS/AiDisk/popup pages load `state.js` and inherit the base layer only. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2b |
@@ -233,17 +241,17 @@ uncompressed files on disk:
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 23,566 bytes (~23 KiB) |
-| `webui-modern-icons.css` | 7,056 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 23,561 bytes (~23 KiB) |
-| `webui-modern-login.css` | 2,997 bytes (~3 KiB) |
-| **Modern layer subtotal** (the four `webui-modern-*` files) | **57,180 bytes (~55.8 KiB)** |
-| **Total added in modern mode** | **170,169 bytes (~166 KiB)** |
+| `webui-modern.css` | 22,875 bytes (~22.3 KiB) |
+| `webui-modern-icons.css` | 6,933 bytes (~6.8 KiB) |
+| `webui-modern-pages.css` | 23,402 bytes (~22.9 KiB) |
+| `webui-modern-login.css` | 3,261 bytes (~3.2 KiB) |
+| **Modern layer subtotal** (the four `webui-modern-*` files) | **56,471 bytes (~55.1 KiB)** |
+| **Total added in modern mode** | **169,460 bytes (~165.5 KiB)** |
 
 The layer is under the 60 KiB (61,440 byte) hard cap enforced by the CSS
-check. Current headroom under the cap is 61,440 - 57,180 = 4,260 bytes
-(about 4.2 KiB). The Phase 2 core target is 56 KiB (57,344 bytes), leaving
-164 bytes under that target.
+check. Current headroom under the cap is 61,440 - 56,471 = 4,969 bytes
+(about 4.9 KiB). The Phase 2 core target is 56 KiB (57,344 bytes), leaving
+873 bytes under that target.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -296,13 +304,15 @@ in `state.js`, but setting and committing `legacy` is the supported rollback.
   `nvram_get`; this feature adds no new raw read.)
 - **CoBrand and territory read-only checks.** The login gate compares
   `CoBrand` with `nvram_match` for `1`, `2` and `3` and runs a substring
-  `search("GD")` on the read-only factory `territory_code` SKU literal; it
-  never writes either value. `ej_nvram_get` filters `"`, `&`, `<`, `>` and
-  `\`, but not single quotes. A malformed `territory_code` that broke the
-  inline script would leave the page on legacy because the gate never runs and
-  no modern stylesheet is requested. The value is a factory SKU, not user or
-  credential data. A cross-origin or otherwise inaccessible
-  `parent.webWrapper` throws inside the `try/catch` and forces legacy.
+  `search("GD")` on the read-only factory `territory_code` SKU; it never writes
+  either value. The SKU is embedded as a double-quoted JavaScript literal. For
+  browser requests `ej_nvram_get` encodes `"`, `&`, `<` and `>`; it doubles
+  backslashes only for app user agents. Single quotes are harmless inside the
+  literal. A browser request with a stray trailing backslash can break the
+  literal, but then the gate never runs and no modern stylesheet is requested,
+  leaving the page on legacy. The value is a factory SKU, not user or credential
+  data. A cross-origin or otherwise inaccessible `parent.webWrapper` throws
+  inside the `try/catch` probes and forces legacy.
 - **Admin-only settings and write path.** The Theme row is on the admin
   **Administration → System** page, and Apply uses the normal authenticated
   form and `validate_apply()` write gate. `state.js` itself is a shared script:
@@ -356,11 +366,11 @@ No npm, pip or network access is used.
 | `dict-static` | All 25 `*.dict` files define the three theme keys plus `Configuration_theme`, with no duplicates |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (all 25 dicts, keys survive in the generated `EN.dict`) and a `gendict.pl` smoke test |
 | `dict` | `dict-static` + `dict-pipeline` |
-| `matrix` | `node:vm` run of the `state.js` block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object; plus the `Main_Login.asp` pre-auth gate across 14 requested/branded/CoBrand/GD/webWrapper cases with 4 mutation self-tests |
+| `matrix` | `node:vm` run of the extracted `state.js` theme block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object (including a throwing `parent.webWrapper` getter); plus the `Main_Login.asp` pre-auth gate across 15 requested/branded/CoBrand/GD/single-quote/webWrapper cases with 4 mutation self-tests. The rest of `state.js` is not executed; `check_static.py` pins the guarded top-of-file `parent.webWrapper` probe |
 | `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references a stylesheet that resolves; the ASP row and `EN.dict` agree on the three keys |
 | `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern` and `Administration - System` |
 | `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/` |
-| `preview` | Opt-in real-page check through `tools/webui-preview/preview.py --probe`: 34 pages across 20 modern/legacy/branded scenarios at 1280x900. Asserts theme, modern link counts, banner containment, no horizontal overflow, no broken visible images, no uncaught errors, APP icon masks, Parental Controls populated/empty, IPv6 empty/enabled and `disabled`/`dhcp6`, VPN inactive/configured, the System theme row, the AiProtection/YandexDNS `#mainTable_table` rows and the login card. Not in the default run; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
+| `preview` | Opt-in real-page check through `tools/webui-preview/preview.py --probe`: 35 pages across 21 modern/legacy/branded scenarios, normally at 1280x900. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme, modern link counts, banner containment, no horizontal overflow, no broken visible images, no uncaught errors, APP icon masks, Parental Controls populated/empty, IPv6 empty/enabled and `disabled`/`dhcp6`, VPN inactive/configured, the System theme row, the AiProtection/YandexDNS `#mainTable_table` rows, the login card, and the short-view login footer/card position. Not in the default run; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
 
 `--only visual` and `--only preview` need `google-chrome`,
 `google-chrome-stable`, `chromium` or `chromium-browser`. Without one they print

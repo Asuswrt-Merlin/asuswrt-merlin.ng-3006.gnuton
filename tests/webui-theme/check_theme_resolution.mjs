@@ -28,7 +28,7 @@ const MODERN_HREFS = [
   '/css/webui-modern/webui-modern-icons.css',
   '/css/webui-modern/webui-modern-pages.css',
 ];
-const GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart', 'webWrapper', 'gundam', 'kimetsu', 'eva'];
+const GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart', 'webWrapper', 'webWrapperThrow', 'gundam', 'kimetsu', 'eva'];
 const LOGIN_SUPPORT_GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart'];
 
 function fail(message) {
@@ -92,6 +92,8 @@ function makeCase(gate, requested, readyState) {
   };
   if (gate === 'webWrapper') {
     config.webWrapper = true;
+  } else if (gate === 'webWrapperThrow') {
+    config.webWrapper = 'throw';
   } else if (gate === 'gundam' || gate === 'kimetsu' || gate === 'eva') {
     config[gate] = true;
   } else if (gate !== null) {
@@ -110,7 +112,9 @@ function runBlock(block, config) {
     isGundam: config.gundam,
     isKimetsu: config.kimetsu,
     isEva: config.eva,
-    parent: config.webWrapper ? { webWrapper: {} } : {},
+    parent: config.webWrapper === 'throw'
+      ? makeLoginParent('throw')
+      : config.webWrapper ? { webWrapper: {} } : {},
     document,
     console,
     CoBrand: '',
@@ -292,6 +296,12 @@ function loginCases() {
     ...base,
     name: 'territory_code=GD/01',
     territory: 'GD/01',
+    expected: 'legacy',
+  });
+  cases.push({
+    ...base,
+    name: "territory_code=GD'/01",
+    territory: "GD'/01",
     expected: 'legacy',
   });
   cases.push({
@@ -539,7 +549,7 @@ function main() {
     `PASS matrix: ${cases.length} state cases (gating, legacy/modern/invalid requests, ` +
       'boolean requested, document.write + head.appendChild paths, link order, no ?v=); ' +
       `${loginSummary.count} login cases (requested/legacy, six build gates, CoBrand 1/2/3, ` +
-      `GD/01, webWrapper true/throw); ${loginSummary.mutations} mutation self-tests`,
+      `GD/01 and GD'/01, webWrapper true/throw); ${loginSummary.mutations} mutation self-tests`,
   );
 }
 

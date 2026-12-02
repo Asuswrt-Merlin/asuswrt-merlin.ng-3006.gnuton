@@ -48,7 +48,8 @@ def page(path, selectors=None, theme=None, modern_links=None, banner=None,
     }
 
 
-def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True):
+def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True,
+             window_size="1280,900"):
     return {
         "name": name,
         "kind": kind,
@@ -57,6 +58,7 @@ def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True):
         "args": args or [],
         "pages": pages,
         "banner_overlap": banner_overlap,
+        "window_size": window_size,
     }
 
 
@@ -131,6 +133,15 @@ PARENTAL_EMPTY_SELECTORS = {
 
 LOGIN_SELECTORS = {
     "#login_filed": selector(count=1, visible=True),
+}
+
+LOGIN_SHORT_SELECTORS = {
+    ".div_table.main_field_gap": selector(visible=True, max_top=20),
+    "#login_filed": selector(count=1, visible=True),
+    "#error_status_field": selector(
+        visible=True, text_contains="Invalid username or password"
+    ),
+    "body.wrapper::after": selector(display="none"),
 }
 
 IPV6_EMPTY_SELECTORS = {
@@ -209,6 +220,19 @@ SCENARIOS = [
             page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
             page("/Main_Login.asp", LOGIN_SELECTORS, banner=False),
         ],
+    ),
+    # Short-viewport error state. Chrome clamps the requested 320x480 window to
+    # an effective 500x393 viewport; the separate 320x480 screenshot is the
+    # 320px visual check. The fixed pseudo-footer must not paint over the card.
+    scenario(
+        "modern-login-short-viewport", "modern", "rt-be82u", MODERN,
+        [page("/Main_Login.asp", LOGIN_SHORT_SELECTORS, banner=False)],
+        args=[
+            "--asp",
+            'login_error_info={"error_num":0,"error_status":"3",'
+            '"last_time_lock_warning":0,"lock_time":0,"page":""}',
+        ],
+        window_size="320,480",
     ),
     scenario(
         "modern-parental", "modern", "rt-be82u", MODERN,
@@ -393,6 +417,13 @@ def check_selector(failures, where, name, report, spec):
             failures, where,
             f"{name!r} display {report.get('display')!r} != {spec['display']!r}",
         )
+    if "max_top" in spec:
+        top = (report.get("rect") or {}).get("top")
+        if not isinstance(top, (int, float)) or top > spec["max_top"]:
+            add_failure(
+                failures, where,
+                f"{name!r} top {top!r} > {spec['max_top']!r}",
+            )
     if "text_contains" in spec:
         text = report.get("innerText") or ""
         if spec["text_contains"] not in text:
@@ -575,7 +606,7 @@ def run_scenario(scenario_spec):
         str(PREVIEW),
         "--profile", scenario_spec["profile"],
         "--theme", scenario_spec["theme"],
-        "--window-size", "1280,900",
+        "--window-size", scenario_spec.get("window_size", "1280,900"),
     ]
     command.extend(scenario_spec["args"])
     for name in selectors:

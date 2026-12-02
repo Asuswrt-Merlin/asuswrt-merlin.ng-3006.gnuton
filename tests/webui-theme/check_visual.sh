@@ -757,6 +757,105 @@ expect(
     f"modern .band_block text contrast is {_band_ratio!r} (need >= 4.5:1)",
 )
 
+# Network Map disk icons: index.asp writes inline sprite backgrounds, so only
+# !important can win. The ring_USBdisk_* wrappers must keep their legacy
+# white_04.gif and must never be masked. M.2 disks use .iconM2.
+for _key, _sprite in (
+    ("networkInternet", "map-iconInternet.png"),
+    ("networkUsb", "USB_2.png"),
+    ("networkM2", "M2.png"),
+):
+    expect(
+        _sprite in background_of(pages_legacy.get(_key)),
+        f"legacy {_key} lost its sprite background {_sprite!r}: "
+        f"{background_of(pages_legacy.get(_key))!r}",
+    )
+for _key, _label in (
+    ("networkUsbRing", "USB ring"),
+    ("networkM2Ring", "M2 ring"),
+):
+    expect(
+        "white_04.gif" in background_of(pages_legacy.get(_key)),
+        f"legacy {_label} lost white_04.gif: "
+        f"{background_of(pages_legacy.get(_key))!r}",
+    )
+    expect(
+        "url(" not in mask_of(pages_legacy.get(_key)),
+        f"legacy {_label} is unexpectedly masked: {mask_of(pages_legacy.get(_key))!r}",
+    )
+
+for _key, _label, _mask in (
+    ("networkInternet", "Network Map internet", "wan.svg"),
+    ("networkUsb", "USB disk", "usb.svg"),
+    ("networkM2", "M.2 disk", "usb.svg"),
+):
+    _entry = pages_modern.get(_key) or {}
+    expect(
+        background_of(_entry) == "none",
+        f"modern {_label} still paints an inline sprite background: "
+        f"{background_of(_entry)!r}",
+    )
+    expect(
+        _mask in mask_of(_entry),
+        f"modern {_label} mask does not reference {_mask}: {mask_of(_entry)!r}",
+    )
+    try:
+        _channels, _alpha = parse_rgb(_entry.get("backgroundColor", ""))
+    except ValueError:
+        _channels = None
+    expect(
+        _channels == [97.0, 173.0, 255.0],
+        f"modern {_label} background is not the accent: "
+        f"{_entry.get('backgroundColor')!r}",
+    )
+
+for _key, _label in (
+    ("networkUsbRing", "USB ring"),
+    ("networkM2Ring", "M2 ring"),
+):
+    _entry = pages_modern.get(_key) or {}
+    expect(
+        "white_04.gif" in background_of(_entry),
+        f"modern {_label} lost its legacy white_04.gif: "
+        f"{background_of(_entry)!r}",
+    )
+    expect(
+        "url(" not in mask_of(_entry),
+        f"modern {_label} must not be masked: {mask_of(_entry)!r}",
+    )
+
+# Disabled AiMesh keeps its grey mask, not the accent of the shared group.
+_legacy_amesh = pages_legacy.get("networkAmeshDis") or {}
+expect(
+    "Amesh_button_dark.png" in background_of(_legacy_amesh),
+    "legacy .iconAMesh_dis lost its Amesh_button_dark.png sprite: "
+    f"{background_of(_legacy_amesh)!r}",
+)
+expect(
+    "url(" not in mask_of(_legacy_amesh),
+    f"legacy .iconAMesh_dis is unexpectedly masked: {mask_of(_legacy_amesh)!r}",
+)
+_modern_amesh = pages_modern.get("networkAmeshDis") or {}
+expect(
+    background_of(_modern_amesh) == "none",
+    "modern .iconAMesh_dis still paints the legacy sprite: "
+    f"{background_of(_modern_amesh)!r}",
+)
+expect(
+    "aimesh.svg" in mask_of(_modern_amesh),
+    "modern .iconAMesh_dis mask does not reference aimesh.svg: "
+    f"{mask_of(_modern_amesh)!r}",
+)
+try:
+    _channels, _alpha = parse_rgb(_modern_amesh.get("backgroundColor", ""))
+except ValueError:
+    _channels = None
+expect(
+    _channels == [179.0, 179.0, 179.0],
+    "modern .iconAMesh_dis background is not the muted grey: "
+    f"{_modern_amesh.get('backgroundColor')!r}",
+)
+
 # AiProtection weakness card: legacy light-grey table, modern dark card.
 _weak_legacy = entry_brightness(pages_legacy.get("weakness"))
 expect(
@@ -845,7 +944,8 @@ print(
     "bar and paints above the status bar, "
     "device-map pages dark/readable "
     f"(green/red status kept, .tbg1 {pages_ratio:.1f}:1), theme row visible, "
-    "no horizontal overflow at 1280px or 1024px"
+    "Network Map USB/M.2 icons masked over inline sprites, rings kept legacy, "
+    "disabled AiMesh stays grey, no horizontal overflow at 1280px or 1024px"
 )
 PY
 status=$?

@@ -28,7 +28,7 @@ html[data-webui-theme="modern"] {
 	scrollbar-color: var(--neutral-80, #4D4D4D) var(--wm-bg);
 }
 
-/* ---------------------------------------------------------------- canvas */
+/* canvas */
 
 html[data-webui-theme="modern"] body {
 	background-color: var(--wm-bg);
@@ -154,7 +154,7 @@ html[data-webui-theme="modern"] .copyright {
 	color: var(--wm-text-muted);
 }
 
-/* ------------------------------------------------------------------ menu */
+/* menu */
 
 html[data-webui-theme="modern"] .menu,
 html[data-webui-theme="modern"] .menu_blocked,
@@ -237,7 +237,7 @@ html[data-webui-theme="modern"] .menu_Split td {
 	padding: 0;
 }
 
-/* ------------------------------------------------------- form containers */
+/* form containers */
 
 html[data-webui-theme="modern"] .FormTitle {
 	background: var(--wm-surface);
@@ -336,7 +336,7 @@ html[data-webui-theme="modern"] #repeaterModeHint td {
 	color: var(--wm-warning, #FAE57D) !important; /* inline mode-mismatch warning */
 }
 
-/* ------------------------------------------------------------ typography */
+/* typography */
 
 html[data-webui-theme="modern"] .formfonttitle {
 	color: var(--wm-text);
@@ -388,7 +388,7 @@ html[data-webui-theme="modern"] #overDiv_table1 {
 	text-shadow: none;
 }
 
-/* ---------------------------------------------------------------- inputs */
+/* inputs */
 
 html[data-webui-theme="modern"] .input_option,
 html[data-webui-theme="modern"] .input_option_lang,
@@ -479,7 +479,7 @@ html[data-webui-theme="modern"] input[type="radio"] {
 	accent-color: var(--wm-accent);
 }
 
-/* --------------------------------------------------------------- switches */
+/* switches */
 
 /* jquery.iphone-switch.js renders this instead of the legacy PNG sprite. */
 html[data-webui-theme="modern"] .modern_switch{display:inline-flex;align-items:center;width:52px;height:28px;padding:3px;box-sizing:border-box;border:1px solid var(--wm-border-strong);border-radius:999px;background-color:var(--wm-surface-raised);cursor:pointer;transition:background-color .15s ease,border-color .15s ease;vertical-align:middle}
@@ -488,7 +488,7 @@ html[data-webui-theme="modern"] .modern_switch:focus-visible{box-shadow:var(--wm
 html[data-webui-theme="modern"] .modern_switch_knob{width:22px;height:22px;border-radius:50%;background-color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transform:translateX(0);transition:transform .15s ease}
 html[data-webui-theme="modern"] .modern_switch.is-on .modern_switch_knob{transform:translateX(24px)}
 
-/* --------------------------------------------------------------- buttons */
+/* buttons */
 
 html[data-webui-theme="modern"] .button_gen,
 html[data-webui-theme="modern"] .button_gen_dis {
@@ -601,7 +601,7 @@ html[data-webui-theme="modern"] .edit_btn:hover {
 	border-color: var(--wm-accent);
 }
 
-/* ------------------------------------------------------------------ tabs */
+/* tabs */
 
 html[data-webui-theme="modern"] .tab,
 html[data-webui-theme="modern"] .tabClicked,
@@ -643,7 +643,7 @@ html[data-webui-theme="modern"] .tab_item_text {
 	color: inherit;
 }
 
-/* ------------------------------------------------------------- scrollbars */
+/* scrollbars */
 
 html[data-webui-theme="modern"] ::-webkit-scrollbar {
 	height: 10px;
@@ -667,7 +667,7 @@ html[data-webui-theme="modern"] ::-webkit-scrollbar-thumb:hover {
 	background-color: var(--neutral-60, #818181) !important; /* beat legacy thumb */
 }
 
-/* ---------------------------------------------------------------- footer */
+/* footer */
 html[data-webui-theme="modern"] #footer > div[style] {
 	margin-top: 16px !important; /* legacy -75px overlap */
 	margin-left: auto !important; /* legacy 205px offset */
@@ -702,7 +702,7 @@ html[data-webui-theme="modern"] .bottom_help_FAQ_icon {
 	filter: grayscale(1) brightness(1.7);
 }
 
-/* ------------------------------------------------------ small viewports */
+/* small viewports */
 
 @media screen and (max-width: 1024px) {
 	html[data-webui-theme="modern"] .apply_gen {

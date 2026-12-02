@@ -53,12 +53,11 @@ APP_ICON_MAP = {
     "TimeMachine_png": "clock.svg",
     "fileflex_png": "document.svg",
 }
-# The apps_array fallback gives fileflex the downloadmaster_png icon column
-# value, but show_apps() builds the div id from apps_array[i][0] + "_png"
-# (fileflex_png), and APP_Installation.asp keeps a dedicated #fileflex_png
-# sprite rule.  Expected ids are therefore derived from app names, not from
-# that shared icon column.  Add name-only ids here only if they intentionally
-# have no sprite rule of their own.
+# The apps_array fallback uses fileflex_png; show_apps() builds the div id from
+# apps_array[i][0] + "_png" (fileflex_png), and APP_Installation.asp keeps a
+# dedicated #fileflex_png sprite rule.  Expected ids are therefore derived from
+# app names, not that icon column.  Add name-only ids here only if they
+# intentionally have no sprite rule of their own.
 APP_SPRITE_EXCEPTIONS = {}
 MASK_PROPERTIES = ("mask", "-webkit-mask", "mask-image", "-webkit-mask-image")
 IPV6_SETTINGS_CONTAINERS = (
@@ -826,6 +825,15 @@ def check_login_gate():
                 'login gate must read String(<% nvram_match("webui_theme_mode", '
                 '"modern", "1"); %>) === "1"'
             )
+        if not re.search(
+            r'"<%\s*nvram_get\(\s*"territory_code"\s*\)\s*;\s*%>"'
+            r'\.search\(\s*"GD"\s*\)\s*!=\s*-1',
+            gate,
+        ):
+            problems.append(
+                "login gate must embed territory_code as the exact double-quoted "
+                '"<% nvram_get("territory_code"); %>".search("GD") != -1 literal'
+            )
         state_matrix, state_problems = state_login_matrix()
         problems.extend(state_problems)
         if state_matrix is not None:
@@ -1182,6 +1190,17 @@ def check_state():
 
     text = read_text(STATE)
     problems = []
+    prelude_lines = "\n".join(text.splitlines()[:5])
+    if "parent.webWrapper" not in prelude_lines:
+        problems.append("state.js prelude lost its parent.webWrapper probe")
+    elif not re.search(
+        r"try\s*\{[\s\S]*?parent\.webWrapper[\s\S]*?\}\s*catch\s*\([^)]*\)\s*\{",
+        prelude_lines,
+    ):
+        problems.append(
+            "state.js prelude parent.webWrapper probe must be inside try/catch "
+            "(a throwing getter must not abort the theme block)"
+        )
     start_marker = "/* WEBUI_THEME_START */"
     end_marker = "/* WEBUI_THEME_END */"
     start = text.find(start_marker)
@@ -1275,7 +1294,8 @@ def check_state():
         detail = (
             f"markers at lines {start_line}-{line_of(text, end)}, "
             f"{len(paths)} modern CSS paths exist, "
-            f'nvram_match("webui_theme_mode", "modern", "1") prelude, no ?v='
+            f'nvram_match("webui_theme_mode", "modern", "1") prelude, '
+            "prelude webWrapper guarded, no ?v="
         )
     report("state", problems, detail)
 

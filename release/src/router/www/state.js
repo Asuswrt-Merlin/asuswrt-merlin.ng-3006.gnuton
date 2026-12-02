@@ -1,4 +1,6 @@
-if(parent.webWrapper) document.write('<link rel="stylesheet" type="text/css" href="/css/business-white.css"></link>');
+try {
+	if(parent.webWrapper) document.write('<link rel="stylesheet" type="text/css" href="/css/business-white.css"></link>');
+} catch(e) {}
 document.write('<script type="text/javascript" src="/require/require.min.js"></script>');
 document.write('<script type="text/javascript" src="/js/support_site.js"></script>');
 
@@ -350,7 +352,13 @@ var _webuiThemeRequestedModern = String(<% nvram_match("webui_theme_mode", "mode
 var webuiTheme = (function(){
 	var supported = !isSupport("rog") && !isSupport("tuf") && !isSupport("TS_UI") &&
 	                !isSupport("UI4") && !isSupport("business") && !isSupport("proart") &&
-	                !parent.webWrapper && !isGundam && !isKimetsu && !isEva;
+	                !isGundam && !isKimetsu && !isEva;
+	try {
+		if(parent.webWrapper)
+			supported = false;
+	} catch(e) {
+		supported = false;
+	}
 	var mode = (supported && _webuiThemeRequestedModern) ? "modern" : "legacy";
 
 	document.documentElement.setAttribute("data-webui-theme", mode);

@@ -13,7 +13,7 @@
  * high-specificity or !important rules.
  */
 
-/* -------------------------------------------------------- device-map bands */
+/* device-map bands */
 /* device-map.css paints opaque pastel banners; shared by Network Map, AiMesh and QoS. */
 html[data-webui-theme="modern"] .top-messgae,
 html[data-webui-theme="modern"] .top-messgaea,
@@ -28,7 +28,7 @@ html[data-webui-theme="modern"] .top-messgae2 {
 	color: var(--wm-text-muted, #b3b3b3);
 }
 
-/* ----------------------------------------------------- device-map statuses */
+/* device-map statuses */
 
 /* .status is the light "current state" strip in the device list. */
 html[data-webui-theme="modern"] .status {
@@ -75,7 +75,7 @@ html[data-webui-theme="modern"] .title1 {
 	color: var(--wm-text, #fff);
 }
 
-/* ------------------------------------------------------- device-map controls */
+/* device-map controls */
 
 /* Legacy .input is shared with radio/checkbox controls; repaint text inputs only. */
 html[data-webui-theme="modern"] .input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="submit"]):not([type="button"]) {
@@ -126,7 +126,7 @@ html[data-webui-theme="modern"] .band_block span {
 	color: var(--wm-text, #fff) !important; /* JS sets an inline color:#000 */
 }
 
-/* -------------------------------------------------------- device-map tables */
+/* device-map tables */
 
 /* Legacy .table1px/.line use saturated blue/grey borders. */
 html[data-webui-theme="modern"] .table1px,
@@ -139,20 +139,21 @@ html[data-webui-theme="modern"] .line {
 	border-bottom-color: var(--wm-border, rgba(255, 255, 255, 0.14));
 }
 
-/* ------------------------------------------------------ network map icons */
+/* network map icons */
 html[data-webui-theme="modern"] #iconInternet,
 html[data-webui-theme="modern"] #iconInternet_primary,
 html[data-webui-theme="modern"] #iconInternet_secondary,
 html[data-webui-theme="modern"] #iconRouter,
 html[data-webui-theme="modern"] #iconClient,
-html[data-webui-theme="modern"] .iconUSBdisk,
+html[data-webui-theme="modern"] .iconUSBdisk:not([id^="ring_USBdisk_"]),
+html[data-webui-theme="modern"] .iconM2:not([id^="ring_USBdisk_"]),
 html[data-webui-theme="modern"] .iconAMesh,
 html[data-webui-theme="modern"] .iconAMesh_dis,
 html[data-webui-theme="modern"] .iconPrinter,
 html[data-webui-theme="modern"] .iconmodem,
 html[data-webui-theme="modern"] #iconWebcam {
-	background-image: none;
-	background-color: var(--wm-accent-hover, #61adff);
+	background-image: none !important; /* index.asp writes inline sprite backgrounds */
+	background-color: var(--wm-accent-hover, #61adff) !important; /* inline style.background */
 	-webkit-mask-image: var(--wm-page-icon);
 	mask-image: var(--wm-page-icon);
 	-webkit-mask-repeat: no-repeat;
@@ -178,14 +179,16 @@ html[data-webui-theme="modern"] #iconInternet_secondary {
 
 html[data-webui-theme="modern"] #iconRouter { --wm-page-icon: url("/images/webui-modern/icons/router.svg"); --wm-page-icon-size: 76px; }
 html[data-webui-theme="modern"] #iconClient { --wm-page-icon: url("/images/webui-modern/icons/users.svg"); --wm-page-icon-size: 68px; }
-html[data-webui-theme="modern"] .iconUSBdisk { --wm-page-icon: url("/images/webui-modern/icons/usb.svg"); --wm-page-icon-size: 58px; }
+/* The ring_USBdisk_* wrappers keep their inline white_04.gif and no mask. */
+html[data-webui-theme="modern"] .iconUSBdisk:not([id^="ring_USBdisk_"]),
+html[data-webui-theme="modern"] .iconM2:not([id^="ring_USBdisk_"]) { --wm-page-icon: url("/images/webui-modern/icons/usb.svg"); --wm-page-icon-size: 58px; }
 html[data-webui-theme="modern"] .iconAMesh { --wm-page-icon: url("/images/webui-modern/icons/aimesh.svg"); --wm-page-icon-size: 64px; }
-html[data-webui-theme="modern"] .iconAMesh_dis { --wm-page-icon: url("/images/webui-modern/icons/aimesh.svg"); --wm-page-icon-size: 64px; background-color: var(--wm-text-muted, #b3b3b3); }
+html[data-webui-theme="modern"] .iconAMesh_dis { --wm-page-icon: url("/images/webui-modern/icons/aimesh.svg"); --wm-page-icon-size: 64px; background-color: var(--wm-text-muted, #b3b3b3) !important; /* disabled node stays grey */ }
 html[data-webui-theme="modern"] .iconPrinter { --wm-page-icon: url("/images/webui-modern/icons/printer.svg"); --wm-page-icon-size: 60px; }
 html[data-webui-theme="modern"] .iconmodem { --wm-page-icon: url("/images/webui-modern/icons/modem.svg"); --wm-page-icon-size: 64px; }
 html[data-webui-theme="modern"] #iconWebcam { --wm-page-icon: url("/images/webui-modern/icons/webcam.svg"); --wm-page-icon-size: 60px; }
 
-/* --------------------------------------------------------- USB app icons */
+/* USB app icons */
 
 /* APP_Installation.asp paints app glyphs from one sprite
  * (USBExt/app_list_active.svg) with per-ID background-position; modern uses
@@ -250,7 +253,7 @@ html[data-webui-theme="modern"] #fileflex_png {
 	--wm-app-icon: url("/images/webui-modern/icons/document.svg");
 }
 
-/* ------------------------------------------------------------ AiProtection */
+/* AiProtection */
 
 /* Home cards still use the legacy PNG hero art; use the modern line set. */
 html[data-webui-theme="modern"] .AiProtection_01,
@@ -296,7 +299,7 @@ html[data-webui-theme="modern"] .weakness_status .status_yes a {
 	color: var(--neutral-120, #0b0b0b);
 }
 
-/* ------------------------------------------------------------------ System */
+/* System */
 
 /* The theme row's select and its description share one FormTable cell. */
 html[data-webui-theme="modern"] #webui_theme_mode_tr #webui_theme_mode {
@@ -308,7 +311,7 @@ html[data-webui-theme="modern"] #webui_theme_mode_tr .formfontdesc {
 	max-width: 44em;
 }
 
-/* ------------------------------------------------------- System Status */
+/* System Status */
 /* NM_style.css paints a grey gradient and Times New Roman heading; flatten it. */
 html[data-webui-theme="modern"] .statusTitle {
 	background: var(--wm-surface-raised, #262626);
@@ -438,7 +441,7 @@ html[data-webui-theme="modern"] #mainTable_table td {
 	border-color: var(--wm-border, rgba(255, 255, 255, 0.14)) !important; /* inline #000 */
 }
 
-/* ------------------------------------------------ Parental Controls table */
+/* Parental Controls table */
 /* Modern-only */
 
 html[data-webui-theme="modern"] .parental_table {

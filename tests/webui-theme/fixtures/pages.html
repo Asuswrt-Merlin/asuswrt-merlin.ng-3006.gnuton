@@ -16,6 +16,7 @@
 
 	document.write('<link rel="stylesheet" href="/www/index_style.css">');
 	document.write('<link rel="stylesheet" href="/www/form_style.css">');
+	document.write('<link rel="stylesheet" href="/www/NM_style.css">');
 	document.write('<link rel="stylesheet" href="/www/css/icon.css">');
 	document.write('<link rel="stylesheet" href="/www/device-map/device-map.css">');
 
@@ -127,6 +128,17 @@
 	</div>
 
 	<div class="band_block"><span class="band_txt" style="color:#000000;">5G</span></div>
+
+	<div class="network-map-icons" style="display:flex;gap:12px;align-items:flex-start;">
+		<div id="iconInternet" style="background:url('/images/New_ui/networkmap/map-iconInternet.png') no-repeat 0% 0%;"></div>
+		<div id="ring_USBdisk_1" class="iconUSBdisk" style="background-image:url('/images/New_ui/networkmap/white_04.gif');z-index:1;">
+			<div id="iconUSBdisk_1" class="iconUSBdisk" style="background-image:url('/images/New_ui/networkmap/USB_2.png');background-position:1px -4px;background-size:100%;"></div>
+		</div>
+		<div id="ring_USBdisk_3" class="iconM2" style="background-image:url('/images/New_ui/networkmap/white_04.gif');z-index:1;">
+			<div id="iconUSBdisk_3" class="iconM2" style="background-image:url('/images/New_ui/networkmap/M2.png');background-position:1px -4px;background-size:100%;"></div>
+		</div>
+		<div class="iconAMesh_dis"></div>
+	</div>
 
 	<div class="formfonttitle">AiProtection &ndash; System Log</div>
 
@@ -248,6 +260,8 @@
 			borderRadius: computed.borderTopLeftRadius,
 			color: computed.color,
 			fontFamily: computed.fontFamily,
+			maskImage: computed.maskImage,
+			webkitMaskImage: computed.webkitMaskImage,
 			bg: bg,
 			contrast: contrastRatio(computed.color, bg),
 			width: rect.width,
@@ -272,6 +286,12 @@
 			line: styleOf(".line"),
 			bandBlock: styleOf(".band_block"),
 			bandBlockText: styleOf(".band_block span"),
+			networkInternet: styleOf("#iconInternet"),
+			networkUsb: styleOf("#iconUSBdisk_1"),
+			networkUsbRing: styleOf("#ring_USBdisk_1"),
+			networkM2: styleOf("#iconUSBdisk_3"),
+			networkM2Ring: styleOf("#ring_USBdisk_3"),
+			networkAmeshDis: styleOf(".iconAMesh_dis"),
 			content: styleOf(".content"),
 			blockBg: styleOf("tr.block_bg"),
 			formTable: styleOf(".FormTable"),

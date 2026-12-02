@@ -765,14 +765,17 @@ const sha256 = function a(b){function c(a,b){return a>>>b|a<<32-b}for(var d,e,f=
  * Main_Login.asp does not load state.js (it runs before authentication), so
  * the build matrix is mirrored here. nvram_match() emits only 1 or "", and
  * String() keeps the empty expansion valid JS. The territory check mirrors
- * in_territory_code("GD"), a substring test, so GD/01 is caught. Any error
- * while probing the parent frame fails closed to legacy. */
+ * in_territory_code("GD"), a substring test, so GD/01 is caught. territory_code
+ * is a double-quoted literal: ej_nvram_get encodes " & < > for browser requests
+ * (and doubles backslashes only for app user agents). A stray trailing backslash
+ * can break the literal, but then the gate never runs and the page stays legacy.
+ * Any error while probing the parent frame fails closed to legacy. */
 (function(){
 	var requested = String(<% nvram_match("webui_theme_mode","modern","1"); %>) === "1";
 	var coBrand = String(<% nvram_match("CoBrand","1","1"); %>) === "1" ||
 		String(<% nvram_match("CoBrand","2","1"); %>) === "1" ||
 		String(<% nvram_match("CoBrand","3","1"); %>) === "1";
-	var gundam = '<% nvram_get("territory_code"); %>'.search("GD") != -1;
+	var gundam = "<% nvram_get("territory_code"); %>".search("GD") != -1;
 	var supported = !isSupport("rog") && !isSupport("tuf") && !isSupport("TS_UI") &&
 		!isSupport("UI4") && !isSupport("business") && !isSupport("proart") &&
 		!coBrand && !gundam;

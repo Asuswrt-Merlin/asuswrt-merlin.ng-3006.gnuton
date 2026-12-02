@@ -64,7 +64,7 @@ html[data-webui-theme="modern"] .icon_eye_close {
 	mask-size: var(--wm-icon-size, 22px);
 }
 
-/* ------------------------------------------------------------- menu map */
+/* menu map */
 
 html[data-webui-theme="modern"] .menu_QIS { --wm-icon: url("/images/webui-modern/icons/qis.svg"); }
 html[data-webui-theme="modern"] .menu_Index { --wm-icon: url("/images/webui-modern/icons/network-map.svg"); }
@@ -100,7 +100,7 @@ html[data-webui-theme="modern"] .menu_GameBoost,
 html[data-webui-theme="modern"] .menu_GameProfile { --wm-icon: url("/images/webui-modern/icons/gamepad.svg"); }
 html[data-webui-theme="modern"] .menu_Alexa_IFTTT { --wm-icon: url("/images/webui-modern/icons/plug.svg"); }
 
-/* ------------------------------------------------------------ state map */
+/* state map */
 
 html[data-webui-theme="modern"] .icon_check { --wm-icon: url("/images/webui-modern/icons/check.svg"); --wm-icon-size: 16px; }
 html[data-webui-theme="modern"] .icon_cancel { --wm-icon: url("/images/webui-modern/icons/cancel.svg"); --wm-icon-size: 16px; }
