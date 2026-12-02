@@ -1,15 +1,9 @@
 /* webui-modern-icons.css
- * Phase 1 modern icon pack layer. Loaded by state.js only when
- * html[data-webui-theme="modern"] is set. Every rule is scoped to that
- * attribute so legacy/ROG/TUF/UI4 pages keep the shipped sprite icons.
- *
- * Technique: each icon class sets a --wm-icon mask URL plus an optional
- * --wm-icon-size. The shared .menu_Icon/.icon_* rule paints the glyph with
- * the modern text colour, so the icon follows the theme without a second
- * colour variant. Background images from index_style.css/icon.css are set
- * to none; mask assets live in images/webui-modern/icons/.
- *
- * Mapping (icon -> selectors):
+ * Modern icon layer, scoped to html[data-webui-theme="modern"]; legacy/ROG/
+ * TUF/UI4 keep the shipped sprites. Each class sets --wm-icon (and optional
+ * --wm-icon-size); the shared mask rule paints it with the text colour.
+ * Legacy background images are set to none; SVGs live in
+ * images/webui-modern/icons/. Mapping (icon -> selectors):
  *   dashboard.svg        -> .menu_NewDashboard .menu_Dashboard (GS alias)
  *   qis.svg              -> .menu_QIS
  *   network-map.svg      -> .menu_Index
@@ -43,12 +37,11 @@
  *   eye.svg              -> .icon_eye_open
  *   eye-off.svg          -> .icon_eye_close
  *
- * Vendor/brand logos are intentionally not replaced:
+ * Vendor logos are not replaced:
  * webui-icon-exempt: .menu_TencentAcceleration (vendor logo)
  */
 
-/* Shared mask surface. .menu_Icon excludes the exempt vendor logo so that
- * sprite remains visible; every other menu icon is mapped below. */
+/* Shared mask surface; .menu_Icon excludes the exempt vendor sprite. */
 html[data-webui-theme="modern"] .menu_Icon:not(.menu_TencentAcceleration),
 html[data-webui-theme="modern"] .icon_check,
 html[data-webui-theme="modern"] .icon_cancel,

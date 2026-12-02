@@ -57,6 +57,16 @@ APP_ICON_MAP = {
 # have no sprite rule of their own.
 APP_SPRITE_EXCEPTIONS = {}
 MASK_PROPERTIES = ("mask", "-webkit-mask", "mask-image", "-webkit-mask-image")
+IPV6_SETTINGS_CONTAINERS = (
+    "basic_config",
+    "ipv6_wan_setting",
+    "ipv6_lan_setting",
+    "ipv6_dns_setting",
+    "auto_config",
+    "ipv61_wan_setting",
+    "ipv61_lan_setting",
+    "ipv61_dns_setting",
+)
 TOKEN_FILES = (WWW / "css/color-table.css",)
 STATE = WWW / "state.js"
 DEFAULTS = ROOT / "release/src/router/shared/defaults.c"
@@ -588,6 +598,70 @@ def load_css():
                     )
         else:
             result["problems"].append(f"missing {rel(PARENTAL_PAGE)}")
+
+        # IPv6 status/settings. Main_IPV6Status_Content.asp writes its
+        # "No IPv6 clients." span with an inline #FFCC00, so the modern rule
+        # must be scoped and carry !important. Advanced_IPv6_Content.asp and
+        # Advanced_IPv61_Content.asp get inline grey input backgrounds from
+        # inputCtrl(); the modern rule must cover every settings table and
+        # override them the same way.
+        ipv6_no_clients = None
+        ipv6_inputs = None
+        for path, _raw, _code, rules in result["parsed"]:
+            if path != pages_path:
+                continue
+            for rule in rules:
+                selector = re.sub(r"\s+", " ", rule["selector"]).strip()
+                body = re.sub(r"\s+", " ", rule["body"]).strip()
+                if (
+                    selector.startswith(SCOPE)
+                    and "#ipv6clientsblock span[style*=" in selector
+                ):
+                    ipv6_no_clients = (selector, body)
+                if (
+                    selector.startswith(SCOPE)
+                    and "input[type=\"text\"]" in selector
+                    and "select" in selector
+                    and all(
+                        f"#{container}" in selector
+                        for container in IPV6_SETTINGS_CONTAINERS
+                    )
+                ):
+                    ipv6_inputs = (selector, body)
+
+        if ipv6_no_clients is None:
+            result["problems"].append(
+                "IPv6 no-clients colour rule is missing (scoped "
+                '#ipv6clientsblock span[style*="color:#FFCC00"])'
+            )
+        else:
+            selector, body = ipv6_no_clients
+            if not re.search(
+                r"color\s*:\s*var\(--wm-text-muted(?:\s*,\s*#b3b3b3)?\)\s*!important",
+                body,
+            ):
+                result["problems"].append(
+                    "IPv6 no-clients rule must set color: "
+                    "var(--wm-text-muted[, #b3b3b3]) !important to beat the "
+                    f"inline style: {selector}"
+                )
+
+        if ipv6_inputs is None:
+            result["problems"].append(
+                "IPv6 settings input surface rule is missing (scoped "
+                f"{'/'.join('#' + name for name in IPV6_SETTINGS_CONTAINERS)} "
+                'input[type="text"], select)'
+            )
+        else:
+            selector, body = ipv6_inputs
+            if not re.search(
+                r"background-color\s*:\s*var\(--wm-surface-alt[^)]*\)\s*!important",
+                body,
+            ):
+                result["problems"].append(
+                    "IPv6 settings input rule must override the inputCtrl() "
+                    f"inline grey with var(--wm-surface-alt) !important: {selector}"
+                )
 
     switch_path = WWW / "switcherplugin/jquery.iphone-switch.js"
     if switch_path.is_file():

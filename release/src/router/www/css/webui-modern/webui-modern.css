@@ -1,28 +1,10 @@
 /* webui-modern.css
- * Phase 1 modern (dark) appearance layer. Loaded by state.js only when
- * html[data-webui-theme="modern"] is set; every rule below is scoped to that
- * attribute so legacy/Rog/TUF/UI4 pages cannot inherit it.
- *
- * Covered here:
- *   - page canvas, body typography and text shadows
- *   - banner, content frame, bottom strip, menu column (flat surfaces)
- *   - FormTitle / FormTable / FormTable_table surfaces and borders
- *   - .formfont* typography, hint links and tooltip shadow
- *   - selects, text inputs, table inputs, textareas and focus rings
- *   - .button_gen/.buttonok/.apply_gen/.add_btn/.edit_btn/.titlebtn
- *   - level-2/level-3 tabs (.tab*, .tab_NW*, .tab_item*)
- *   - custom scrollbars and <=1024px wrapping
- *
- * Still legacy / intentionally untouched:
- *   - menu sprite icons (webui-modern-icons.css, T6)
- *   - page-specific layouts and canvases (webui-modern-pages.css, T7)
- *   - fixed 998px shell width and 185/204px menu columns (Phase 1)
- *   - login, QIS, error pages, popups and AiDisk (out of scope)
- *
- * Palette: consumes css/color-table.css tokens only; the --wm-* layer is a
- * semantic alias set, not a second palette. Plain fallbacks follow each token
- * so the layer stays readable if color-table.css is late or missing. No
- * color-mix() is used.
+ * Modern (dark) base layer, loaded by state.js only for
+ * html[data-webui-theme="modern"]. Covers the canvas, banner/menu surfaces,
+ * FormTitle/FormTable, inputs, buttons, tabs and scrollbars. Page layouts are
+ * in webui-modern-pages.css, sprite icons in webui-modern-icons.css. Login,
+ * QIS, error pages, popups and AiDisk stay legacy. Consumes color-table.css
+ * tokens through the --wm-* aliases, with plain fallbacks; no color-mix().
  */
 
 html[data-webui-theme="modern"] {
@@ -56,12 +38,10 @@ html[data-webui-theme="modern"] body {
 	text-shadow: none;
 }
 
-/* state.js show_menu() emits the banner (default non-ROG branch) with the
- * ASUS title image, a centered model-name wrapper, the Merlin logo, two
- * .titlebtn links and the language .navigation list.  Legacy relies on
- * align/float plus a -90px model offset and an absolutely positioned language
- * menu; modern replaces all of that with one flex row inside the 54px bar.
- * The bar must not clip: the language dropdown has to escape it. */
+/* state.js show_menu() emits the banner (ASUS title, model wrapper, Merlin
+ * logo, two .titlebtn links, language .navigation list). Legacy uses
+ * align/float and an absolute language menu; modern uses one flex row inside
+ * the 54px bar. The bar must not clip: the dropdown has to escape it. */
 html[data-webui-theme="modern"] .banner1 {
 	background: var(--wm-surface);
 	border-bottom: 1px solid var(--wm-border);
@@ -82,9 +62,8 @@ html[data-webui-theme="modern"] .banner1 > img[align="left"] {
 	height: 36px;
 }
 
-/* Flex the model-name wrapper and let it shrink.  #modelName_top inherits
- * float:left from .modelName_top, so without this the float escapes the
- * centering and the name is clipped behind the language menu. */
+/* Let the wrapper shrink; #modelName_top inherits float:left and would escape
+ * the centering and be clipped behind the language menu. */
 html[data-webui-theme="modern"] .banner1 > div[align="center"] {
 	display: flex;
 	align-items: center;
@@ -121,12 +100,10 @@ html[data-webui-theme="modern"] .banner1 > a .titlebtn {
 	margin: 0 !important; /* inline 13px top / 25px left margin */
 }
 
-/* position:absolute + margin-left:790px in legacy took the language list out
- * of the flow, so it painted over the logo.  Keep it as a flex item anchored
- * to the top of the bar: opening the dropdown must grow it downward, not
- * re-center it (which moved the selected dt off-screen with long lists).
- * position:relative preserves the legacy z-index:80 stacking context so the
- * hover dropdown paints above the status bar. */
+/* Legacy position:absolute + 790px margin painted the language list over the
+ * logo. As a flex item anchored to the top it grows downward when open.
+ * position:relative keeps the legacy z-index:80 stacking context so the
+ * dropdown paints above the status bar. */
 html[data-webui-theme="modern"] .banner1 > .navigation {
 	align-self: flex-start;
 	flex: 0 0 auto;
@@ -207,8 +184,7 @@ html[data-webui-theme="modern"] .menu_clicked {
 
 html[data-webui-theme="modern"] .menuClicked:hover,
 html[data-webui-theme="modern"] .menu_clicked:hover {
-	/* Keep the active fill (4.96:1 with white); indicate hover with a
-	 * lighter ring instead of lowering text contrast. */
+	/* Keep the active fill; show hover with a lighter ring, not lower contrast. */
 	background-color: var(--wm-accent-strong);
 	border-color: var(--wm-accent-hover);
 	box-shadow: inset 0 0 0 1px var(--wm-accent-hover);
@@ -329,8 +305,7 @@ html[data-webui-theme="modern"] .list_table th{background-color:var(--wm-surface
 html[data-webui-theme="modern"] .list_table .whenClick{background-color:var(--wm-accent-soft);color:var(--wm-text)}
 
 /* Legacy form_style.css paints unclassed FormTable spans with a blue-grey
- * chip. Keep text spans on the modern surface; icon spans keep their own
- * mask background from webui-modern-icons.css. */
+ * chip; keep text spans transparent (icons keep their mask from the icon CSS). */
 html[data-webui-theme="modern"] .FormTable td span:not([class]),
 html[data-webui-theme="modern"] .FormTable_table td span:not([class]) {
 	background-color: transparent;
@@ -342,22 +317,20 @@ html[data-webui-theme="modern"] .FormTable_table td span.hint-color {
 	background-color: transparent;
 }
 
-/* Classed text spans also inherit the legacy chip. Reset the common text
- * classes; icon spans are intentionally excluded. */
+/* Classed text spans inherit the same chip; icon spans are excluded. */
 html[data-webui-theme="modern"] .FormTable td span:is(.formfontdesc, .formfonttitle, .devicepin, .hint, .ipsec_inactive, .memlabel, .memvalue, .ratelabel),
 html[data-webui-theme="modern"] .FormTable_table td span:is(.formfontdesc, .formfonttitle, .devicepin, .hint, .ipsec_inactive, .memlabel, .memvalue, .ratelabel) {
 	background-color: transparent;
 }
 
-/* Unclassed warning spans lose the legacy yellow with the reset above;
- * keep the known inline-warning IDs readable. #update_states is mixed
- * success/checking/error text, so leave it at normal body colour. */
+/* The reset above removes the legacy yellow from unclassed warning spans;
+ * keep these known warning IDs readable. #update_states is mixed
+ * success/checking/error text, so it keeps the body colour. */
 html[data-webui-theme="modern"] :is(#client_bridge_warn_text, #client_nat_warn_text, #client_ca_warn_text, #wl_nmode_x_hint, #ftpPortConflict, #pptpd_conflict) {
 	color: var(--wm-warning, #FAE57D);
 }
 
-/* The repeater/AP mode-mismatch rows use inline color:#FFCC00 and would
- * otherwise be caught by the no-data rule. */
+/* Repeater/AP mode-mismatch rows use inline color:#FFCC00, not no-data text. */
 html[data-webui-theme="modern"] #repeaterModeHint_desc,
 html[data-webui-theme="modern"] #repeaterModeHint td {
 	color: var(--wm-warning, #FAE57D) !important; /* inline mode-mismatch warning */
@@ -689,7 +662,7 @@ html[data-webui-theme="modern"] ::-webkit-scrollbar-thumb {
 	border-radius: 999px;
 }
 
-/* Keeps the thumb visible against the flat track on hover. */
+/* Keep the thumb visible on hover. */
 html[data-webui-theme="modern"] ::-webkit-scrollbar-thumb:hover {
 	background-color: var(--neutral-60, #818181) !important; /* beat legacy thumb */
 }

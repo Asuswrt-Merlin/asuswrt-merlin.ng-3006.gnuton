@@ -150,7 +150,7 @@ Notes:
 | iphoneSwitch toggles | Modern | `jquery.iphone-switch.js` renders `.modern_switch` in modern mode; legacy/ROG/TUF keep the PNG sprite |
 | Menu/tab navigation | Modern (all modes) | Targets moved from `title` to `data-url`; internal `.asp` filenames no longer appear as browser tooltips |
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
-| VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
+| VPN and IPv6 status | Modern | IPv6 status page: the "IPv6 Not enabled." row, configuration rows and the muted "No IPv6 clients." span (inline `#FFCC00` overridden). `Advanced_IPv6_Content.asp` and the dual-WAN unit-1 `Advanced_IPv61_Content.asp` tables keep dark surfaces, including the `inputCtrl()` inline grey inputs. Configured OpenVPN status tables use the base form surfaces. With no VPN running, every VPN section stays hidden: the page shows only its title and Refresh button and has no empty-state copy, which is pre-existing behaviour and not added in Phase 2 |
 | Parental Controls client table | Modern | `ParentalControl.asp` adds `.parental_table` only in modern mode. Each client row is a 110px / flexible / 52px / 52px card with a 50×50 icon, name/MAC stack, status select and edit/remove buttons; the header, column labels, add-rule toolbar and empty-state row are styled. The other `#mainTable_table` users keep their legacy table layout |
 | `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
 | Footer | Modern | Links, search field, help/search icons and copyright |
@@ -197,16 +197,16 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 25,001 bytes (~24 KiB) |
-| `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 24,915 bytes (~24 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **57,322 bytes (~56 KiB)** |
-| **Total added in modern mode** | **170,311 bytes (~166 KiB)** |
+| `webui-modern.css` | 23,566 bytes (~23 KiB) |
+| `webui-modern-icons.css` | 7,056 bytes (~7 KiB) |
+| `webui-modern-pages.css` | 23,561 bytes (~23 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **54,183 bytes (~53 KiB)** |
+| **Total added in modern mode** | **167,172 bytes (~163 KiB)** |
 
 The layer is under the 60 KiB (61,440 byte) hard cap enforced by the CSS
-check. Current headroom under the cap is 61,440 - 57,322 = 4,118 bytes
-(about 4.0 KiB). The Phase 2 core target is 56 KiB (57,344 bytes), so only
-22 bytes remain under that target; Slice 4 must trim before adding CSS.
+check. Current headroom under the cap is 61,440 - 54,183 = 7,257 bytes
+(about 7.1 KiB). The Phase 2 core target is 56 KiB (57,344 bytes), leaving
+3,161 bytes under that target.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -356,8 +356,10 @@ Phase 1 limitations:
   AiProtection weakness scan card is covered.
 - Network-map/AiMesh topology canvases, QoS band selector artwork and
   device-map sprite icons still use their legacy artwork.
-- System Log gets the base layer only. VPN status and the IPv6 empty state
-  need a real-configuration check before they are claimed as covered.
+- System Log gets the base layer only. VPN and IPv6 status are covered by the
+  base layer plus the IPv6 no-data/input rules; inactive VPN sections stay
+  hidden, so that page has no empty-state copy beyond its title and Refresh
+  button (pre-existing, unchanged in Phase 2).
 - Modern mode uses the CSS `modern_switch`; legacy/ROG/TUF builds keep the
   original iphoneSwitch PNG sprite.
 - Parental Controls rows are cards in modern mode inside the fixed-width

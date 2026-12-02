@@ -1,41 +1,20 @@
 /* webui-modern-pages.css
- * Phase 1 page-specific fixes for the Legacy/Modern Web UI theme.
- * Loaded by state.js only when html[data-webui-theme="modern"] is set; every
- * rule below is scoped to that attribute so legacy pages cannot inherit it.
+ * Page-specific fixes where the legacy cascade breaks in modern mode: System
+ * (theme row), Network Map/AiMesh/QoS device-map surfaces, AiProtection
+ * cards, System Status panels, Parental Controls cards, IPv6/VPN status
+ * tables. Base shell rules live in webui-modern.css.
  *
- * Covered pages (only where the legacy cascade breaks in modern mode):
- *   - System (Advanced_System_Content.asp): the new theme row's select and
- *     description (spacing/width inside the legacy FormTable cell).
- *   - Network Map / index (index.asp, Main_Analysis_Content.asp): the light
- *     device-map.css banners, title strip, status strip and table rows.
- *   - AiMesh (AiMesh.asp) and QoS EZ QoS (QoS_EZQoS.asp): they share the same
- *     device-map.css classes with the network map.
- *   - AiProtection (AiProtection_HomeProtection.asp): the light-grey weakness
- *     scan card.
- *   - System Log (Main_LogStatus_Content.asp): no page-specific rule needed;
- *     the base .content/.FormTable/.textarea_ssh_table layer already applies.
- *   - VPN (Advanced_VPN_*.asp): no page-specific rule needed (dark shell).
+ * Intentionally legacy: QoS band artwork, topology canvases, device-map
+ * sprite icons, login/QIS/error pages and popups.
  *
- * Known exceptions / intentionally untouched:
- *   - QoS band selector artwork (.qosbutton1..4, .bandtext from usp_style.css)
- *     is image-based; replacing those images is Phase 2 artwork work.
- *   - Network Map / AiMesh topology canvases are drawn by page JS and keep
- *     their legacy colours in Phase 1.
- *   - AiMesh *_WHITE.css overrides only load when current_theme=WHITE, so they
- *     are not part of the normal legacy/modern cascade.
- *   - Login, QIS, error pages, popups (except the AiProtection card above) and
- *     device-map sprite icons (.clientIcon/.vendorIcon) are out of scope.
- *
- * Palette: consumes the --wm-* aliases from webui-modern.css (which map to
- * color-table.css tokens) and the semantic --green-50/--red-50 tokens. Plain
- * fallbacks follow every token so this file is standalone-safe. No @import,
- * no external URLs, no second palette, and no declaration needs the important
- * flag (the scoped attribute selector already outranks the legacy classes).
+ * Consumes --wm-* aliases and the semantic --green-50/--red-50 tokens, with
+ * plain fallbacks on page-specific surfaces. No @import, external URLs or
+ * second palette. !important is reserved for inline styles and legacy
+ * high-specificity or !important rules.
  */
 
 /* -------------------------------------------------------- device-map bands */
-/* device-map.css is a light stylesheet; these are its opaque pastel banners,
- * shared by Network Map, AiMesh and QoS. */
+/* device-map.css paints opaque pastel banners; shared by Network Map, AiMesh and QoS. */
 html[data-webui-theme="modern"] .top-messgae,
 html[data-webui-theme="modern"] .top-messgaea,
 html[data-webui-theme="modern"] .top-messgae3 {
@@ -98,8 +77,7 @@ html[data-webui-theme="modern"] .title1 {
 
 /* ------------------------------------------------------- device-map controls */
 
-/* Legacy .input is shared with radio/checkbox controls across the UI, so keep
- * the native widgets and only repaint text-like inputs. */
+/* Legacy .input is shared with radio/checkbox controls; repaint text inputs only. */
 html[data-webui-theme="modern"] .input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="submit"]):not([type="button"]) {
 	background-color: var(--wm-surface-alt, #181818);
 	border: 1px solid var(--wm-border-strong, rgba(255, 255, 255, 0.24));
@@ -129,10 +107,9 @@ html[data-webui-theme="modern"] .button:hover {
 	border-color: var(--wm-accent, #248dff);
 }
 
-/* Network Map (index.asp) and AiMesh client badges: device-map.css paints a
- * bright #06CCDE chip. Keep the legacy 28x11 footprint and use a dark surface
- * with an accent ring instead. The flex centring keeps the 9px label inside
- * the 11px box (the legacy baseline box lets it overflow). */
+/* Network Map/AiMesh badges: replace the bright #06CCDE chip with a dark
+ * surface and accent ring. Keep the 28x11 footprint; flex centring keeps the
+ * 9px label inside the 11px box. */
 html[data-webui-theme="modern"] .band_block {
 	align-items: center;
 	background-color: var(--wm-surface-raised, #262626);
@@ -143,9 +120,8 @@ html[data-webui-theme="modern"] .band_block {
 	overflow: hidden;
 }
 
-/* client_function.js and device-map/amesh.asp write style="color:#000000"
- * on the inner span, and .band_txt/.band_txt_chrome also force black; the
- * inline declaration can only be beaten with !important. */
+/* client_function.js and device-map/amesh.asp write style="color:#000000" on
+ * the inner span and .band_txt/.band_txt_chrome force black; beat it inline. */
 html[data-webui-theme="modern"] .band_block span {
 	color: var(--wm-text, #fff) !important; /* JS sets an inline color:#000 */
 }
@@ -211,13 +187,10 @@ html[data-webui-theme="modern"] #iconWebcam { --wm-page-icon: url("/images/webui
 
 /* --------------------------------------------------------- USB app icons */
 
-/* APP_Installation.asp paints every app glyph from one shared sprite
- * (images/New_ui/USBExt/app_list_active.svg) with per-ID background-position.
- * Modern mode replaces the sprite with accent-coloured line icons.
- *
- * The mask is on ::after, never on .app_list itself: the element is only
- * 45x42 and .app_list::before is an 80x80 status circle that extends outside
- * that box, so masking the element would clip the circle. */
+/* APP_Installation.asp paints app glyphs from one sprite
+ * (USBExt/app_list_active.svg) with per-ID background-position; modern uses
+ * accent line icons. The mask is on ::after, never .app_list: the element is
+ * 45x42 and ::before is an 80x80 status circle that extends outside it. */
 html[data-webui-theme="modern"] .app_list {
 	background-image: none;
 	/* Explicit fallback for installed-app IDs without a dedicated icon. */
@@ -240,9 +213,8 @@ html[data-webui-theme="modern"] .app_list::before {
 	z-index: 1;
 }
 
-/* Per-ID mapping. The IDs are generated in APP_Installation.asp from
- * default_apps_array[i][3] and apps_array[i][0] + "_png", so their case is
- * significant (Aidisk_png, PrinterServer_png, TimeMachine_png). */
+/* IDs come from default_apps_array[i][3] and apps_array[i][0] + "_png";
+ * case is significant (Aidisk_png, PrinterServer_png, TimeMachine_png). */
 html[data-webui-theme="modern"] #Aidisk_png {
 	--wm-app-icon: url("/images/webui-modern/icons/usb.svg");
 }
@@ -314,8 +286,7 @@ html[data-webui-theme="modern"] .weakness_status td {
 	border-bottom-color: var(--wm-border, rgba(255, 255, 255, 0.14));
 }
 
-/* The red/orange/green pills keep their pastel fills, so their text (and any
- * link inside them) must stay dark for contrast. */
+/* The pastel pills keep light fills, so their text/links stay dark. */
 html[data-webui-theme="modern"] .weakness_status .status_no,
 html[data-webui-theme="modern"] .weakness_status .status_no_risk,
 html[data-webui-theme="modern"] .weakness_status .status_yes,
@@ -338,8 +309,7 @@ html[data-webui-theme="modern"] #webui_theme_mode_tr .formfontdesc {
 }
 
 /* ------------------------------------------------------- System Status */
-/* NM_style.css still paints a legacy grey gradient and Times New Roman
- * heading for the Network Map status panel; flatten it to the modern shell. */
+/* NM_style.css paints a grey gradient and Times New Roman heading; flatten it. */
 html[data-webui-theme="modern"] .statusTitle {
 	background: var(--wm-surface-raised, #262626);
 	border: 1px solid var(--wm-border, rgba(255, 255, 255, 0.14));
@@ -366,8 +336,7 @@ html[data-webui-theme="modern"] .NM_radius_bottom_container {
 	box-shadow: none;
 }
 
-/* router_status.asp draws CPU/RAM bars and an SVG graph with legacy black
- * tracks and 8px white labels. Keep the data colours, fix the surfaces. */
+/* router_status.asp draws black bar tracks and 8px labels; keep data colours. */
 html[data-webui-theme="modern"] .bar-container {
 	background-color: var(--wm-surface-raised, #262626);
 	box-shadow: inset 0 0 0 1px var(--wm-border, rgba(255, 255, 255, 0.14));
@@ -384,8 +353,7 @@ html[data-webui-theme="modern"] .svg-block text {
 	font-size: 10px;
 }
 
-/* Status tabs and info blocks are the remaining legacy surfaces on the
- * device-map status panels. Keep the same raised-surface language. */
+/* Status tabs/info blocks: remaining legacy surfaces on device-map panels. */
 html[data-webui-theme="modern"] .unit-block,
 html[data-webui-theme="modern"] .info-content,
 html[data-webui-theme="modern"] .tab-block {
@@ -402,9 +370,7 @@ html[data-webui-theme="modern"] .tab-block:hover {
 	background-color: var(--wm-accent-strong, #006ce1);
 }
 
-/* Ethernet port labels are 11px/85% wide inside a 25% column. Scope the
- * wider cells to the status/AiMesh port strips so the VLAN page keeps its
- * own fixed grid. */
+/* Widen port labels only on status/AiMesh strips; the VLAN page keeps its grid. */
 html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_W_bg > div,
 html[data-webui-theme="modern"] #phy_ports .port_status_bg .label_L_bg > div,
 html[data-webui-theme="modern"] .port_status_bg.aimesh_page .label_W_bg > div,
@@ -425,8 +391,8 @@ html[data-webui-theme="modern"] #mainTable_table .hint-color {
 	color: var(--wm-text-muted, #b3b3b3);
 }
 
-/* Several pages write color:#FFCC00 inline for their empty-state row. Use
- * start/semicolon matching so background-color:#FFCC00 is not caught. */
+/* Inline no-data rows use color:#FFCC00; match start/semicolon so
+ * background-color:#FFCC00 is not caught. */
 html[data-webui-theme="modern"] .FormTable td:is([style^="color:#FFCC00"], [style^="color: #FFCC00"], [style*=";color:#FFCC00"], [style*="; color:#FFCC00"], [style*="; color: #FFCC00"]),
 html[data-webui-theme="modern"] .FormTable_table td:is([style^="color:#FFCC00"], [style^="color: #FFCC00"], [style*=";color:#FFCC00"], [style*="; color:#FFCC00"], [style*="; color: #FFCC00"]),
 html[data-webui-theme="modern"] .list_table td:is([style^="color:#FFCC00"], [style^="color: #FFCC00"], [style*=";color:#FFCC00"], [style*="; color:#FFCC00"], [style*="; color: #FFCC00"]) {
@@ -436,6 +402,19 @@ html[data-webui-theme="modern"] .list_table td:is([style^="color:#FFCC00"], [sty
 /* AiProtection_WebProtector.asp writes color:#FFCC00 inline. */
 html[data-webui-theme="modern"] .tableNoRule {
 	color: var(--wm-text-muted, #b3b3b3) !important; /* inline #FFCC00 */
+}
+
+/* Main_IPV6Status_Content.asp writes the "No IPv6 clients." span with an
+ * inline color:#FFCC00; only !important can mute it on the dark surface. */
+html[data-webui-theme="modern"] #ipv6clientsblock span[style*="color:#FFCC00"] {
+	color: var(--wm-text-muted, #b3b3b3) !important; /* inline #FFCC00 */
+}
+
+/* Advanced_IPv6_Content.asp and Advanced_IPv61_Content.asp: inputCtrl()
+ * writes inline grey backgrounds (#CCCCCC disabled, #596E74 enabled); keep
+ * the dark table surfaces, including the dual-WAN unit-1 containers. */
+html[data-webui-theme="modern"] :is(#basic_config, #ipv6_wan_setting, #ipv6_lan_setting, #ipv6_dns_setting, #auto_config, #ipv61_wan_setting, #ipv61_lan_setting, #ipv61_dns_setting) :is(input[type="text"], select)[style*="background-color"] {
+	background-color: var(--wm-surface-alt, #181818) !important; /* inputCtrl inline grey */
 }
 
 /* AiProtection home cards use the legacy #444f53 surface. */
