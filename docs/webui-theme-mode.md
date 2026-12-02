@@ -155,6 +155,7 @@ Notes:
 | `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
 | Footer | Modern | Links, search field, help/search icons and copyright |
 | Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; topology canvases remain legacy |
+| USB application icons | Modern | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document; unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible |
 | FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
 | Header branding | Modern | Single 54px flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
@@ -198,13 +199,13 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
 | `webui-modern.css` | 25,001 bytes (~24 KiB) |
 | `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 16,599 bytes (~16 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **49,006 bytes (~48 KiB)** |
-| **Total added in modern mode** | **161,995 bytes (~158 KiB)** |
+| `webui-modern-pages.css` | 19,045 bytes (~19 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **51,452 bytes (~50 KiB)** |
+| **Total added in modern mode** | **164,441 bytes (~161 KiB)** |
 
 The layer is under the 60 KiB (61,440 byte) hard cap enforced by the CSS
 check. The Phase 2 core target is 56 KiB, which keeps at least 4 KiB free for
-the deferred light variant. Current headroom under the cap is about 12 KiB.
+the deferred light variant. Current headroom under the cap is about 9.8 KiB.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -329,7 +330,7 @@ checks.
   selector mapping to the header comment of `webui-modern-icons.css`. Every
   `.menu_*` and `css/icon.css` class that paints a background image must be
   covered or listed in a `webui-icon-exempt: .selector (reason)` comment (vendor
-  logos are exempt). The pack currently has 36 icons.
+  logos are exempt). The pack currently has 39 icons.
 - **Adding dictionary keys.** Add non-empty values for every new key to all 25
   language `*.dict` files; the label reuses the existing `Configuration_theme`
   key. Do not duplicate keys. `LnxDictPrep` and `gendict.pl` must both succeed.

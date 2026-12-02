@@ -26,10 +26,36 @@ MODERN_FILES = (
 )
 ICON_DIR = WWW / "images/webui-modern/icons"
 ICON_CSS = MODERN_DIR / "webui-modern-icons.css"
+PAGES_CSS = MODERN_DIR / "webui-modern-pages.css"
+APP_PAGE = WWW / "APP_Installation.asp"
 LEGACY_ICON_CSS = WWW / "css/icon.css"
 LEGACY_INDEX_CSS = WWW / "index_style.css"
 MIN_ICONS = 14
 MAX_ICON_BYTES = 4096
+# APP_Installation.asp emits <div id="<ID>_png" class="app_list">.  Each legacy
+# sprite ID must keep a modern icon; unknown installed-app IDs use the
+# .app_list fallback (usb.svg).
+APP_ICON_MAP = {
+    "Aidisk_png": "usb.svg",
+    "server_png": "server.svg",
+    "mediaserver_png": "server.svg",
+    "mediaserver2_png": "server.svg",
+    "PrinterServer_png": "printer.svg",
+    "modem_png": "modem.svg",
+    "downloadmaster_png": "download.svg",
+    "DownloadAcceleration_png": "download.svg",
+    "aicloud_png": "cloud.svg",
+    "TimeMachine_png": "clock.svg",
+    "fileflex_png": "document.svg",
+}
+# The apps_array fallback gives fileflex the downloadmaster_png icon column
+# value, but show_apps() builds the div id from apps_array[i][0] + "_png"
+# (fileflex_png), and APP_Installation.asp keeps a dedicated #fileflex_png
+# sprite rule.  Expected ids are therefore derived from app names, not from
+# that shared icon column.  Add name-only ids here only if they intentionally
+# have no sprite rule of their own.
+APP_SPRITE_EXCEPTIONS = {}
+MASK_PROPERTIES = ("mask", "-webkit-mask", "mask-image", "-webkit-mask-image")
 TOKEN_FILES = (WWW / "css/color-table.css",)
 STATE = WWW / "state.js"
 DEFAULTS = ROOT / "release/src/router/shared/defaults.c"
@@ -1030,6 +1056,29 @@ def modern_icon_classes(path):
     return raw, rules, classes
 
 
+def normalize_selector(selector):
+    return re.sub(r"\s+", " ", selector).strip()
+
+
+def css_declarations(body):
+    """Parse a CSS declaration block into a lower-cased name -> value map.
+
+    The app-icon rules are tiny and contain no strings with ';', so a plain
+    declaration scan is enough here.
+    """
+    declarations = {}
+    for match in re.finditer(r"(?:^|;)\s*([-\w]+)\s*:\s*([^;{}]+)", body):
+        declarations[match.group(1).lower()] = match.group(2).strip()
+    return declarations
+
+
+def url_target(value):
+    """Return the first url(...) target in value, or None."""
+    for _start, _end, target in iter_urls(value):
+        return target
+    return None
+
+
 def check_icons():
     if not ICON_DIR.is_dir():
         report("icons", [f"missing {rel(ICON_DIR)}/ (expected before T6)"], "")
@@ -1152,12 +1201,280 @@ def check_icons():
                     "expected none"
                 )
 
+    # APP_Installation.asp paints every app from one sprite. Modern mode must
+    # keep the legacy sprite and ::before status circle intact, replace the
+    # glyph on ::after (masking .app_list itself would clip the 80x80 circle)
+    # and map every per-ID sprite position to a shipped icon.
+    if not APP_PAGE.is_file():
+        problems.append(f"missing {rel(APP_PAGE)}")
+        app_page = ""
+    else:
+        app_page = read_text(APP_PAGE)
+
+    app_rules = {}
+    sprite_ids = set()
+    if app_page:
+        style_blocks = re.findall(
+            r"<style\b[^>]*>(.*?)</style>", app_page, re.S | re.I
+        )
+        if not style_blocks:
+            problems.append(
+                f"{rel(APP_PAGE)}: no <style> block with the .app_list rules"
+            )
+        try:
+            for block in style_blocks:
+                for rule in parse_rules(
+                    neutralize_data_urls(strip_comments(block))
+                ):
+                    for selector in split_selector_list(rule["selector"]):
+                        app_rules.setdefault(
+                            normalize_selector(selector), rule["body"]
+                        )
+        except CheckError as error:
+            problems.append(f"{rel(APP_PAGE)} <style>: {error}")
+            app_rules = {}
+        else:
+            for selector in app_rules:
+                match = re.fullmatch(r"#([A-Za-z0-9_]+_png)", selector)
+                if match:
+                    sprite_ids.add(match.group(1))
+
+    app_base = app_rules.get(".app_list")
+    if app_page and app_base is None:
+        problems.append(f"{rel(APP_PAGE)}: missing .app_list rule")
+    elif app_base is not None:
+        sprite = css_declarations(app_base).get("background-image", "")
+        if "USBExt/app_list_active.svg" not in sprite:
+            problems.append(f"{rel(APP_PAGE)}: legacy .app_list sprite is missing")
+
+    app_before = app_rules.get(".app_list::before")
+    if app_page and app_before is None:
+        problems.append(f"{rel(APP_PAGE)}: missing .app_list::before rule")
+    elif app_before is not None:
+        declarations = css_declarations(app_before)
+        if declarations.get("content") not in ('""', "''"):
+            problems.append(
+                f'{rel(APP_PAGE)}: .app_list::before must set content: ""'
+            )
+        if "USBExt/circle.svg" not in declarations.get("background-image", ""):
+            problems.append(
+                f"{rel(APP_PAGE)}: .app_list::before no longer paints the status circle"
+            )
+
+    if app_page and not sprite_ids:
+        problems.append(f"{rel(APP_PAGE)}: no per-ID .app_list sprite rules found")
+
+    # Expected IDs come from the page's own app lists, not a second hardcoded
+    # list.  default_apps_array rows carry the rendered icon id in field 4.
+    default_ids = set()
+    default_match = re.search(
+        r"default_apps_array\s*=\s*\[(.*?)\];", app_page, re.S
+    )
+    if not default_match:
+        problems.append(f"{rel(APP_PAGE)}: default_apps_array assignment not found")
+    else:
+        default_ids = set(
+            re.findall(r'"([A-Za-z0-9_]+_png)"', default_match.group(1))
+        )
+        if not default_ids:
+            problems.append(
+                f"{rel(APP_PAGE)}: no default app icon ids found in default_apps_array"
+            )
+
+    show_apps = extract_js_function(app_page, "show_apps")
+    if show_apps is None:
+        problems.append(f"{rel(APP_PAGE)}: show_apps() not found")
+        installed_names = set()
+    else:
+        # The allowlist at the top of the loop plus the getIndexByValue2D()
+        # names used while filtering.  show_apps() renders their ids as
+        # apps_array[i][0] + "_png".
+        installed_names = set(
+            re.findall(
+                r'apps_array\[i\]\[0\]\s*!=\s*"([a-z0-9_]+)"', show_apps
+            )
+        )
+        installed_names.update(
+            re.findall(
+                r'getIndexByValue2D\(\s*"([a-z0-9_]+)"\s*\)', show_apps
+            )
+        )
+        if not installed_names:
+            problems.append(
+                f"{rel(APP_PAGE)}: no installed-app names found in show_apps()"
+            )
+
+    expected_ids = default_ids | {f"{name}_png" for name in installed_names}
+    for app_id in sorted(expected_ids):
+        if app_id in sprite_ids or app_id in APP_SPRITE_EXCEPTIONS:
+            continue
+        problems.append(f"{rel(APP_PAGE)}: expected app ID #{app_id} has no sprite rule")
+
+    if expected_ids:
+        for app_id in sorted(sprite_ids - expected_ids):
+            problems.append(
+                f"{rel(APP_PAGE)}: sprite rule #{app_id} is not in the parsed app lists"
+            )
+
+    if not PAGES_CSS.is_file():
+        problems.append(f"missing {rel(PAGES_CSS)}")
+    else:
+        try:
+            pages_code = strip_comments(read_text(PAGES_CSS))
+            pages_rules = parse_rules(neutralize_data_urls(pages_code))
+        except CheckError as error:
+            problems.append(f"{rel(PAGES_CSS)}: {error}")
+        else:
+            scoped = {}
+            for rule in pages_rules:
+                for selector in split_selector_list(rule["selector"]):
+                    scoped.setdefault(normalize_selector(selector), rule["body"])
+
+            base = scoped.get(f"{SCOPE} .app_list")
+            if base is None:
+                problems.append(f"{rel(PAGES_CSS)}: missing {SCOPE} .app_list rule")
+            else:
+                declarations = css_declarations(base)
+                if declarations.get("background-image", "").lower() != "none":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list must remove the legacy sprite "
+                        "with background-image: none in modern mode"
+                    )
+                masked = [
+                    name for name in MASK_PROPERTIES if name in declarations
+                ]
+                if masked:
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list must not use "
+                        f"{', '.join(masked)} directly "
+                        "(the 80x80 ::before status circle would be clipped)"
+                    )
+                fallback = declarations.get("--wm-app-icon", "")
+                fallback_target = url_target(fallback)
+                if not fallback_target or Path(fallback_target).name != "usb.svg":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list needs an explicit usb.svg "
+                        "--wm-app-icon fallback for unknown installed-app IDs"
+                    )
+
+            after = scoped.get(f"{SCOPE} .app_list::after")
+            if after is None:
+                problems.append(f"{rel(PAGES_CSS)}: missing {SCOPE} .app_list::after rule")
+            else:
+                declarations = css_declarations(after)
+                if declarations.get("content") not in ('""', "''"):
+                    problems.append(
+                        f'{rel(PAGES_CSS)}: .app_list::after must set content: ""'
+                    )
+                if declarations.get("position") != "absolute":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::after must be position: absolute"
+                    )
+                if declarations.get("inset") != "0":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::after must fill the element "
+                        "with inset: 0"
+                    )
+                if not declarations.get("background-color", "").startswith(
+                    "var(--wm-accent"
+                ):
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::after must paint with var(--wm-accent)"
+                    )
+                mask = re.sub(r"\s*/\s*", "/", declarations.get("mask", ""))
+                mask = re.sub(r"\s+", " ", mask).strip()
+                if (
+                    "var(--wm-app-icon)" not in mask
+                    or "center/contain" not in mask
+                    or "no-repeat" not in mask
+                ):
+                    problems.append(
+                        f'{rel(PAGES_CSS)}: .app_list::after must use '
+                        "mask: var(--wm-app-icon) center/contain no-repeat"
+                    )
+                if declarations.get("pointer-events") != "none":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::after must be pointer-events: none"
+                    )
+                if declarations.get("z-index") != "0":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::after must set z-index: 0"
+                    )
+
+            before = scoped.get(f"{SCOPE} .app_list::before")
+            if before is None:
+                problems.append(f"{rel(PAGES_CSS)}: missing {SCOPE} .app_list::before rule")
+            else:
+                declarations = css_declarations(before)
+                if declarations.get("z-index") != "1":
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::before must set z-index: 1 "
+                        "so the status circle paints above the icon"
+                    )
+                if any(
+                    name.startswith("background") or name in ("content", "display")
+                    for name in declarations
+                ):
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: .app_list::before must only add z-index; "
+                        "the status circle comes from APP_Installation.asp"
+                    )
+
+            mapped = {}
+            for selector, body in scoped.items():
+                match = re.fullmatch(
+                    re.escape(SCOPE) + r"\s+#([A-Za-z0-9_]+)", selector
+                )
+                if not match:
+                    continue
+                value = css_declarations(body).get("--wm-app-icon")
+                if value is not None:
+                    mapped[match.group(1)] = value
+
+            for app_id in sorted(expected_ids):
+                expected = APP_ICON_MAP.get(app_id)
+                if expected is None:
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: no expected modern icon for #{app_id} "
+                        "(add it to APP_ICON_MAP)"
+                    )
+                    continue
+                value = mapped.get(app_id)
+                if value is None:
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: missing --wm-app-icon mapping for #{app_id}"
+                    )
+                    continue
+                target = url_target(value)
+                if target is None:
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: #{app_id} --wm-app-icon is not a url(): "
+                        f"{value!r}"
+                    )
+                elif Path(target).name != expected:
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: #{app_id} maps to {Path(target).name!r}; "
+                        f"expected {expected!r}"
+                    )
+                elif not (WWW / target.lstrip("/")).is_file():
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: #{app_id} icon target not found: {target!r}"
+                    )
+
+            if expected_ids:
+                for app_id in sorted(set(APP_ICON_MAP) - expected_ids):
+                    problems.append(
+                        f"{rel(PAGES_CSS)}: APP_ICON_MAP lists #{app_id}, but the "
+                        "page does not render that app id"
+                    )
+
     report(
         "icons",
         problems,
         f"{len(svgs)} SVGs valid (24x24, currentColor, <4 KiB, no scripts/external refs), "
         f"{len(legacy)} legacy icon classes covered ({len(exempt)} exempt), "
-        f"{icon_urls} mask url() targets resolve",
+        f"{icon_urls} mask url() targets resolve, "
+        f"{len(APP_ICON_MAP)} USB app IDs mapped",
     )
 
 

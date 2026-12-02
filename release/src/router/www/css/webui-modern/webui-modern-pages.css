@@ -209,6 +209,75 @@ html[data-webui-theme="modern"] .iconPrinter { --wm-page-icon: url("/images/webu
 html[data-webui-theme="modern"] .iconmodem { --wm-page-icon: url("/images/webui-modern/icons/modem.svg"); --wm-page-icon-size: 64px; }
 html[data-webui-theme="modern"] #iconWebcam { --wm-page-icon: url("/images/webui-modern/icons/webcam.svg"); --wm-page-icon-size: 60px; }
 
+/* --------------------------------------------------------- USB app icons */
+
+/* APP_Installation.asp paints every app glyph from one shared sprite
+ * (images/New_ui/USBExt/app_list_active.svg) with per-ID background-position.
+ * Modern mode replaces the sprite with accent-coloured line icons.
+ *
+ * The mask is on ::after, never on .app_list itself: the element is only
+ * 45x42 and .app_list::before is an 80x80 status circle that extends outside
+ * that box, so masking the element would clip the circle. */
+html[data-webui-theme="modern"] .app_list {
+	background-image: none;
+	/* Explicit fallback for installed-app IDs without a dedicated icon. */
+	--wm-app-icon: url("/images/webui-modern/icons/usb.svg");
+}
+
+html[data-webui-theme="modern"] .app_list::after {
+	background-color: var(--wm-accent, #248dff);
+	content: "";
+	inset: 0;
+	-webkit-mask: var(--wm-app-icon) center / contain no-repeat;
+	mask: var(--wm-app-icon) center / contain no-repeat;
+	pointer-events: none;
+	position: absolute;
+	z-index: 0;
+}
+
+/* Keep the status circle above the glyph; ::after otherwise paints over it. */
+html[data-webui-theme="modern"] .app_list::before {
+	z-index: 1;
+}
+
+/* Per-ID mapping. The IDs are generated in APP_Installation.asp from
+ * default_apps_array[i][3] and apps_array[i][0] + "_png", so their case is
+ * significant (Aidisk_png, PrinterServer_png, TimeMachine_png). */
+html[data-webui-theme="modern"] #Aidisk_png {
+	--wm-app-icon: url("/images/webui-modern/icons/usb.svg");
+}
+
+html[data-webui-theme="modern"] #server_png,
+html[data-webui-theme="modern"] #mediaserver_png,
+html[data-webui-theme="modern"] #mediaserver2_png {
+	--wm-app-icon: url("/images/webui-modern/icons/server.svg");
+}
+
+html[data-webui-theme="modern"] #PrinterServer_png {
+	--wm-app-icon: url("/images/webui-modern/icons/printer.svg");
+}
+
+html[data-webui-theme="modern"] #modem_png {
+	--wm-app-icon: url("/images/webui-modern/icons/modem.svg");
+}
+
+html[data-webui-theme="modern"] #downloadmaster_png,
+html[data-webui-theme="modern"] #DownloadAcceleration_png {
+	--wm-app-icon: url("/images/webui-modern/icons/download.svg");
+}
+
+html[data-webui-theme="modern"] #aicloud_png {
+	--wm-app-icon: url("/images/webui-modern/icons/cloud.svg");
+}
+
+html[data-webui-theme="modern"] #TimeMachine_png {
+	--wm-app-icon: url("/images/webui-modern/icons/clock.svg");
+}
+
+html[data-webui-theme="modern"] #fileflex_png {
+	--wm-app-icon: url("/images/webui-modern/icons/document.svg");
+}
+
 /* ------------------------------------------------------------ AiProtection */
 
 /* Home cards still use the legacy PNG hero art; use the modern line set. */
