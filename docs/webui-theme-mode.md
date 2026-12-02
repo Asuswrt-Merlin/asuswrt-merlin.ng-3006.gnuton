@@ -199,34 +199,37 @@ Notes:
   dark/light/branded matrix and fails on drift. The page fails closed to legacy
   on any exception.
 
-## Coverage matrix (Phase 2 core)
+## Coverage matrix (Phase 2b)
 
 | Surface | Result | Notes |
 |---|---|---|
-| Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern | Base layer in `webui-modern.css` |
-| Administration → System, including the new Theme row and its description | Modern | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css` |
-| Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css` |
-| System Status panel | Partial | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are Phase 2b |
-| AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
-| AiProtection home cards | Partial | `.block_bg` surface, inline description text, modern switches and router/shield hero icons; card layout remains legacy |
-| Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; GS aliases are mapped; secondary entries may share a family icon |
-| iphoneSwitch toggles | Modern | `jquery.iphone-switch.js` renders `.modern_switch` in modern mode; legacy/ROG/TUF keep the PNG sprite |
+| Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern dark/light | Base layer in `webui-modern.css`; the light palette is `webui-modern-light.css` |
+| Administration → System, including the new Theme row and its description | Modern dark/light | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css`; the select offers Modern Light |
+| Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern dark/light | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css`; light also repaints the legacy `#7B888D` panel and `td[bgcolor="#444f53"]` centre cards |
+| Device-map status text (`.tbg2`/`.tbg3`) | Modern dark/light | Dark keeps the yellow-green/red `--green-50`/`--red-50`; light uses the darker `--green-60`/`--red-60` tokens so online/blocked text stays >=3.5:1 on the light rows |
+| System Status panel | Partial (both) | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are unchanged artwork |
+| AiProtection weakness card | Modern dark/light | `.weakness_status` surface and its status pills |
+| AiProtection home cards | Partial (both) | `.block_bg` surface, inline description text, modern switches and router/shield hero icons; card layout and the disabled `.shadow` veil remain legacy, with a light veil for readability |
+| Main menu icon pack | Modern (both) | Visible first-level entries have distinct glyphs; GS aliases are mapped; secondary entries may share a family icon |
+| iphoneSwitch toggles | Modern dark/light | `jquery.iphone-switch.js` renders `.modern_switch` in modern mode; legacy/ROG/TUF keep the PNG sprite |
 | Menu/tab navigation | Modern (all modes) | Targets moved from `title` to `data-url`; internal `.asp` filenames no longer appear as browser tooltips |
-| System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
-| VPN and IPv6 status | Modern | IPv6 status page: the "IPv6 Not enabled." row, configuration rows and the muted "No IPv6 clients." span (inline `#FFCC00` overridden). `Advanced_IPv6_Content.asp` and the dual-WAN unit-1 `Advanced_IPv61_Content.asp` tables keep dark surfaces, including the `inputCtrl()` inline grey inputs. Configured OpenVPN status tables use the base form surfaces. With no VPN running, every VPN section stays hidden: the page shows only its title and Refresh button and has no empty-state copy, which is pre-existing behaviour and not added in Phase 2 |
-| Parental Controls client table | Modern | `ParentalControl.asp` adds `.parental_table` only in modern mode. Each client row is a 110px / flexible / 52px / 52px card with a 50×50 icon, name/MAC stack, status select and edit/remove buttons; the header, column labels, add-rule toolbar and empty-state row are styled. The other `#mainTable_table` users keep their legacy table layout |
-| `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
-| Footer | Modern | Links, search field, help/search icons and copyright |
-| Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/M.2/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; the `ring_USBdisk_*` wrappers keep their legacy `white_04.gif`, and topology canvases remain legacy |
-| USB application icons | Modern | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document (`#fileflex_png`; its apps_array fallback now uses `fileflex_png`, not the Download Master ID), unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible |
-| FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
-| Header branding | Modern | Single 54px flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar |
+| System Log | Base layer only | No page-specific rules; the shell/form layer already applies in both palettes |
+| VPN and IPv6 status | Modern dark/light | IPv6 status page: the "IPv6 Not enabled." row, configuration rows and the muted "No IPv6 clients." span (inline `#FFCC00` overridden). `Advanced_IPv6_Content.asp` and the dual-WAN unit-1 `Advanced_IPv61_Content.asp` tables keep the surface token, including the `inputCtrl()` inline grey inputs. Configured OpenVPN headers/rows write inline `color: cyan`, and the IPv6 pinhole rows do the same; light maps both to `--wm-text-muted` instead of cyan on white. With no VPN running, every VPN section stays hidden: the page shows only its title and Refresh button and has no empty-state copy, which is pre-existing behaviour and not added in Phase 2 |
+| Parental Controls client table | Modern dark/light | `ParentalControl.asp` adds `.parental_table` only in modern mode. Each client row is a 110px / flexible / 52px / 52px card with a 50×50 icon, name/MAC stack, status select and edit/remove buttons; the header, column labels, add-rule toolbar and empty-state row are styled. Warning copy outside `#mainTable_table` uses the light warning token; the read-only System Time `input.devicepin` uses the light input surface and text token. The other `#mainTable_table` users keep their legacy table layout |
+| Device-map client popups/views | Modern dark/light | `client_function.js` popups (`.clientlist_content`, `.clientlist_viewlist`, `.usericons_content`) and their `.card_table td` cells are repainted light; `.clientlist_dropdown`, its rows and links are repainted too, and `.clientlist_dropdown_expand` uses muted text. `.client_tag`, `.client_canvasUserIcon`, `.imgUserIcon_viewlist`, `.client_preview_icon` and `.ipMethodTag` chips use the raised surface. Inline white spans in `.card_table td span`, `.changeClientIcon` and `.clientState span` are forced to `--wm-text`, so the card and view-list IP-method chips stay readable. The legacy client-preview/user-icons artwork and `.clientIcon` sprites remain |
+| `list_table` surfaces and empty rows | Modern dark/light | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
+| Footer | Modern dark/light | Links, search field, help/search icons and copyright |
+| Network Map device icons | Modern dark/light | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/M.2/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`. Dark rings keep the legacy `white_04.gif`; light replaces only the wrapper background with a static accent ring so the dark sprite tile does not show, and the nested mask icon is untouched. Topology canvases remain legacy |
+| USB application icons | Modern dark/light | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`; light also repaints the legacy `#FormTitle.app_table` `#4d595d` panel and its text. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document (`#fileflex_png`; its apps_array fallback now uses `fileflex_png`, not the Download Master ID), unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible |
+| FormTable text spans | Modern dark/light | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings use the warning token (yellow on dark, dark amber on light); known inline warning spans keep the warning colour; client-table category descriptions are muted |
+| Header branding | Modern dark/light | Single 54px flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar. Light filters only the white ASUS title image to black; the language dropdown still uses the shipped dark `dropdown_bt.png` control |
 | Login page | Modern dark/light | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix, sets `data-webui-variant` in the modern branch, and injects `webui-modern-login.css` for either modern value. The dark login stylesheet also repaints the inline `!important` scrollbar track/thumb with `--wm-bg`/`--wm-accent`. Modern Light adds `webui-modern-login-light.css` after the dark login stylesheet, overriding the page/card/input/captcha surfaces, the title, the captcha refresh glyph and the legacy `#fff`/`#93d2d9`/`#FC0` literals; the shipped title icon and `#reCaptcha` SVG are darkened for the light card. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; on viewports under 600px high the pseudo-footer is hidden and the card starts at the top so it cannot overlap. `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login with no variant and no modern stylesheets |
 | QIS wizard | Separate mobile UI | QIS V3 (`QIS_wizard.htm`) is a jQuery Mobile wizard: it loads the shared `css/color-table.css` plus its own `mobile/css/jquery.mobile.css`, `mobile/css/qis.css` and `mobile/css/icon.css`, and sets `data-asuswrt-theme`. It gets no modern rules and is not redesigned in Phase 2 |
 | Error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. Some QIS/AiDisk/popup pages load `state.js` and inherit the base layer only. See the note below |
-| Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2b |
-| QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2b artwork |
-| Device-map sprite icons (`.clientIcon`, `.vendorIcon`) | Legacy | Sprite artwork is Phase 2b |
+| Network-map and AiMesh topology canvases | Legacy (both) | Topology artwork is not redesigned; documented as a Phase 2b limitation |
+| QoS band selector artwork | Legacy (both) | Image-based `usp_style.css` buttons; retained legacy artwork |
+| Device-map sprite icons (`.clientIcon`, `.vendorIcon`) | Legacy (both) | Sprite artwork is retained; light repaints only the popup/view containers and chips, not the sprites |
+| Add/edit/remove PNG buttons | Legacy (both) | `accountadd.png`, `accountedit.png` and `accountdelete.png` are 31×31 3-D bitmaps with black outlines; they remain visible on the raised light button surface, and a filter is deliberately not applied because it would invert the whole button |
 | ROG, TUF, TS, UI4, business, proart and CoBrand builds | Unchanged | The gate keeps them on their existing UI |
 
 The login page does not load `state.js`; its own gate and
@@ -281,19 +284,20 @@ load `color-table.css`. Sizes below are uncompressed files on disk:
 | `webui-modern-icons.css` | 6,933 bytes (~6.8 KiB) |
 | `webui-modern-pages.css` | 23,402 bytes (~22.9 KiB) |
 | `webui-modern-login.css` | 3,537 bytes (~3.5 KiB) |
-| `webui-modern-light.css` | 2,613 bytes (~2.6 KiB) |
+| `webui-modern-light.css` | 5,486 bytes (~5.4 KiB) |
 | `webui-modern-login-light.css` | 1,190 bytes (~1.2 KiB) |
-| **Modern layer subtotal** (four dark + two light files) | **60,576 bytes (~59.2 KiB)** |
+| **Modern layer subtotal** (four dark + two light files) | **63,449 bytes (~62.0 KiB)** |
 | Dark files | 56,773 bytes (~55.4 KiB) |
-| Light files | 3,803 bytes (admin 2,613 + login 1,190) |
-| **Colour table plus all modern files** | **173,565 bytes (~169.5 KiB)** |
+| Light files | 6,676 bytes (admin 5,486 + login 1,190) |
+| **Colour table plus all modern files** | **176,438 bytes (~172.3 KiB)** |
 
 The CSS check enforces the split budget directly: the dark files must stay
 below 57,344 bytes (the 56 KiB Phase 2 core target) and currently have 571
 bytes of headroom; `webui-modern-light.css` is capped at 5,500 bytes and
-`webui-modern-login-light.css` at 1,200 bytes; the two light files together are
-capped at 6,700 bytes; and the total must stay below 65,536 bytes (the
-documented 64 KiB Phase 2b cap) with 4,960 bytes of headroom. The check prints
+`webui-modern-login-light.css` at 1,200 bytes (the current files have 14 and
+10 bytes of headroom); the two light files together are capped at 6,700 bytes
+(24 bytes of headroom); and the total must stay below 65,536 bytes (the
+documented 64 KiB Phase 2b cap) with 2,087 bytes of headroom. The check prints
 the current total, dark and light sizes plus every limit and its headroom.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
@@ -416,8 +420,8 @@ No npm, pip or network access is used.
 | `matrix` | `node:vm` run of the extracted `state.js` theme block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object (including a throwing `parent.webWrapper` getter); plus the `Main_Login.asp` pre-auth gate across 29 modern-dark/modern-light/legacy/branded/CoBrand/GD/single-quote/webWrapper cases, asserting the variant, one dark link and two light links, with 5 mutation self-tests. The rest of `state.js` is not executed; `check_static.py` pins the guarded top-of-file `parent.webWrapper` probe |
 | `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references the dark and light stylesheets, which resolve in dark→light order; the ASP row and `EN.dict` agree on the four keys |
 | `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern`, `Modern Light` and `Administration - System` |
-| `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/` |
-| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 53 pages across 37 modern/light/legacy/branded scenarios. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme and variant, modern link counts (one dark login link, two light login links), banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, APP icon masks, AiProtection home card masks and accent fills, Parental Controls populated/empty (including `.add_btn` and the add/delete/generate handler eval), IPv6 empty/enabled and `disabled`/`dhcp6`, the IPv61 `dhcp6` input surface in visible and hidden states, VPN inactive/configured, the System theme row (including the selected Modern Light option), the AiProtection/YandexDNS `#mainTable_table` rows, the light login card colours and `#login_filed`, the light `#reCaptcha` filter, the dark login card, and the short-view login footer/card position. The light stored value is also checked on ROG and the TUF/TS_UI/UI4/business/proart/CoBrand/GD gates, which must keep the legacy login with no variant and zero modern links. For the open language menu it asserts the navigation top is unchanged and a `<dd>` paints below the 54px banner. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
+| `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/`. Shell fixture: legacy textures replaced, modern body/title/muted/warning/button contrast, `.FormTable` cell/header surfaces, light switch off/on backgrounds and the 24px knob travel, logo/icon masks and the 54px banner at 1280/1024. Pages fixture: dark surfaces stay dark, light surfaces turn light, the Network Map `#nmCard` is surface-alt with readable text, dark USB/M.2 rings keep `white_04.gif` while light uses the accent ring, light device-map popups repaint their surfaces, inline white text, `.ipMethodTag` chips (card and view-list paths) and `.clientlist_dropdown`/`.clientlist_dropdown_expand` text with contrast checks, light `.tbg2`/`.tbg3` keep >=3.5:1 status contrast, the System select shows `modern-light`, and no horizontal overflow |
+| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 70 pages across 50 modern/light/legacy/branded scenarios (modern 21, light 21, legacy 10, branded 18). Every modern scenario is cloned with `--theme modern-light` and the light selector assertions, so the light pass covers admin, 1024, the language dropdown, APP, Parental populated/empty, IPv6 empty/enabled, Advanced IPv6 `disabled`/`dhcp6`, IPv61 visible/hidden, VPN inactive/configured, System, AiProtection home, WebProtector/YandexDNS, login and short-view login. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme and variant, modern link counts (one dark login link, two light login links), banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, the light `#single_wan_status`/`#clients_td` card surfaces, APP `.app_table`/`.app_desc` colours, Parental warning colour and `#system_time` surface/contrast, the System `FormTable tbody td` surface, APP icon masks, AiProtection home card masks and accent fills, Parental Controls populated/empty (including `.add_btn` and the add/delete/generate handler eval), IPv6 empty/enabled and `disabled`/`dhcp6`, the IPv61 `dhcp6` input surface in visible and hidden states, VPN inactive/configured including the muted inline-cyan headers, the System theme row (including the selected Modern Light option), the AiProtection/YandexDNS `#mainTable_table` rows, the light login card colours and `#login_filed`, the light `#reCaptcha` filter, the dark login card, and the short-view login footer/card position. The light stored value is also checked on ROG and the TUF/TS_UI/UI4/business/proart/CoBrand/GD gates, which must keep the legacy login with no variant and zero modern links. For the open language menu it asserts the navigation top is unchanged and a `<dd>` paints below the 54px banner. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
 
 `--only visual` and `--only preview` need `google-chrome`,
 `google-chrome-stable`, `chromium` or `chromium-browser`. Without one they print
@@ -436,9 +440,10 @@ CI has two dependency-free theme jobs in
   `dict-pipeline` (the 32-bit `LnxDictPrep` loader is not guaranteed) and never
   runs on tag pushes. The workflow's `paths-ignore` skips `updates/**` and
   `**/*.md` for branch pushes.
-- `theme-preview` runs `bash tests/webui-theme/run.sh --only preview` on pull
-  requests only, using GitHub's preinstalled Chrome. Tag/release runs keep
-  using the existing build, release and manifest jobs unchanged.
+- `theme-preview` runs `bash tests/webui-theme/run.sh --only visual --only
+  preview` on pull requests only, using GitHub's preinstalled Chrome, so the
+  light contrast fixtures and the real-page pass are both CI-gated. Tag/release
+  runs keep using the existing build, release and manifest jobs unchanged.
 
 Both jobs use `ubuntu-24.04` and a plain `actions/checkout`; no container, npm,
 pip or network access is involved.
@@ -462,10 +467,10 @@ pip or network access is involved.
   login tokens at runtime and only needs to declare the palette it changes.
 - **Keep the layer inside the split budget.** The dark `webui-modern-*` files
   together must stay below the 57,344-byte Phase 2 core target (571 bytes of
-  headroom); the light admin file is limited to 5,500 bytes, the login light
-  file to 1,200 bytes and both light files to 6,700 bytes; the total must stay
-  below the 65,536-byte Phase 2b cap (4,960 bytes of headroom). The CSS check
-  reports every size and limit.
+  headroom); the light admin file is limited to 5,500 bytes (14 bytes left),
+  the login light file to 1,200 bytes (10 bytes left) and both light files to
+  6,700 bytes (24 bytes left); the total must stay below the 65,536-byte Phase
+  2b cap (2,087 bytes of headroom). The CSS check reports every size and limit.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification
   comment next to the declaration. The check reports the total and the number
@@ -504,10 +509,19 @@ Current limitations:
 
 - Modern Light is a palette variant of the same modern layer, not a separate
   theme engine; there is no automatic light/dark switching. The login title
-  icon is darkened with a filter; light-mode treatment of legacy PNG artwork
-  that does not follow tokens (for example `.parental_table .remove_btn` /
-  `accountdelete.png`, topology canvases and QoS band images) is deferred to
-  L3.
+  icon is darkened with a filter. Light cannot safely recolour legacy PNG
+  artwork that carries its own dark tile: the `white_04.gif` USB/M.2 ring is
+  therefore replaced by a static accent ring, while the 31×31 add/edit/remove
+  bitmaps (`accountadd.png`, `accountedit.png`, `accountdelete.png`), topology
+  canvases and QoS band images keep their shipped artwork. A filter is not
+  applied to those buttons because it would invert the whole control. The
+  50×50 `.clientIcon` avatar tile in Client List/Parental rows also keeps its
+  legacy dark `#596E74` surface: its white `i.type*` sprite is designed for
+  that tile, while the surrounding cards and text are repainted light. Other
+  shipped dark controls/artwork remain: the language dropdown
+  `dropdown_bt.png`, and the client-preview/user-icons artwork behind
+  `.client_preview_icon` / `.usericons_content` (their surfaces are repainted
+  light, but the artwork itself is unchanged).
 - The shell keeps its fixed 998px width and 185/204px menu columns; this is not
   a responsive redesign.
 - The setting is global, not per user or per browser.
@@ -532,8 +546,9 @@ Current limitations:
   tooltip in every UI mode, including legacy/ROG/TUF; the `title` fallback in
   `goToPage()` keeps older cached markup working.
 - Client-table category descriptions are muted via
-  `#mainTable_table .hint-color`; global `.hint-color` warnings keep their
-  legacy yellow, and known inline warning spans keep the warning colour.
+  `#mainTable_table .hint-color`; global `.hint-color` warnings use the warning
+  token (yellow on dark, dark amber on light), and known inline warning spans
+  keep the warning colour.
 - Visual verification combines the fixture-based `visual` check with the
   real-page `preview` check (mock router state), which CI runs on pull
   requests; there is no automated hardware screenshot test. The
@@ -541,9 +556,10 @@ Current limitations:
 
 Next phases:
 
-- **Phase 2b:** more icons and `<img>` replacements, topology and QoS
-  artwork, light-mode treatment of legacy PNG icons, and accessibility
-  (contrast, focus, reduced motion).
+- **Future artwork:** more icons and `<img>` replacements, topology and QoS
+  artwork, and further accessibility work (reduced motion, focus polish).
+  Phase 2b already covers the legacy PNG artwork that can be treated safely
+  without inverting child icons.
 - **Phase 3:** remote/downloadable themes. This needs a separate security
   review (signing, update channel, CSP implications).
 - **Phase 4:** dual-theme image research and development.
@@ -555,7 +571,7 @@ For the next `updates/` note:
 ```text
 Web interface:
 - NEW: Optional Legacy/Modern/Modern Light web UI appearance on standard
-  non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand). Switch
-  under Administration - System; applies on the next page refresh, no reboot
-  required. The default remains Legacy.
+  non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand). Modern has
+  dark and light palettes; switch under Administration - System, applies on
+  the next page refresh, no reboot required. The default remains Legacy.
 ```

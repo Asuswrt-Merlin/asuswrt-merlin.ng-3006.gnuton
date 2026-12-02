@@ -31,8 +31,11 @@ LIGHT_BG = "rgb(245, 247, 250)"
 LIGHT_SURFACE = "rgb(255, 255, 255)"
 LIGHT_SURFACE_ALT = "rgb(240, 242, 245)"
 LIGHT_TEXT = "rgb(26, 26, 26)"
+LIGHT_TEXT_MUTED = "rgb(92, 92, 92)"
 LIGHT_ACCENT = "rgb(0, 96, 200)"
 LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
+LIGHT_WARNING = "rgb(122, 91, 0)"
+DARK_MUTED = "rgb(179, 179, 179)"
 
 
 def selector(**spec):
@@ -363,32 +366,107 @@ ADVANCED_SYSTEM_SELECTORS = {
     "#webui_theme_mode": selector(selected_value=MODERN),
 }
 
-ADVANCED_SYSTEM_LIGHT_SELECTORS = {
-    "#webui_theme_mode_tr": selector(visible=True),
-    "#webui_theme_mode": selector(selected_value=MODERN_LIGHT),
-}
-
-# Light shell palette: body canvas and the white banner surface. The network
-# map glyph keeps its mask and switches to the light accent-hover fill.
+# Light shell palette: body canvas and the white banner surface. Every light
+# admin page gets these; the text/title/muted contrast is asserted in the
+# visual fixture, while the real pages assert the opaque surfaces.
 LIGHT_SHELL_SELECTORS = {
-    "body": selector(count=1, background_color=LIGHT_BG),
+    "body": selector(
+        count=1,
+        background_color=LIGHT_BG,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
     ".banner1": selector(
         count=1,
         visible=True,
         background_color=LIGHT_SURFACE,
         color=LIGHT_TEXT,
+        min_contrast=4.5,
     ),
 }
 
-LIGHT_INDEX_SELECTORS = dict(LIGHT_SHELL_SELECTORS, **{
-    "#iconInternet": selector(
+# The Network Map centre cards are presentational td[bgcolor="#444f53"]
+# fills; light repaints them on --wm-surface-alt.
+LIGHT_INDEX_CARD_SELECTORS = {
+    "#single_wan_status": selector(
         count=1,
         visible=True,
-        background_image="none",
-        mask_contains=WAN_MASK,
-        background_color=LIGHT_ACCENT_STRONG,
+        background_color=LIGHT_SURFACE_ALT,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
     ),
-})
+    "#clients_td": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE_ALT,
+    ),
+}
+
+# APP_Installation.asp builds #FormTitle.app_table; light repaints the legacy
+# #4d595d panel and its description text.
+LIGHT_APP_SELECTORS = {
+    ".app_table": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+    ".app_name a": selector(min_count=2, min_visible=2, color=LIGHT_ACCENT),
+    ".app_desc": selector(min_count=2, min_visible=2, color=LIGHT_TEXT_MUTED),
+}
+
+# Parental Controls keeps the legacy warning yellow outside #mainTable_table,
+# and its read-only System Time input uses the light input surface.
+LIGHT_PARENTAL_SELECTORS = {
+    "#desc_note": selector(count=1, visible=True, color=LIGHT_WARNING),
+    "#desc_note_item a": selector(count=1, color=LIGHT_WARNING),
+    "#system_time": selector(
+        count=1,
+        background_color=LIGHT_SURFACE_ALT,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+}
+
+# The System page's FormTable is the shared light table surface.
+LIGHT_SYSTEM_SELECTORS = {
+    ".FormTable tbody td": selector(
+        min_count=3,
+        min_visible=3,
+        background_color=LIGHT_SURFACE,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+}
+
+# Configured VPN rows write inline color: cyan on a white table surface.
+LIGHT_VPN_SELECTORS = {
+    ".FormTable_table span[style*='color: cyan']": selector(
+        min_count=3,
+        min_visible=1,
+        color=LIGHT_TEXT_MUTED,
+        min_contrast=4.5,
+        contrast_background=LIGHT_SURFACE,
+    ),
+}
+
+LIGHT_PAGE_EXTRA_SELECTORS = {
+    "/index.asp": LIGHT_INDEX_CARD_SELECTORS,
+    "/APP_Installation.asp": LIGHT_APP_SELECTORS,
+    "/ParentalControl.asp": LIGHT_PARENTAL_SELECTORS,
+    "/Advanced_System_Content.asp": LIGHT_SYSTEM_SELECTORS,
+}
+
+# Selectors that only apply to one modern scenario's light twin.
+LIGHT_SCENARIO_PAGE_SELECTORS = {
+    ("modern-vpn-configured", "/Advanced_VPNStatus.asp"): LIGHT_VPN_SELECTORS,
+}
+
+LIGHT_CAPTCHA_EVAL = (
+    "getComputedStyle(document.getElementById('reCaptcha')).filter",
+    "brightness(0)",
+)
 
 REGRESSION_SELECTORS = {
     "#mainTable_table": selector(count=1, visible=True),
@@ -531,37 +609,6 @@ SCENARIOS = [
         [page("/AiProtection_HomeProtection.asp", AIPROTECTION_SELECTORS)],
         args=["--nvram", "wrs_enable=1"],
     ),
-    # Modern light: the admin layer keeps data-webui-theme="modern" and adds
-    # data-webui-variant="light" plus the fourth modern stylesheet.
-    scenario(
-        "modern-light-admin", "light", "rt-be82u", MODERN_LIGHT,
-        [page("/index.asp", LIGHT_INDEX_SELECTORS)],
-    ),
-    scenario(
-        "modern-light-1024", "light", "rt-be82u", MODERN_LIGHT,
-        [
-            page("/index.asp", LIGHT_INDEX_SELECTORS),
-            page(
-                "/Advanced_System_Content.asp",
-                ADVANCED_SYSTEM_LIGHT_SELECTORS,
-            ),
-        ],
-        window_size="1024,900",
-    ),
-    # The login page is pre-auth and uses its own gate; light keeps the modern
-    # theme attribute, adds variant=light and loads the dark then light login
-    # stylesheets (modern_links=2). The captcha refresh glyph is a dark SVG
-    # painted with the legacy #ABB2BB fill, so light must filter it.
-    scenario(
-        "modern-light-login", "light", "rt-be82u", MODERN_LIGHT,
-        [page("/Main_Login.asp", LIGHT_LOGIN_SELECTORS, banner=False)],
-        evals=[
-            (
-                "getComputedStyle(document.getElementById('reCaptcha')).filter",
-                "brightness(0)",
-            ),
-        ],
-    ),
     scenario(
         "legacy-admin", "legacy", "rt-be82u", LEGACY,
         [
@@ -658,6 +705,86 @@ for name, key, value in (
         )
 
 
+def light_selector_spec(spec):
+    """Translate a dark modern selector expectation to the light palette."""
+    result = dict(spec)
+    if result.get("background_color") == ACCENT_BG:
+        result["background_color"] = LIGHT_ACCENT_STRONG
+    if result.get("background_color") == DARK_SURFACE:
+        result["background_color"] = LIGHT_SURFACE_ALT
+        result.pop("background_dark", None)
+        result["background_light"] = True
+    if result.get("color") == DARK_MUTED:
+        result["color"] = LIGHT_TEXT_MUTED
+    if result.get("selected_value") == MODERN:
+        result["selected_value"] = MODERN_LIGHT
+    return result
+
+
+def light_page_spec(page_spec, scenario_name):
+    """Clone one modern page for the light pass, keeping its scenario args."""
+    path = page_spec["path"]
+    base = (
+        LIGHT_LOGIN_SELECTORS
+        if path == "/Main_Login.asp"
+        else LIGHT_SHELL_SELECTORS
+    )
+    selectors = {name: dict(spec) for name, spec in base.items()}
+    for name, spec in page_spec["selectors"].items():
+        spec = light_selector_spec(spec)
+        if name in selectors:
+            selectors[name].update(spec)
+        else:
+            selectors[name] = spec
+    extras = dict(LIGHT_PAGE_EXTRA_SELECTORS.get(path, {}))
+    extras.update(
+        LIGHT_SCENARIO_PAGE_SELECTORS.get((scenario_name, path), {})
+    )
+    for name, spec in extras.items():
+        if name in selectors:
+            selectors[name].update(spec)
+        else:
+            selectors[name] = dict(spec)
+    return page(
+        path,
+        selectors,
+        theme=page_spec["theme"],
+        modern_links=page_spec["modern_links"],
+        banner=page_spec["banner"],
+        allow_errors=page_spec["allow_errors"],
+    )
+
+
+def light_scenario(spec):
+    """Clone a modern scenario with the light theme value and selectors."""
+    pages = [light_page_spec(item, spec["name"]) for item in spec["pages"]]
+    evals = list(spec["evals"])
+    if pages and all(item["path"] == "/Main_Login.asp" for item in pages):
+        evals.append(LIGHT_CAPTCHA_EVAL)
+    baseline = spec.get("navigation_baseline")
+    if baseline:
+        baseline += "-light"
+    return scenario(
+        spec["name"] + "-light",
+        "light",
+        spec["profile"],
+        MODERN_LIGHT,
+        pages,
+        args=list(spec["args"]),
+        banner_overlap=spec["banner_overlap"],
+        window_size=spec["window_size"],
+        styles=list(spec["styles"]),
+        evals=evals,
+        navigation_baseline=baseline,
+        allow_out_of_bounds=tuple(spec["allow_out_of_bounds"]),
+    )
+
+
+# Every modern scenario gets a light twin, not a hand-picked subset.
+for modern_spec in [item for item in SCENARIOS if item["kind"] == "modern"]:
+    SCENARIOS.append(light_scenario(modern_spec))
+
+
 def find_chrome():
     for candidate in (
         "google-chrome",
@@ -681,6 +808,41 @@ def default_modern_links(expected_theme, path, theme_arg):
 
 def add_failure(failures, where, message):
     failures.append(f"{where}: {message}")
+
+
+def parse_css_rgb(value):
+    match = re.fullmatch(
+        r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"
+        r"(?:\s*,\s*([0-9.]+))?\s*\)",
+        value or "",
+    )
+    if match is None:
+        raise ValueError(f"not an rgb() colour: {value!r}")
+    channels = [int(channel) for channel in match.groups()[:3]]
+    alpha = float(match.group(4)) if match.group(4) is not None else 1.0
+    return channels, alpha
+
+
+def relative_luminance(channels):
+    linear = []
+    for channel in channels:
+        value = channel / 255.0
+        linear.append(
+            value / 12.92
+            if value <= 0.04045
+            else ((value + 0.055) / 1.055) ** 2.4
+        )
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast_ratio(foreground, background):
+    fg, fg_alpha = parse_css_rgb(foreground)
+    bg, bg_alpha = parse_css_rgb(background)
+    if fg_alpha != 1 or bg_alpha != 1:
+        raise ValueError("contrast requires opaque colours")
+    light = max(relative_luminance(fg), relative_luminance(bg))
+    dark = min(relative_luminance(fg), relative_luminance(bg))
+    return (light + 0.05) / (dark + 0.05)
 
 
 def check_selector(failures, where, name, report, spec, banner_bottom=None):
@@ -814,6 +976,46 @@ def check_selector(failures, where, name, report, spec, banner_bottom=None):
                 add_failure(
                     failures, where,
                     f"{name!r} backgroundColor {value!r} is not a dark surface",
+                )
+    if spec.get("background_light"):
+        value = report.get("backgroundColor") or ""
+        try:
+            channels, alpha = parse_css_rgb(value)
+        except ValueError:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor {value!r} is not an rgb() colour",
+            )
+        else:
+            if alpha <= 0:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is fully transparent",
+                )
+            elif sum(channels) / 3 < 192:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is not a light surface",
+                )
+    if "min_contrast" in spec:
+        try:
+            ratio = contrast_ratio(
+                report.get("color") or "",
+                spec.get("contrast_background")
+                or report.get("backgroundColor")
+                or "",
+            )
+        except ValueError as error:
+            add_failure(
+                failures, where,
+                f"{name!r} contrast cannot be computed: {error}",
+            )
+        else:
+            if ratio < spec["min_contrast"]:
+                add_failure(
+                    failures, where,
+                    f"{name!r} contrast {ratio:.2f}:1 < "
+                    f"{spec['min_contrast']}:1",
                 )
     if "color" in spec and report.get("color") != spec["color"]:
         add_failure(
@@ -1108,12 +1310,13 @@ def self_check_helpers():
     """Fast checks for the preview helper rules, independent of page probes."""
     problems = []
 
-    def fake_report(color):
+    def fake_report(color, text="rgb(0, 0, 0)"):
         return {
             "count": 1,
             "visibleCount": 1,
             "rect": {"top": 0, "bottom": 1},
             "backgroundColor": color,
+            "color": text,
         }
 
     failures = []
@@ -1143,6 +1346,45 @@ def self_check_helpers():
     )
     if not failures:
         problems.append("background_dark accepted the legacy light grey")
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_light",
+        fake_report(LIGHT_SURFACE_ALT),
+        selector(background_light=True),
+    )
+    if failures:
+        problems.append(
+            f"background_light rejected {LIGHT_SURFACE_ALT}: {failures[0]}"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_light", fake_report(DARK_SURFACE),
+        selector(background_light=True),
+    )
+    if not failures:
+        problems.append(f"background_light accepted {DARK_SURFACE}")
+
+    failures = []
+    check_selector(
+        failures, "self-check", "min_contrast",
+        fake_report("rgb(255, 255, 255)", "rgb(0, 0, 0)"),
+        selector(min_contrast=4.5),
+    )
+    if failures:
+        problems.append(
+            f"min_contrast rejected black on white: {failures[0]}"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "min_contrast",
+        fake_report("rgb(255, 255, 255)", "rgb(255, 255, 255)"),
+        selector(min_contrast=4.5),
+    )
+    if not failures:
+        problems.append("min_contrast accepted white on white")
 
     guard_cases = (
         (

@@ -158,6 +158,12 @@
 						<input class="button_gen" type="button" value="Apply">
 						<input class="button_gen button_gen_dis" type="button" value="Cancel" disabled>
 					</div>
+
+					<div style="margin:12px 0;display:flex;gap:16px;align-items:center;">
+						<span id="switchOff" class="modern_switch"><span class="modern_switch_knob"></span></span>
+						<span id="switchOn" class="modern_switch is-on"><span class="modern_switch_knob"></span></span>
+						<span id="warningText" class="hint-color">Legacy warning text</span>
+					</div>
 				</div>
 			</td>
 		</tr>
@@ -175,6 +181,30 @@
 <pre id="result" style="display:none;"></pre>
 <script>
 (function () {
+	function parseColor(value) {
+		var match = /rgba?\(([^)]+)\)/.exec(value || "");
+		if (!match) return null;
+		var parts = match[1].split(",").map(function (part) { return parseFloat(part); });
+		return {
+			r: parts[0], g: parts[1], b: parts[2],
+			a: parts.length > 3 ? parts[3] : 1
+		};
+	}
+
+	/* Walk up until an opaque background is found, so text on a transparent
+	 * cell is compared against the surface it really paints on. */
+	function effectiveBackground(element) {
+		var node = element;
+		while (node && node.nodeType === 1) {
+			var color = parseColor(window.getComputedStyle(node).backgroundColor);
+			if (color && color.a > 0) {
+				return "rgb(" + color.r + ", " + color.g + ", " + color.b + ")";
+			}
+			node = node.parentElement;
+		}
+		return "rgb(255, 255, 255)";
+	}
+
 	function styleOf(selector) {
 		var element = document.querySelector(selector);
 		if (!element) return null;
@@ -182,8 +212,10 @@
 		return {
 			backgroundColor: computed.backgroundColor,
 			backgroundImage: computed.backgroundImage,
+			bg: effectiveBackground(element),
 			borderColor: computed.borderTopColor,
 			borderRadius: computed.borderTopLeftRadius,
+			boxShadow: computed.boxShadow,
 			color: computed.color,
 			filter: computed.filter,
 			float: computed.float,
@@ -197,6 +229,7 @@
 			padding: computed.padding,
 			position: computed.position,
 			textOverflow: computed.textOverflow,
+			transform: computed.transform,
 			whiteSpace: computed.whiteSpace,
 			zIndex: computed.zIndex
 		};
@@ -326,10 +359,16 @@
 			iconCheckRect: rectOf(".icon_check"),
 			formTableTd: styleOf(".FormTable tbody td"),
 			formTableTh: styleOf(".FormTable th"),
+			formTitle: styleOf(".formfonttitle"),
 			inputOption: styleOf(".input_option"),
 			input3Table: styleOf(".input_3_table"),
 			buttonGen: styleOf(".button_gen"),
 			formfontdesc: styleOf(".formfontdesc"),
+			warning: styleOf("#warningText"),
+			switchOff: styleOf("#switchOff"),
+			switchOn: styleOf("#switchOn"),
+			switchOffKnob: styleOf("#switchOff .modern_switch_knob"),
+			switchOnKnob: styleOf("#switchOn .modern_switch_knob"),
 			scrollWidth: document.documentElement.scrollWidth,
 			innerWidth: window.innerWidth
 		};

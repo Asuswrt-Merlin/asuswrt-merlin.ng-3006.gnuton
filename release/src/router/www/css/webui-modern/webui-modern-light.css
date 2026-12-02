@@ -1,10 +1,4 @@
-/* webui-modern-light.css
- * Modern light variant. state.js injects this file after
- * webui-modern-pages.css only when html[data-webui-variant="light"]. The token
- * block replaces the dark palette; the accent-filled controls need
- * --wm-on-accent text because the dark layer paints them with --wm-text.
- * No color-mix(), no layout changes and no new icons.
- */
+/* webui-modern-light.css */
 
 html[data-webui-theme="modern"][data-webui-variant="light"] {
 	--wm-bg: #F5F7FA;
@@ -25,10 +19,6 @@ html[data-webui-theme="modern"][data-webui-variant="light"] {
 	--wm-focus-ring: 0 0 0 2px rgba(0, 96, 200, 0.25);
 }
 
-/* Accent-filled controls: the dark layer sets color: var(--wm-text), which is
- * near-black here. The light file loads after the other modern stylesheets and
- * wins on specificity, so text becomes white on the accent fill. */
-
 html[data-webui-theme="modern"][data-webui-variant="light"] .button_gen,
 html[data-webui-theme="modern"][data-webui-variant="light"] .buttonok a,
 html[data-webui-theme="modern"][data-webui-variant="light"] .tabClicked,
@@ -46,14 +36,87 @@ html[data-webui-theme="modern"][data-webui-variant="light"] .menu_clicked .menu_
 	background-color: var(--wm-on-accent);
 }
 
-/* Legacy .table1px carries a literal #4D595D fill, not a token. Light text on
- * that fill would fall to 2.4:1, so repaint the table surface for light only. */
-html[data-webui-theme="modern"][data-webui-variant="light"] .table1px {
-	background-color: var(--wm-surface);
+html[data-webui-theme="modern"][data-webui-variant="light"] .table1px { background-color: var(--wm-surface); }
+html[data-webui-theme="modern"][data-webui-variant="light"] .banner1 > img[align="left"] { filter: brightness(0); }
+
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] {
+	background-color: var(--wm-surface-alt);
+	color: var(--wm-text);
 }
 
-/* The shipped ASUS banner title is white-on-transparent. Invert it to black so
- * it stays visible on the light --wm-surface; dark mode keeps the original. */
-html[data-webui-theme="modern"][data-webui-variant="light"] .banner1 > img[align="left"] {
-	filter: brightness(0);
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] a {
+	color: var(--wm-accent) !important; /* inline */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] :is([style*="color: #FFCC00"], [style*="color:#FFCC00"]) {
+	color: var(--wm-warning) !important; /* inline */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] .index_status,
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] .usb_text,
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] .usb_text.plugin {
+	color: var(--wm-text);
+	text-shadow: none;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] td[bgcolor="#444f53"] .clients span { color: var(--wm-accent); }
+
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.app_table, .NM_table) {
+	background-color: var(--wm-surface);
+	color: var(--wm-text);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] .app_table a { color: var(--wm-accent); }
+html[data-webui-theme="modern"][data-webui-variant="light"] .app_table :is(.app_desc, .app_ver, .MethodDesc) { color: var(--wm-text-muted); }
+
+html[data-webui-theme="modern"][data-webui-variant="light"] #app_table table tr:hover,
+html[data-webui-theme="modern"][data-webui-variant="light"] #partition_div table tr:hover {
+	background-color: var(--wm-accent-soft);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.hint-color, .hint-color a) { color: var(--wm-warning); }
+html[data-webui-theme="modern"][data-webui-variant="light"] .hint-color a { color: var(--wm-warning) !important; /* inline */ }
+
+html[data-webui-theme="modern"][data-webui-variant="light"] .block_bg .shadow {
+	background-color: var(--wm-surface);
+	opacity: 0.25;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.clientlist_content, .clientlist_viewlist, .usericons_content, .clientlist_dropdown, .clientlist_dropdown div, .clientlist_dropdown a, .card_table td, .client_input_text_disabled) {
+	background-color: var(--wm-surface);
+	color: var(--wm-text);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.client_tag, .client_canvasUserIcon, .imgUserIcon_viewlist, .client_preview_icon, .ipMethodTag) {
+	background-color: var(--wm-surface-raised);
+	color: var(--wm-text);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.card_table td span, .changeClientIcon, .clientState span) {
+	color: var(--wm-text) !important; /* inline */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] .client_upload_div {
+	background-color: var(--wm-surface-alt) !important; /* legacy */
+	border-color: var(--wm-border-strong) !important; /* legacy */
+	color: var(--wm-text-muted);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] input.devicepin {
+	background-color: var(--wm-surface-alt);
+	color: var(--wm-text);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] .clientlist_dropdown_expand,
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.FormTable_table, #ipv6config) [style*="color: cyan"] {
+	color: var(--wm-text-muted) !important; /* inline */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] :is(.tbg2, .tbg2a) { color: var(--green-60, #1A821C); }
+html[data-webui-theme="modern"][data-webui-variant="light"] .tbg3 { color: var(--red-60, #B42D18); }
+
+html[data-webui-theme="modern"][data-webui-variant="light"] [id^="ring_USBdisk_"] {
+	background-image: none !important; /* inline */
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 2px var(--wm-accent);
 }

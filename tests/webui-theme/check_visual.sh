@@ -482,8 +482,11 @@ else:
 # output, so the light pass is additive and only asserts the light tokens.
 LIGHT_BG = "rgb(245, 247, 250)"
 LIGHT_SURFACE = "rgb(255, 255, 255)"
+LIGHT_SURFACE_ALT = "rgb(240, 242, 245)"
+LIGHT_SURFACE_RAISED = "rgb(232, 235, 239)"
 LIGHT_TEXT = "rgb(26, 26, 26)"
 LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
+LIGHT_WARNING = "rgb(122, 91, 0)"
 
 expect(
     modern.get("variant") == "dark",
@@ -503,6 +506,13 @@ expect(
     "modern dark .button_gen palette changed: "
     f"background={(modern.get('buttonGen') or {}).get('backgroundColor')!r} "
     f"colour={(modern.get('buttonGen') or {}).get('color')!r}",
+)
+expect(
+    (modern.get("switchOff") or {}).get("backgroundColor") == "rgb(38, 38, 38)"
+    and (modern.get("switchOn") or {}).get("backgroundColor") == "rgb(0, 108, 225)",
+    "modern dark switch palette changed: "
+    f"off={(modern.get('switchOff') or {}).get('backgroundColor')!r} "
+    f"on={(modern.get('switchOn') or {}).get('backgroundColor')!r}",
 )
 expect(
     light.get("theme") == "modern" and light.get("variant") == "light",
@@ -578,6 +588,44 @@ expect(
     _form_ratio is not None and _form_ratio >= 4.5,
     f"light .FormTable td text contrast is {_form_ratio!r} (need >= 4.5:1)",
 )
+expect(
+    (light.get("formTableTh") or {}).get("backgroundColor") == LIGHT_SURFACE_ALT,
+    "light .FormTable th background is not the surface-alt token: "
+    f"{(light.get('formTableTh') or {}).get('backgroundColor')!r}",
+)
+
+# Light switch, title, muted, warning and button text.
+expect(
+    (light.get("switchOff") or {}).get("backgroundColor") == LIGHT_SURFACE_RAISED
+    and (light.get("switchOn") or {}).get("backgroundColor") == LIGHT_ACCENT_STRONG,
+    "light switch palette is not surface-raised/accent-strong: "
+    f"off={(light.get('switchOff') or {}).get('backgroundColor')!r} "
+    f"on={(light.get('switchOn') or {}).get('backgroundColor')!r}",
+)
+_off_transform = (light.get("switchOffKnob") or {}).get("transform") or ""
+_on_transform = (light.get("switchOnKnob") or {}).get("transform") or ""
+expect(
+    "24" not in _off_transform and "24" in _on_transform,
+    f"light switch knob transform is off={_off_transform!r} "
+    f"on={_on_transform!r}; expected the on knob to translate 24px",
+)
+expect(
+    (light.get("warning") or {}).get("color") == LIGHT_WARNING,
+    f"light warning text colour is {(light.get('warning') or {}).get('color')!r}; "
+    f"expected {LIGHT_WARNING}",
+)
+for _key, _label in (
+    ("body", "body"),
+    ("formTitle", "title"),
+    ("formfontdesc", "muted"),
+    ("warning", "warning"),
+    ("buttonGen", "button"),
+):
+    _ratio = entry_contrast(light.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"light {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
 
 _button = light.get("buttonGen") or {}
 expect(
@@ -844,6 +892,25 @@ expect(
     background_of(pages_modern.get("title1")) == "none",
     f"modern .title1 still paints title-bg.gif: {background_of(pages_modern.get('title1'))!r}",
 )
+expect(
+    pages_legacy.get("themeSelectValue") == "legacy"
+    and pages_modern.get("themeSelectValue") == "modern",
+    "pages theme select is not legacy/modern: "
+    f"legacy={pages_legacy.get('themeSelectValue')!r} "
+    f"modern={pages_modern.get('themeSelectValue')!r}",
+)
+expect(
+    (pages_modern.get("nmCard") or {}).get("backgroundColor") == "rgb(68, 79, 83)",
+    "modern Network Map card is no longer the legacy #444f53 fill: "
+    f"{(pages_modern.get('nmCard') or {}).get('backgroundColor')!r}",
+)
+expect(
+    (pages_modern.get("popup") or {}).get("backgroundColor") == "rgb(43, 55, 59)"
+    and (pages_modern.get("popupCardText") or {}).get("color") == "rgb(255, 255, 255)",
+    "modern device-map popup palette changed: "
+    f"background={(pages_modern.get('popup') or {}).get('backgroundColor')!r} "
+    f"text={(pages_modern.get('popupCardText') or {}).get('color')!r}",
+)
 
 # Normal text must reach WCAG AA on its real (effective) background.
 for _key, _label in (
@@ -1094,6 +1161,126 @@ expect(
     f"light .title1 still paints title-bg.gif: "
     f"{background_of(pages_light.get('title1'))!r}",
 )
+expect(
+    pages_light.get("themeSelectValue") == "modern-light",
+    f"light theme select is {pages_light.get('themeSelectValue')!r}; "
+    "expected the Modern Light option",
+)
+# Network Map centre card: the presentational #444f53 cell must repaint light.
+expect(
+    (pages_light.get("nmCard") or {}).get("backgroundColor") == LIGHT_SURFACE_ALT,
+    "light Network Map card background is not surface-alt: "
+    f"{(pages_light.get('nmCard') or {}).get('backgroundColor')!r}",
+)
+expect(
+    (pages_light.get("nmCardText") or {}).get("color") == LIGHT_TEXT,
+    "light Network Map card text is not the body colour: "
+    f"{(pages_light.get('nmCardText') or {}).get('color')!r}",
+)
+_nm_ratio = entry_contrast(pages_light.get("nmCardText"))
+expect(
+    _nm_ratio is not None and _nm_ratio >= 4.5,
+    f"light Network Map card text contrast is {_nm_ratio!r} (need >= 4.5:1)",
+)
+# The legacy white_04.gif tile is replaced by a CSS accent ring; the nested
+# icon stays a separate mask and is not inverted.
+for _key, _label in (
+    ("networkUsbRing", "USB ring"),
+    ("networkM2Ring", "M2 ring"),
+):
+    _entry = pages_light.get(_key) or {}
+    expect(
+        background_of(_entry) == "none",
+        f"light {_label} still paints the legacy white_04.gif tile: "
+        f"{background_of(_entry)!r}",
+    )
+    expect(
+        "inset" in (_entry.get("boxShadow") or ""),
+        f"light {_label} has no inset accent ring: {_entry.get('boxShadow')!r}",
+    )
+    expect(
+        "url(" not in mask_of(_entry),
+        f"light {_label} must not be masked: {mask_of(_entry)!r}",
+    )
+
+# Device-map client popups: surfaces, chips and inline white text.
+for _key, _label, _expected in (
+    ("popup", "client popup", LIGHT_SURFACE),
+    ("popupCardTd", "client card cell", LIGHT_SURFACE),
+    ("usericonsPopup", "upload-icons popup", LIGHT_SURFACE),
+    ("popupPreviewIcon", "client preview icon", LIGHT_SURFACE_RAISED),
+):
+    expect(
+        (pages_light.get(_key) or {}).get("backgroundColor") == _expected,
+        f"light {_label} background is not {_expected}: "
+        f"{(pages_light.get(_key) or {}).get('backgroundColor')!r}",
+    )
+for _key, _label in (
+    ("popupCardText", "popup card"),
+    ("popupStateText", "popup state"),
+    ("popupChangeIcon", "popup change-icon"),
+):
+    _entry = pages_light.get(_key) or {}
+    expect(
+        _entry.get("color") == LIGHT_TEXT,
+        f"light {_label} text is not the body colour: {_entry.get('color')!r}",
+    )
+    _ratio = entry_contrast(_entry)
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"light {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+for _key, _label in (
+    ("popupMethodTag", "popup method chip"),
+    ("viewListMethodTag", "view-list method chip"),
+):
+    _entry = pages_light.get(_key) or {}
+    expect(
+        _entry.get("backgroundColor") == LIGHT_SURFACE_RAISED,
+        f"light {_label} background is not the raised surface: "
+        f"{_entry.get('backgroundColor')!r}",
+    )
+    expect(
+        _entry.get("color") == LIGHT_TEXT,
+        f"light {_label} text is not the body colour: {_entry.get('color')!r}",
+    )
+    _ratio = entry_contrast(_entry)
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"light {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+for _key, _label in (
+    ("clientDropdown", "client dropdown"),
+    ("clientDropdownRow", "client dropdown row"),
+    ("clientDropdownLink", "client dropdown link"),
+):
+    _entry = pages_light.get(_key) or {}
+    expect(
+        _entry.get("backgroundColor") == LIGHT_SURFACE,
+        f"light {_label} background is not the white surface: "
+        f"{_entry.get('backgroundColor')!r}",
+    )
+    expect(
+        _entry.get("color") == LIGHT_TEXT,
+        f"light {_label} text is not the body colour: {_entry.get('color')!r}",
+    )
+    _ratio = entry_contrast(_entry)
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"light {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+_dropdown_expand = pages_light.get("clientDropdownExpand") or {}
+expect(
+    _dropdown_expand.get("color") == "rgb(92, 92, 92)",
+    "light client dropdown expand text is not the muted token: "
+    f"{_dropdown_expand.get('color')!r}",
+)
+_dropdown_ratio = entry_contrast(_dropdown_expand)
+expect(
+    _dropdown_ratio is not None and _dropdown_ratio >= 4.5,
+    f"light client dropdown expand contrast is {_dropdown_ratio!r} "
+    "(need >= 4.5:1)",
+)
 for _key, _label in (
     ("tbg1", ".tbg1"),
     ("topMessage", ".top-messgae"),
@@ -1112,6 +1299,28 @@ _button_light_ratio = entry_contrast(pages_light.get("buttonGen"))
 expect(
     _button_light_ratio is not None and _button_light_ratio >= 4.5,
     f"light pages .button_gen text contrast is {_button_light_ratio!r} (need >= 4.5:1)",
+)
+
+# Status colours need >= 3.5:1 on the light row surfaces and stay semantic.
+for _key, _label in (("tbg2", ".tbg2"), ("tbg3", ".tbg3")):
+    _ratio = entry_contrast(pages_light.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 3.5,
+        f"light {_label} status contrast is {_ratio!r} (need >= 3.5:1)",
+    )
+_green_light = colour_channels(pages_light.get("tbg2"))
+expect(
+    _green_light is not None
+    and _green_light[1] == max(_green_light)
+    and max(_green_light) - min(_green_light) >= 40,
+    f"light .tbg2 is no longer green: {_green_light!r}",
+)
+_red_light = colour_channels(pages_light.get("tbg3"))
+expect(
+    _red_light is not None
+    and _red_light[0] == max(_red_light)
+    and max(_red_light) - min(_red_light) >= 40,
+    f"light .tbg3 is no longer red: {_red_light!r}",
 )
 
 pages_scroll = pages_modern.get("scrollWidth")
@@ -1156,8 +1365,11 @@ print(
     "bar and paints above the status bar, "
     "device-map pages dark/readable "
     f"(green/red status kept, .tbg1 {pages_ratio:.1f}:1), light pages "
-    "light/readable, theme row visible, "
-    "Network Map USB/M.2 icons masked over inline sprites, rings kept legacy, "
+    "light/readable, theme row and Modern Light option visible, "
+    "Network Map USB/M.2 icons masked over inline sprites, dark rings keep "
+    "white_04.gif and light rings use the accent ring, the light Network Map "
+    "card, popup surfaces/text, IP-method chips, dropdown text and "
+    ".tbg2/.tbg3 status contrast pass, warning/switch/text contrast pass, "
     "disabled AiMesh stays grey, no horizontal overflow at 1280px or 1024px"
 )
 PY

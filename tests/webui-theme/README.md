@@ -36,7 +36,7 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR16`+, and the longest option value (12 bytes) fits the declared class |
 | `asp` | `Advanced_System_Content.asp` row is hidden, has all three options via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
 | `state` | `state.js` markers, `_webuiThemeRequestedModern` and `_webuiThemeRequestedLight` preludes using `nvram_match("webui_theme_mode", "modern"/"modern-light", "1")` wrapped in `String()` (never `nvram_get`, whose raw value can contain a backslash), `data-webui-variant` and `requestedMode`, block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
-| `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, `!important` audit, and the split size budget: dark files below 57,344 bytes (56 KiB Phase 2 core target), `webui-modern-light.css` <= 5,500 bytes, `webui-modern-login-light.css` <= 1,200 bytes, both light files <= 6,700 bytes, total below 65,536 bytes (64 KiB Phase 2b hard cap). Prints current total/dark/light/admin/login bytes, the dark-target and hard-cap headroom, and the light limits (current: 60,576 bytes total, 56,773 dark, 2,613 admin + 1,190 login) |
+| `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, `!important` audit, and the split size budget: dark files below 57,344 bytes (56 KiB Phase 2 core target), `webui-modern-light.css` <= 5,500 bytes, `webui-modern-login-light.css` <= 1,200 bytes, both light files <= 6,700 bytes, total below 65,536 bytes (64 KiB Phase 2b hard cap). Prints current total/dark/light/admin/login bytes, the dark-target and hard-cap headroom, and the light limits (current: 63,449 bytes total, 56,773 dark, 5,486 admin + 1,190 login) |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `css/color-table.css`, or has a fallback; no ROG-only fonts. Light-token parity is context-specific: the admin light file covers every colour token in `webui-modern.css`, the login light file every colour token in `webui-modern-login.css` plus `--wm-warning`; values are not compared with dark, and unknown tokens are rejected. Prints `SKIP` while no modern CSS exists |
 | `icons` | `images/webui-modern/icons/*.svg`: at least 14 SVGs, valid XML, `viewBox="0 0 24 24"`, `currentColor`, each < 4 KiB, no scripts/external refs/`url()`. Every `.menu_*`/`css/icon.css` class that paints a background image must be covered by `webui-modern-icons.css` or listed in the `webui-icon-exempt:` vendor-logo comment; icon mask `url()` targets must resolve and sprite backgrounds are rejected |
 | `dict` | `dict-static` + `dict-pipeline` |
@@ -45,8 +45,8 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/modern-light/invalid requests, boolean `requested` + `requestedMode`, `data-webui-variant`, link order (light adds the fifth stylesheet), `document.write` vs `head.appendChild`, no `?v=`, branded no variant (77 state cases); plus the `Main_Login.asp` gate across 29 modern-dark/modern-light/legacy/branded/CoBrand/GD/webWrapper cases (variant attribute, one dark link, two light links) with 5 mutation self-tests |
 | `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the four keys |
 | `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Modern`, `Modern Light`, `Administration - System` and the non-branded wording |
-| `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. A `?variant=light` pass asserts the light token palette (canvas/surface/body contrast, white on-accent button text, light pages, dark-filtered banner title) while the dark snapshot stays unchanged. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
-| `preview` | Real-page check through `tools/webui-preview/preview.py --probe` at 1280x900, plus 1024x900 passes. Modern `rt-be82u`: header shell, network-map `#iconInternet`/`#iconRouter`/`#iconClient` masks, APP icon masks, Parental Controls populated (including `.add_btn` and a handler-existence eval) + empty, IPv6 status empty/enabled + settings `disabled`/`dhcp6`, IPv61 `dhcp6` input surface in visible and hidden (`ipv61_dhcp_pd=0`) states, VPN inactive/configured, System, AiProtection home cards, AiProtection/YandexDNS tables, and the login card. Modern light: `/index.asp` at 1280 (canvas, white banner, light accent network icon), `/index.asp` + `/Advanced_System_Content.asp` at 1024 (the System select shows `modern-light`), and `/Main_Login.asp` at 1280 expecting `data-webui-theme="modern"` + `data-webui-variant="light"`, two login stylesheets, the light card/title/body/button/no-login/captcha colours and a darkened `#reCaptcha`. Legacy `rt-be82u`: the same key pages. Branded: `gt-be98-rog` and the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates, run with both `modern` and `modern-light` stored, all of which must keep the legacy login with no variant and zero modern links. The 53 real pages across 37 scenarios include 1024px passes that assert no horizontal overflow; the open-language-menu pass injects a forced-open `--style`, checks the navigation top is stable and that a `<dd>` paints below the 54px banner. Asserts theme/variant, modern CSS link counts (one dark login link, two light login links), banner containment/overlap, no overflow, no broken visible images, no uncaught console errors, eval results and the per-page selectors. Not part of the default local run; runs on pull requests in CI; prints `SKIP` and exits 0 when Chrome is absent |
+| `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. A `?variant=light` pass asserts the light token palette (canvas/surface/body/title/muted/warning/button contrast, `.FormTable` cell/header surfaces, switch off/on backgrounds and the 24px knob travel, white on-accent button text, dark-filtered banner title) while the dark snapshot stays unchanged. The pages fixture pins the dark Network Map card, rings and client popup, then asserts the light card is `#F0F2F5` with readable text, the light USB/M.2 rings drop `white_04.gif` for the inset accent ring, light popup surfaces, inline white text, `.ipMethodTag` chips (card and view-list paths) and `.clientlist_dropdown`/`.clientlist_dropdown_expand` text are repainted with contrast checks, light `.tbg2`/`.tbg3` status text keeps >=3.5:1 contrast, the System select shows `modern-light`, and light pages have no overflow. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
+| `preview` | Real-page check through `tools/webui-preview/preview.py --probe` at 1280x900, plus 1024x900 passes. Modern `rt-be82u`: header shell, network-map `#iconInternet`/`#iconRouter`/`#iconClient` masks, APP icon masks, Parental Controls populated (including `.add_btn` and a handler-existence eval) + empty, IPv6 status empty/enabled + settings `disabled`/`dhcp6`, IPv61 `dhcp6` input surface in visible and hidden (`ipv61_dhcp_pd=0`) states, VPN inactive/configured, System, AiProtection home cards, AiProtection/YandexDNS tables, and the login card. Every modern scenario is cloned with `--theme modern-light`; the light pass therefore covers all of those pages plus the 1024px and open-language-menu passes and the short-view login, expecting `data-webui-theme="modern"` + `data-webui-variant="light"`, four admin or two login stylesheets, the light card/title/body/button/no-login/captcha colours, the light `#single_wan_status`/`#clients_td` card surfaces, APP `.app_table` and Parental warning colours, the Parental `#system_time` input surface/contrast, the System `FormTable tbody td` surface, the muted inline-cyan VPN headers in the configured state, the System select showing `modern-light`, and a darkened `#reCaptcha` in the short-view login. Legacy `rt-be82u`: the same key pages. Branded: `gt-be98-rog` and the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates, run with both `modern` and `modern-light` stored, all of which must keep the legacy login with no variant and zero modern links. The 70 real pages across 50 scenarios include 1024px passes that assert no horizontal overflow; the open-language-menu pass injects a forced-open `--style`, checks the navigation top is stable and that a `<dd>` paints below the 54px banner. Asserts theme/variant, modern CSS link counts (one dark login link, two light login links), banner containment/overlap, no overflow, no broken visible images, no uncaught console errors, eval results and the per-page selectors. Not part of the default local run; runs on pull requests in CI; prints `SKIP` and exits 0 when Chrome is absent |
 
 `dict-pipeline` uses the prebuilt 32-bit `LnxDictPrep` under
 `release/src/router/tools/Lnx_AsusWrtDictPrep/`. It fails rather than skips when the
@@ -64,13 +64,14 @@ firmware builds:
 | Job | Trigger | Command |
 |---|---|---|
 | `theme-checks` | pull requests, branch pushes that change non-ignored paths, and `workflow_dispatch`; not tag pushes | `bash tests/webui-theme/run.sh --only static,matrix,contract,docs` |
-| `theme-preview` | `pull_request` only | `bash tests/webui-theme/run.sh --only preview` |
+| `theme-preview` | `pull_request` only | `bash tests/webui-theme/run.sh --only visual --only preview` |
 
 Both use `ubuntu-24.04`, a plain `actions/checkout`, and no container or extra
 setup. `theme-checks` avoids `dict-pipeline` because the 32-bit `LnxDictPrep`
 loader is not guaranteed on the hosted runner; `theme-preview` uses the
-preinstalled Google Chrome. Tag pushes only run the existing build, release and
-manifest jobs, so a release never waits on the browser check.
+preinstalled Google Chrome for both the light contrast fixtures and the real
+pages. Tag pushes only run the existing build, release and manifest jobs, so a
+release never waits on the browser check.
 
 ## Real-page preview check and manual probe
 
@@ -98,15 +99,20 @@ keeps the dark surface instead of the inline `#596E74`, and the
 and `/Advanced_System_Content.asp` and requires no horizontal overflow; a
 second 1024px pass injects `ul.navigation li dd{display:block !important}`
 with `--style` and requires the navigation top to match the closed pass and a
-`<dd>` to paint below the banner. Legacy covers the same key pages, and the
-branded runs cover `gt-be98-rog` plus the TUF/TS_UI/UI4/business/proart/CoBrand/GD
-login gates. Every page must be free of horizontal overflow, broken visible
-images and uncaught console errors; modern `rt-be82u` admin pages must also
-keep the banner children contained without overlap. `gt-be98-rog` keeps its
-branded legacy header (its absolute-positioned navigation is pre-existing and
-not part of this phase), and its login overlay has no `data-webui-theme`
-attribute, so that page asserts zero modern links only and allows the
-preview-only `chdom.json` console error.
+`<dd>` to paint below the banner. Every one of those modern scenarios is
+cloned with `--theme modern-light` rather than a hand-picked list, so the light
+pass adds the same pages, args, 1024px and dropdown passes and the short-view
+login; it also asserts the light Network Map card surfaces, APP table/text,
+Parental warning, System table surface, selected `modern-light` option and the
+light login colours/filter. Legacy covers the same key pages, and the branded
+runs cover `gt-be98-rog` plus the
+TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates. Every page must be free
+of horizontal overflow, broken visible images and uncaught console errors;
+modern `rt-be82u` admin pages must also keep the banner children contained
+without overlap. `gt-be98-rog` keeps its branded legacy header (its
+absolute-positioned navigation is pre-existing and not part of this phase), and
+its login overlay has no `data-webui-theme` attribute, so that page asserts
+zero modern links only and allows the preview-only `chdom.json` console error.
 
 The handler eval confirms that `addRow_main`, `deleteRow_main` and
 `gen_lantowanTable` exist as globals; it deliberately does not click Add or
@@ -182,8 +188,8 @@ The JSON schema is documented in `tools/webui-preview/README.md`.
 The default `run.sh` does not require Chrome: the `visual` check runs when
 Chrome is available and prints `SKIP` when it is not. The real-page `preview`
 check is not part of the default local run (`bash tests/webui-theme/run.sh
---only preview`); CI runs it on pull requests, so the default six checks never
-depend on Chrome.
+--only preview`); CI runs `visual` and `preview` together on pull requests, so
+the default six checks never depend on Chrome.
 
 ## Expected red during the implementation tasks
 

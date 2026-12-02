@@ -37,16 +37,17 @@ jobs:
         - uses: actions/checkout@v7
         - name: Run static, matrix, contract and docs checks
           run: bash tests/webui-theme/run.sh --only static,matrix,contract,docs
-    # Real ASP pages in GitHub's preinstalled Chrome. PR-only so tag builds and
-    # release runs never depend on browser availability.
+    # Real ASP pages and the light contrast fixtures in GitHub's preinstalled
+    # Chrome. PR-only so tag builds and release runs never depend on browser
+    # availability.
     theme-preview:
       name: Theme preview
       runs-on: ubuntu-24.04
       if: github.event_name == 'pull_request'
       steps:
         - uses: actions/checkout@v7
-        - name: Render the real pages in headless Chrome
-          run: bash tests/webui-theme/run.sh --only preview
+        - name: Render the real pages and light fixtures in headless Chrome
+          run: bash tests/webui-theme/run.sh --only visual --only preview
 
     prepare-job:
       name: Prepare matrix

@@ -135,6 +135,15 @@
 
 	<div class="band_block"><span class="band_txt" style="color:#000000;">5G</span></div>
 
+	<table cellpadding="0" cellspacing="0" style="margin:12px 0;">
+		<tr>
+			<td id="nmCard" bgcolor="#444f53" style="padding:12px;border-radius:10px;">
+				<div id="nmCardTitle">Network Map</div>
+				<span id="nmCardText" class="index_status">Connected</span>
+			</td>
+		</tr>
+	</table>
+
 	<div class="network-map-icons" style="display:flex;gap:12px;align-items:flex-start;">
 		<div id="iconInternet" style="background:url('/images/New_ui/networkmap/map-iconInternet.png') no-repeat 0% 0%;"></div>
 		<div id="ring_USBdisk_1" class="iconUSBdisk" style="background-image:url('/images/New_ui/networkmap/white_04.gif');z-index:1;">
@@ -144,6 +153,35 @@
 			<div id="iconUSBdisk_3" class="iconM2" style="background-image:url('/images/New_ui/networkmap/M2.png');background-position:1px -4px;background-size:100%;"></div>
 		</div>
 		<div class="iconAMesh_dis"></div>
+	</div>
+
+	<div id="clientlistPopup" class="clientlist_content" style="display:none;">
+		<table class="card_table">
+		<tbody>
+			<tr><td id="popupCardTd"><span id="popupCardText" style="color:#FFFFFF;">Client card text</span></td></tr>
+		</tbody>
+		</table>
+		<div id="popupState" class="clientState">
+			<span id="popupStateText" style="color:#FFFFFF;">Online</span>
+			<span id="popupMethodTag" class="ipMethodTag" style="color:#FFFFFF;margin-right:5px;">DHCP</span>
+		</div>
+		<div id="popupChangeIcon" class="changeClientIcon" style="clear:both;">Change icon</div>
+		<div id="popupPreviewIcon" class="client_preview_icon">
+			<div class="client_canvasUserIcon" style="width:50px;height:50px;"></div>
+		</div>
+	</div>
+
+	<div id="usericonsPopup" class="usericons_content" style="display:none;">
+		<table class="FormTable_table"><tbody><tr><td>Upload icons</td></tr></tbody></table>
+	</div>
+
+	<div id="viewListPopup" class="clientlist_viewlist" style="display:none;">
+		<span id="viewListMethodTag" class="ipMethodTag">Static</span>
+		<div id="clientDropdown" class="clientlist_dropdown">
+			<div id="clientDropdownRow">Offline client</div>
+			<a id="clientDropdownLink" href="#">Show offline</a>
+			<div id="clientDropdownExpand" class="clientlist_dropdown_expand">Show offline clients</div>
+		</div>
 	</div>
 
 	<div class="formfonttitle">AiProtection &ndash; System Log</div>
@@ -167,6 +205,7 @@
 				<select name="webui_theme_mode" id="webui_theme_mode" class="input_option">
 					<option value="legacy">Legacy</option>
 					<option value="modern" selected>Modern</option>
+					<option value="modern-light">Modern Light</option>
 				</select>
 				<div class="formfontdesc">The modern theme is applied on the next page
 					load. Switch back to Legacy to restore the original appearance.</div>
@@ -213,6 +252,9 @@
 <pre id="result" style="display:none;"></pre>
 <script>
 (function () {
+	var modern = document.documentElement.getAttribute("data-webui-theme") === "modern";
+	var light = document.documentElement.getAttribute("data-webui-variant") === "light";
+
 	function parseColor(value) {
 		var match = /rgba?\(([^)]+)\)/.exec(value || "");
 		if (!match) return null;
@@ -264,6 +306,7 @@
 			backgroundImage: computed.backgroundImage,
 			borderColor: computed.borderTopColor,
 			borderRadius: computed.borderTopLeftRadius,
+			boxShadow: computed.boxShadow,
 			color: computed.color,
 			fontFamily: computed.fontFamily,
 			maskImage: computed.maskImage,
@@ -276,9 +319,14 @@
 	}
 
 	document.fonts.ready.then(function () {
+		var themeSelect = document.getElementById("webui_theme_mode");
+		if (themeSelect) {
+			themeSelect.value = light ? "modern-light" : (modern ? "modern" : "legacy");
+		}
 		var data = {
 			theme: document.documentElement.getAttribute("data-webui-theme"),
 			variant: document.documentElement.getAttribute("data-webui-variant"),
+			themeSelectValue: themeSelect ? themeSelect.value : null,
 			topMessage: styleOf(".top-messgae"),
 			title1: styleOf(".title1"),
 			status: styleOf(".status"),
@@ -299,6 +347,21 @@
 			networkM2: styleOf("#iconUSBdisk_3"),
 			networkM2Ring: styleOf("#ring_USBdisk_3"),
 			networkAmeshDis: styleOf(".iconAMesh_dis"),
+			nmCard: styleOf("#nmCard"),
+			nmCardText: styleOf("#nmCardText"),
+			popup: styleOf("#clientlistPopup"),
+			popupCardTd: styleOf("#popupCardTd"),
+			popupCardText: styleOf("#popupCardText"),
+			popupStateText: styleOf("#popupStateText"),
+			popupMethodTag: styleOf("#popupMethodTag"),
+			viewListMethodTag: styleOf("#viewListMethodTag"),
+			clientDropdown: styleOf("#clientDropdown"),
+			clientDropdownRow: styleOf("#clientDropdownRow"),
+			clientDropdownLink: styleOf("#clientDropdownLink"),
+			clientDropdownExpand: styleOf("#clientDropdownExpand"),
+			popupChangeIcon: styleOf("#popupChangeIcon"),
+			popupPreviewIcon: styleOf("#popupPreviewIcon"),
+			usericonsPopup: styleOf("#usericonsPopup"),
 			content: styleOf(".content"),
 			blockBg: styleOf("tr.block_bg"),
 			formTable: styleOf(".FormTable"),
