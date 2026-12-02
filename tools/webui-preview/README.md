@@ -34,6 +34,12 @@ python3 tools/webui-preview/preview.py --shot /index.asp /Advanced_System_Conten
 python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --probe --selector ".banner1" --selector ".app_list::after" \
   /index.asp /APP_Installation.asp
+
+# Force a hover-only menu open and evaluate a page global
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --style 'ul.navigation li dd{display:block !important}' \
+  --eval "typeof clickEvent === 'function'" \
+  --probe --selector "ul.navigation li dd" /index.asp
 ```
 
 Only Python 3.8+ is required. `node` is used by `--audit`, and Chrome/Chromium
@@ -118,6 +124,9 @@ badge, or start with `--no-toolbar`.
   same escaping rules as `release/src/router/httpd/web.c`.
 * `EN.dict` lookups (`<#...#>`) and the `ZVMODELVZ` model substitution normally
   done by `gendict.pl`.
+* A small language menu (`shown_language_css`) with English selected plus
+  Deutsch/Francais `<dd>` entries, because the real list comes from `Lang_Hdr`
+  at runtime. This lets the hover-only dropdown be forced open with `--style`.
 * `/appGet.cgi` hooks (nvram reads, UI support, client list/wifi placeholders)
   and the apply/login endpoints.
 
@@ -161,6 +170,7 @@ If Chrome/Chromium is not installed the command prints
   },
   "brokenImages": [],
   "errors": [],
+  "evals": [],
   "selectors": {}
 }
 ```
@@ -178,11 +188,14 @@ If Chrome/Chromium is not installed the command prints
 - `errors` contains `error`, `unhandledrejection` and `console.error` entries
   with `message`, `source`, `line` and `column`. A short allowlist covers
   preview-only noise (currently the `ResizeObserver` loop warning).
+- `evals` is a list of `{"expression": "...", "value": "..."}` entries for each
+  `--eval`; an expression that throws reports `error` instead of `value`.
 
 `--selector CSS` (repeatable) adds an entry to `selectors` keyed by the CSS
 text: `count`, `visibleCount`, `childCount`, first-element `rect`, `display`,
-`visibility`, `color`, `backgroundImage`, `backgroundColor`, `innerText`
-(trimmed) and, for form controls, `value` (`selectedValue` for `<select>`).
+`visibility`, `color`, `backgroundImage`, `maskImage`, `backgroundColor`,
+`innerText` (trimmed) and, for form controls, `value` (`selectedValue` for
+`<select>`).
 `innerText` is truncated at 2000 characters and `innerTextTruncated` is always
 a boolean. A selector that matches nothing returns those keys, plus the pseudo
 fields, with `null`/`0`/empty-string defaults. Pseudo-elements are supported by
@@ -199,7 +212,7 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
 
 ### Scenario flags
 
-All four flags are repeatable and can be mixed in one run:
+All flags are repeatable and can be mixed in one run:
 
 | Flag | Effect |
 |---|---|
@@ -207,6 +220,8 @@ All four flags are repeatable and can be mixed in one run:
 | `--asp NAME=VALUE` | Replaces the result of a simple ASP hook, e.g. `get_ipv6net_array` or `ipv6_pinholes`. |
 | `--sysinfo KEY=VALUE` | Sets an entry in the `sysinfo()` map (default `"0"`), e.g. `pid.vpnserver1` or `vpnstatus.server.1`. |
 | `--feature KEY=VALUE` | Forces a `get_ui_support()` key, e.g. `tuf=1` or `openvpnd=0`. Numeric values become numbers. |
+| `--style CSS` | Injects a `<style>` block before `</head>` on every probe/shot HTML page. Only valid with `--probe` or `--shot`; rejected for the server and `--audit`. Repeatable. |
+| `--eval EXPR` | Evaluates a JavaScript expression in each probed page and adds it to the report's `evals` list. `--probe` only; rejected for the server and `--audit`. |
 
 Example scenarios:
 
@@ -229,9 +244,10 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --feature tuf=1 --probe --selector "#login_filed" /Main_Login.asp
 ```
 
-`--probe` is a development loop, not part of the default theme check. The
-manual probe sequence in `tests/webui-theme/README.md` is the one used while
-editing the modern theme.
+`--probe` is a development loop. The committed real-page check lives in
+`tests/webui-theme/check_preview.py` (run it with
+`bash tests/webui-theme/run.sh --only preview`); the manual probe sequence in
+`tests/webui-theme/README.md` is the one used while editing the modern theme.
 
 ## Audit and screenshots
 

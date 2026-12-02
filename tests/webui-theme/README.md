@@ -4,10 +4,10 @@ Dependency-free checks for the Legacy/Modern Web UI theme (`webui_theme_mode`,
 issue #49). They verify the nvram write gate, the System page row, the
 `state.js` runtime, the scoped CSS layer, the dictionary pipeline, the docs and
 the cross-file contract. The `visual` check additionally needs `google-chrome`
-or `chromium`; without one it prints `SKIP` and passes. The opt-in `preview`
-check renders the real pages in Chrome and is not part of the default run. No
-npm, pip or network access is needed: only `bash`, `python3`, `node` (22+),
-`perl` and optionally Chrome.
+or `chromium`; without one it prints `SKIP` and passes. The `preview` check
+renders the real pages in Chrome, is not part of the default local run, and
+runs on every pull request in CI. No npm, pip or network access is needed: only
+`bash`, `python3`, `node` (22+), `perl` and optionally Chrome.
 
 ## Run
 
@@ -16,7 +16,7 @@ bash tests/webui-theme/run.sh                 # the six default checks
 bash tests/webui-theme/run.sh --only matrix   # one check
 bash tests/webui-theme/run.sh --only css,tokens
 bash tests/webui-theme/run.sh --only asp --only dict
-bash tests/webui-theme/run.sh --only preview  # opt-in real-page check
+bash tests/webui-theme/run.sh --only preview  # real-page check (Chrome)
 ```
 
 `--only` accepts a comma-separated list and may be repeated. Unknown names
@@ -36,7 +36,7 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR8`+ |
 | `asp` | `Advanced_System_Content.asp` row is hidden, has both options via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
 | `state` | `state.js` markers, `_webuiThemeRequestedModern` prelude using `nvram_match("webui_theme_mode", "modern", "1")` wrapped in `String()` (never `nvram_get`, whose raw value can contain a backslash), block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
-| `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, < 60 KiB, `!important` audit |
+| `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, `!important` audit, and the size budget: fails at or above 57,344 bytes (56 KiB Phase 2 core target) and at or above the 61,440-byte (60 KiB) hard cap. Prints current bytes plus target and hard-cap headroom (current layer: 56,471 bytes, 873 B under the target) |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `css/color-table.css`, or has a fallback; no ROG-only fonts. Prints `SKIP` while no modern CSS exists |
 | `icons` | `images/webui-modern/icons/*.svg`: at least 14 SVGs, valid XML, `viewBox="0 0 24 24"`, `currentColor`, each < 4 KiB, no scripts/external refs/`url()`. Every `.menu_*`/`css/icon.css` class that paints a background image must be covered by `webui-modern-icons.css` or listed in the `webui-icon-exempt:` vendor-logo comment; icon mask `url()` targets must resolve and sprite backgrounds are rejected |
 | `dict` | `dict-static` + `dict-pipeline` |
@@ -46,15 +46,31 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
 | `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Modern`, `Administration - System` and the non-branded wording |
 | `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
-| `preview` | Opt-in real-page check via `tools/webui-preview/preview.py --probe` at 1280x900. Modern `rt-be82u`: header shell, APP icon masks, Parental Controls populated + empty, IPv6 status empty/enabled + settings disabled/dhcp6, VPN inactive/configured, System, AiProtection and YandexDNS tables, and the login card. Legacy `rt-be82u`: the same key pages. Branded: `gt-be98-rog` and the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates. Asserts theme, modern CSS link counts, banner containment/overlap, no overflow, no broken visible images, no uncaught console errors and the per-page selectors. Not part of the default run; prints `SKIP` and exits 0 when Chrome is absent |
+| `preview` | Real-page check through `tools/webui-preview/preview.py --probe` at 1280x900, plus 1024x900 passes. Modern `rt-be82u`: header shell, network-map `#iconInternet`/`#iconRouter`/`#iconClient` masks, APP icon masks, Parental Controls populated (including `.add_btn` and a handler-existence eval) + empty, IPv6 status empty/enabled + settings `disabled`/`dhcp6`, IPv61 `dhcp6` input surface in visible and hidden (`ipv61_dhcp_pd=0`) states, VPN inactive/configured, System, AiProtection home cards, AiProtection/YandexDNS tables, and the login card. Legacy `rt-be82u`: the same key pages. Branded: `gt-be98-rog` and the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates. The 1024px passes assert no horizontal overflow; the open-language-menu pass injects a forced-open `--style`, checks the navigation top is stable and that a `<dd>` paints below the 54px banner. Asserts theme, modern CSS link counts, banner containment/overlap, no overflow, no broken visible images, no uncaught console errors, eval results and the per-page selectors. Not part of the default local run; runs on pull requests in CI; prints `SKIP` and exits 0 when Chrome is absent |
 
 `dict-pipeline` uses the prebuilt 32-bit `LnxDictPrep` under
 `release/src/router/tools/Lnx_AsusWrtDictPrep/`. It fails rather than skips when the
-binary or its 32-bit loader is unavailable, so a static-only CI job should select
-`static,matrix,contract,docs` and leave `dict-pipeline`/`visual` to the full local
+binary or its 32-bit loader is unavailable, so a static-only CI job selects
+`static,matrix,contract,docs` and leaves `dict-pipeline`/`visual` to the full local
 run. Both are part of the default run (`visual` skips cleanly without Chrome);
-`preview` is not in the default run at all and must be selected explicitly with
-`bash tests/webui-theme/run.sh --only preview`.
+`preview` is not in the default local run and must be selected explicitly with
+`bash tests/webui-theme/run.sh --only preview` (CI does this on pull requests).
+
+## CI
+
+`.github/workflows/github-actions.yml` has two theme jobs that run alongside the
+firmware builds:
+
+| Job | Trigger | Command |
+|---|---|---|
+| `theme-checks` | pull requests, branch pushes that change non-ignored paths, and `workflow_dispatch`; not tag pushes | `bash tests/webui-theme/run.sh --only static,matrix,contract,docs` |
+| `theme-preview` | `pull_request` only | `bash tests/webui-theme/run.sh --only preview` |
+
+Both use `ubuntu-24.04`, a plain `actions/checkout`, and no container or extra
+setup. `theme-checks` avoids `dict-pipeline` because the 32-bit `LnxDictPrep`
+loader is not guaranteed on the hosted runner; `theme-preview` uses the
+preinstalled Google Chrome. Tag pushes only run the existing build, release and
+manifest jobs, so a release never waits on the browser check.
 
 ## Real-page preview check and manual probe
 
@@ -62,22 +78,47 @@ run. Both are part of the default run (`visual` skips cleanly without Chrome);
 It runs `tools/webui-preview/preview.py --probe` for each scenario; the probe
 starts its own temporary preview server and prints one JSON report per page.
 `check_preview.py` parses those reports and asserts the real ASP pages, not the
-fixtures. The check is opt-in and is deliberately **not** part of the default
-run, so the default six checks never need Chrome.
+fixtures. The check is deliberately **not** part of the default local run, so
+the default six checks never need Chrome; CI runs it on pull requests.
 
-The modern `rt-be82u` pages cover `/index.asp`, `/APP_Installation.asp`,
-`/ParentalControl.asp` (populated and empty state), `/Main_IPV6Status_Content.asp`
-(empty and enabled), `/Advanced_IPv6_Content.asp` (`disabled` and `dhcp6`),
-`/Advanced_VPNStatus.asp` (inactive and configured), `/Advanced_System_Content.asp`,
-`/AiProtection_WebProtector.asp`, `/YandexDNS.asp` and `/Main_Login.asp`.
-Legacy covers the same key pages, and the branded runs cover `gt-be98-rog` plus
-the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates. Every page must be
-free of horizontal overflow, broken visible images and uncaught console errors;
-modern `rt-be82u` admin pages must also keep the banner children contained
-without overlap. `gt-be98-rog` keeps its branded legacy header (its
-absolute-positioned navigation is pre-existing and not part of this phase), and
-its login overlay has no `data-webui-theme` attribute, so that page asserts zero
-modern links only and allows the preview-only `chdom.json` console error.
+The modern `rt-be82u` pages cover `/index.asp` (banner plus the network-map
+`#iconInternet`, `#iconRouter` and `#iconClient` masks and accent fill),
+`/APP_Installation.asp`, `/ParentalControl.asp` (populated and empty state; the
+populated pass also checks the visible `.add_btn` and evaluates the
+`addRow_main`/`deleteRow_main`/`gen_lantowanTable` handlers with `--eval`),
+`/AiProtection_HomeProtection.asp` (`.AiProtection_01` router mask and
+`.AiProtection_02` shield masks), `/Main_IPV6Status_Content.asp` (empty and
+enabled), `/Advanced_IPv6_Content.asp` (`disabled` and `dhcp6`),
+`/Advanced_IPv61_Content.asp` (`dhcp6`; the visible table's prefix-length input
+keeps the dark surface instead of the inline `#596E74`, and the
+`ipv61_dhcp_pd=0` pass keeps the same dark surface while the table is hidden),
+`/Advanced_VPNStatus.asp` (inactive and configured),
+`/Advanced_System_Content.asp`, `/AiProtection_WebProtector.asp`,
+`/YandexDNS.asp` and `/Main_Login.asp`. A 1024x900 pass opens `/index.asp`
+and `/Advanced_System_Content.asp` and requires no horizontal overflow; a
+second 1024px pass injects `ul.navigation li dd{display:block !important}`
+with `--style` and requires the navigation top to match the closed pass and a
+`<dd>` to paint below the banner. Legacy covers the same key pages, and the
+branded runs cover `gt-be98-rog` plus the TUF/TS_UI/UI4/business/proart/CoBrand/GD
+login gates. Every page must be free of horizontal overflow, broken visible
+images and uncaught console errors; modern `rt-be82u` admin pages must also
+keep the banner children contained without overlap. `gt-be98-rog` keeps its
+branded legacy header (its absolute-positioned navigation is pre-existing and
+not part of this phase), and its login overlay has no `data-webui-theme`
+attribute, so that page asserts zero modern links only and allows the
+preview-only `chdom.json` console error.
+
+The handler eval confirms that `addRow_main`, `deleteRow_main` and
+`gen_lantowanTable` exist as globals; it deliberately does not click Add or
+Delete. The static `ParentalControl.asp` handler guard still pins every
+generated `onclick`/`onchange`, and the edit/delete row flow remains a manual
+check in the preview browser.
+
+The check starts with a fast helper self-check: fully transparent
+`rgba(0, 0, 0, 0)` must be rejected by the dark-surface assertion, and
+`preview.py --style ... --audit`, `--eval ... --audit` and
+`--eval ... --audit --probe` must exit 2 with the matching `requires --probe`
+error. This runs before the Chrome probe and does not need a browser.
 
 `tools/webui-preview/preview.py --probe` is also the manual development loop for
 real-page work. Without Chrome the command prints `SKIP probe: ...` and exits 0.
@@ -113,19 +154,36 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --probe /Main_IPV6Status_Content.asp /Advanced_VPNStatus.asp
 python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --feature tuf=1 --probe --selector "#login_filed" /Main_Login.asp
+
+# Force the hover-only language menu open at 1024px
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --window-size 1024,900 --style 'ul.navigation li dd{display:block !important}' \
+  --probe --selector "ul.navigation" --selector "ul.navigation li dd" /index.asp
+
+# Evaluate global helpers without clicking Add/Delete
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE=1 \
+  --nvram MULTIFILTER_MAC=AA:BB:CC:DD:EE:01 \
+  --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
+  --nvram "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>" \
+  --eval "typeof addRow_main === 'function' && typeof deleteRow_main === 'function'" \
+  --probe --selector ".parental_table .add_btn" /ParentalControl.asp
 ```
 
 Check each report for non-empty `errors`, `brokenImages`, `overflow: true`,
-`banner.contained: false` or `banner.overlaps`, then inspect the per-selector
-fields. The scenario flags `--nvram`, `--asp`, `--sysinfo` and `--feature` are
-repeatable; `--nvram` is applied after the theme default so it can override
-`webui_theme_mode`. The JSON schema is documented in
-`tools/webui-preview/README.md`.
+`banner.contained: false` or `banner.overlaps`, an unexpected or errored
+`evals` entry, then inspect the per-selector fields. `--nvram`, `--asp`, `--sysinfo`,
+`--feature`, `--style` and `--eval` are repeatable; `--nvram` is applied after
+the theme default so it can override `webui_theme_mode`, `--style` injects a
+`<style>` block into every page head and is accepted only with `--probe` or
+`--shot`, and `--eval` only works with `--probe`.
+The JSON schema is documented in `tools/webui-preview/README.md`.
 
 The default `run.sh` does not require Chrome: the `visual` check runs when
 Chrome is available and prints `SKIP` when it is not. The real-page `preview`
-check is opt-in (`bash tests/webui-theme/run.sh --only preview`), so the default
-six checks never depend on Chrome.
+check is not part of the default local run (`bash tests/webui-theme/run.sh
+--only preview`); CI runs it on pull requests, so the default six checks never
+depend on Chrome.
 
 ## Expected red during the implementation tasks
 
@@ -144,8 +202,9 @@ The harness is written before the feature. Until the corresponding task lands:
 - `visual` passes on the fixture once T5 lands (T6 adds the menu/status icon
   assertions), and is skipped on machines without a headless Chrome. It never
   gates builds on Chrome availability.
-- `preview` is the opt-in real-page check; it is green once the close-out
-  scenarios land, skips without Chrome, and is not part of the default run.
+- `preview` is the real-page check; it is green once the close-out scenarios
+  land, runs on pull requests in CI, skips without Chrome, and is not part of
+  the default local run.
 
 ## Notes
 

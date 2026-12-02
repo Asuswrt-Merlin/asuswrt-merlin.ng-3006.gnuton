@@ -80,6 +80,7 @@ SCOPE = 'html[data-webui-theme="modern"]'
 ALL_CHECKS = ("nvram", "asp", "state", "css", "tokens", "icons", "dict-static")
 FORBIDDEN_CSS = ("@import", "http://", "https://", "javascript:", "expression(", "behavior:")
 SIZE_BUDGET = 61440
+CORE_TARGET = 57344
 FAILURES = 0
 
 
@@ -452,6 +453,13 @@ def load_css():
     if result["size"] >= SIZE_BUDGET:
         result["problems"].append(
             f"modern CSS layer is {result['size']} bytes; budget is < {SIZE_BUDGET} bytes"
+        )
+    elif result["size"] >= CORE_TARGET:
+        result["problems"].append(
+            f"modern CSS layer is {result['size']} bytes; the Phase 2 core target "
+            f"is < {CORE_TARGET} bytes (hard cap {SIZE_BUDGET}). Trim at least "
+            f"{result['size'] - CORE_TARGET + 1} bytes or move the addition to a "
+            "deferred phase."
         )
 
     # Regression guards for the visual-QA review. These are text-level because
@@ -961,8 +969,13 @@ def check_login_tokens(css_result):
 
 def css_detail(result):
     return (
-        f"{result['files']} files, {result['size'] / 1024:.1f} KiB "
-        f"(< {SIZE_BUDGET / 1024:.0f} KiB), {result['selectors']} selectors scoped, "
+        f"{result['files']} files, {result['size']} bytes "
+        f"({result['size'] / 1024:.1f} KiB), "
+        f"{CORE_TARGET - result['size']} B target headroom "
+        f"(< {CORE_TARGET / 1024:.0f} KiB), "
+        f"{SIZE_BUDGET - result['size']} B hard-cap headroom "
+        f"(< {SIZE_BUDGET / 1024:.0f} KiB), "
+        f"{result['selectors']} selectors scoped, "
         f"{result['urls']} url() targets, {result['important']} !important "
         f"({result['unjustified']} without adjacent comment)"
     )

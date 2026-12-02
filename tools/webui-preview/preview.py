@@ -815,7 +815,15 @@ def eval_call(name: str, args: List[str], ctx: RenderContext) -> str:
     if name == "wan_ipv6_network":
         return "{}"
     if name == "shown_language_css":
-        return '<li><dl><a href="#"><dt id="selected_lang"></dt></a></dl></li>'
+        # Match the real ej_shown_language_css() shape closely enough for the
+        # open-language-menu probe: the <dt> is the selected language and the
+        # <dd> entries are the alternatives (EN is selected, so it is omitted).
+        return (
+            '<li><dl><a href="#"><dt id="selected_lang"></dt></a>'
+            '<dd><a onclick="submit_language(this)" id="DE">Deutsch</a></dd>'
+            '<dd><a onclick="submit_language(this)" id="FR">Francais</a></dd>'
+            "</dl></li>"
+        )
     if name in ("abs_index_page", "rel_index_page"):
         return "index.asp" if name == "rel_index_page" else "/index.asp"
     if name == "show_usb_path":
@@ -1219,8 +1227,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
                         file=sys.stderr,
                     )
             content_type = content_type_for(suffix)
+            if content_type.startswith("text/html"):
+                text = inject_styles(text, self.app.args.style)
             if content_type.startswith("text/html") and "__preview_probe" in query:
-                text = inject_probe(text, path, self.app.args.selector)
+                text = inject_probe(
+                    text, path, self.app.args.selector, self.app.args.eval
+                )
                 body = text.encode("utf-8")
             else:
                 body = text.encode("utf-8")
@@ -1445,6 +1457,19 @@ def appget_value(name: str, args: List[str], ctx: RenderContext) -> object:
     return ""
 
 
+def inject_styles(html: str, styles: Sequence[str]) -> str:
+    """Append --style snippets to the page head (probe and shot)."""
+    if not styles:
+        return html
+    snippet = "".join(
+        '<style data-webui-preview-style>%s</style>' % item for item in styles
+    )
+    index = html.lower().rfind("</head>")
+    if index == -1:
+        return snippet + html
+    return html[:index] + snippet + html[index:]
+
+
 def inject_badge(html: str) -> str:
     snippet = '<script src="/__preview/client.js"></script>'
     index = html.lower().rfind("</body>")
@@ -1613,6 +1638,26 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 		return broken;
 	}
 
+	function evalReport() {
+		var results = [];
+		for (var i = 0; i < CONFIG.evals.length; i++) {
+			var expression = CONFIG.evals[i];
+			try {
+				results.push({
+					expression: expression,
+					value: String(window.eval(expression))
+				});
+			}
+			catch (error) {
+				results.push({
+					expression: expression,
+					error: String(error && error.message || error)
+				});
+			}
+		}
+		return results;
+	}
+
 	function selectorReport(selector) {
 		var pseudo = "";
 		var match = /::?(before|after)\s*$/.exec(selector);
@@ -1665,6 +1710,7 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 		result.visibility = style.visibility;
 		result.color = style.color;
 		result.backgroundImage = style.backgroundImage;
+		result.maskImage = style.maskImage || style.webkitMaskImage || "none";
 		result.innerText = text.length > 2000 ? text.slice(0, 2000) : text;
 		result.innerTextTruncated = text.length > 2000;
 		var tag = element.tagName ? element.tagName.toLowerCase() : "";
@@ -1709,6 +1755,7 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 			banner: bannerReport(),
 			brokenImages: brokenImageReport(),
 			errors: errors,
+			evals: evalReport(),
 			selectors: selectors
 		};
 	}
@@ -1747,12 +1794,17 @@ PROBE_REPORT_RE = re.compile(
 )
 
 
-def inject_probe(html: str, page: str, selectors: Sequence[str]) -> str:
+def inject_probe(
+    html: str,
+    page: str,
+    selectors: Sequence[str],
+    evals: Sequence[str] = (),
+) -> str:
     """Inject the error collector and reporter used by --probe."""
     allowlist = json.dumps(list(PROBE_ALLOWLIST))
     collector = PROBE_COLLECTOR_TEMPLATE.replace("__ALLOWLIST__", allowlist)
     config = json.dumps(
-        {"page": page, "selectors": list(selectors)},
+        {"page": page, "selectors": list(selectors), "evals": list(evals)},
         separators=(",", ":"),
     ).replace("</", "<\\/")
     reporter = PROBE_REPORTER_TEMPLATE.replace("__CONFIG__", config)
@@ -2393,6 +2445,20 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="selector to inspect during --probe; repeat for more selectors",
     )
     parser.add_argument(
+        "--style",
+        action="append",
+        default=[],
+        metavar="CSS",
+        help="inject a <style> block into every page head (--probe/--shot only); repeatable",
+    )
+    parser.add_argument(
+        "--eval",
+        action="append",
+        default=[],
+        metavar="EXPR",
+        help="evaluate a JavaScript expression during --probe (probe only; rejected for --audit); repeatable",
+    )
+    parser.add_argument(
         "--nvram",
         action="append",
         default=[],
@@ -2460,6 +2526,18 @@ def run_temp_server(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
+    # --style only affects the probe/shot pipeline.  Reject it for the server
+    # and for --audit instead of silently ignoring it.
+    if args.style and (
+        args.audit or (args.probe is None and args.shot is None)
+    ):
+        print("error: --style requires --probe or --shot", file=sys.stderr)
+        return 2
+    # --eval only affects --probe.  Reject it for --audit as well so a combined
+    # --audit --probe invocation cannot silently ignore the expressions.
+    if args.eval and (args.audit or args.probe is None):
+        print("error: --eval requires --probe", file=sys.stderr)
+        return 2
     if not WWW.is_dir():
         print(f"error: web root not found: {WWW}", file=sys.stderr)
         return 2

@@ -83,6 +83,13 @@ overlays as `release/src/router/www/Makefile`, and mocks `appGet.cgi`. It is a
 development aid, not an emulator: nvram and client data are fake and forms do
 not apply. The automated checks in `tests/webui-theme/` remain the gate.
 
+`--style CSS` (repeatable) injects a `<style>` block into the page head for
+`--probe` and `--shot` (it is rejected for the live server and `--audit`), and
+`--probe` additionally accepts repeatable `--eval EXPR` (evaluate a global
+expression and report the result; rejected for the live server and `--audit`).
+This lets a computed-style assertion cover states that headless Chrome cannot
+reach by hovering or clicking.
+
 ## Where the setting lives
 
 - **nvram variable:** `webui_theme_mode`
@@ -248,10 +255,11 @@ uncompressed files on disk:
 | **Modern layer subtotal** (the four `webui-modern-*` files) | **56,471 bytes (~55.1 KiB)** |
 | **Total added in modern mode** | **169,460 bytes (~165.5 KiB)** |
 
-The layer is under the 60 KiB (61,440 byte) hard cap enforced by the CSS
-check. Current headroom under the cap is 61,440 - 56,471 = 4,969 bytes
-(about 4.9 KiB). The Phase 2 core target is 56 KiB (57,344 bytes), leaving
-873 bytes under that target.
+The CSS check enforces both limits: it fails at or above 57,344 bytes (the
+56 KiB Phase 2 core target) and at or above 61,440 bytes (the 60 KiB hard cap),
+and prints the current size plus the target and hard-cap headroom. The layer is
+currently 56,471 bytes, 873 bytes under the target and 4,969 bytes under the
+hard cap.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -338,7 +346,8 @@ Run the default checks:
 bash tests/webui-theme/run.sh
 ```
 
-Run the opt-in real-page check (needs headless Chrome; not in the default run):
+Run the real-page check (needs headless Chrome; not in the default local run,
+runs on pull requests in CI):
 
 ```sh
 bash tests/webui-theme/run.sh --only preview
@@ -360,7 +369,7 @@ No npm, pip or network access is used.
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR8` or larger |
 | `asp` | The System row is hidden by default, offers both values via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
 | `state` | `state.js` markers, the `nvram_match`/`String()` prelude, block placement, injected CSS paths exist, no `?v=` |
-| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, layer size, `!important` audit, login gate/matrix and stylesheet placement |
+| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix and stylesheet placement, and the enforced size target: fails at or above 57,344 bytes (56 KiB) and at or above the 61,440-byte (60 KiB) hard cap |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `color-table.css`, or has a fallback; login CSS local tokens/fallbacks are compared with the base; no ROG-only fonts |
 | `icons` | SVG count and XML, 24×24 `viewBox`, `currentColor`, size limit, no scripts/external refs, every legacy painted icon covered or exempted |
 | `dict-static` | All 25 `*.dict` files define the three theme keys plus `Configuration_theme`, with no duplicates |
@@ -370,15 +379,31 @@ No npm, pip or network access is used.
 | `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references a stylesheet that resolves; the ASP row and `EN.dict` agree on the three keys |
 | `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern` and `Administration - System` |
 | `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/` |
-| `preview` | Opt-in real-page check through `tools/webui-preview/preview.py --probe`: 35 pages across 21 modern/legacy/branded scenarios, normally at 1280x900. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme, modern link counts, banner containment, no horizontal overflow, no broken visible images, no uncaught errors, APP icon masks, Parental Controls populated/empty, IPv6 empty/enabled and `disabled`/`dhcp6`, VPN inactive/configured, the System theme row, the AiProtection/YandexDNS `#mainTable_table` rows, the login card, and the short-view login footer/card position. Not in the default run; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
+| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 41 pages across 26 modern/legacy/branded scenarios. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme, modern link counts, banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, APP icon masks, AiProtection home card masks and accent fills, Parental Controls populated/empty (including `.add_btn` and the add/delete/generate handler eval), IPv6 empty/enabled and `disabled`/`dhcp6`, the IPv61 `dhcp6` input surface in visible and hidden states, VPN inactive/configured, the System theme row, the AiProtection/YandexDNS `#mainTable_table` rows, the login card, and the short-view login footer/card position. For the open language menu it asserts the navigation top is unchanged and a `<dd>` paints below the 54px banner. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
 
 `--only visual` and `--only preview` need `google-chrome`,
 `google-chrome-stable`, `chromium` or `chromium-browser`. Without one they print
 `SKIP visual: no headless Chrome` / `SKIP preview: no headless Chrome` and exit
 0, so they never block a build on browser availability. `visual` is part of the
-default run (it skips cleanly); `preview` is opt-in and must be selected with
-`--only preview`. `static` runs every static check (including `dict-static`),
-while `dict` runs both dictionary checks.
+default run (it skips cleanly); `preview` is not in the default local run and
+must be selected with `--only preview`. `static` runs every static check
+(including `dict-static`), while `dict` runs both dictionary checks.
+
+CI has two dependency-free theme jobs in
+`.github/workflows/github-actions.yml`:
+
+- `theme-checks` runs `bash tests/webui-theme/run.sh --only
+  static,matrix,contract,docs` on pull requests, branch pushes that change
+  non-ignored paths, and `workflow_dispatch`. It deliberately skips
+  `dict-pipeline` (the 32-bit `LnxDictPrep` loader is not guaranteed) and never
+  runs on tag pushes. The workflow's `paths-ignore` skips `updates/**` and
+  `**/*.md` for branch pushes.
+- `theme-preview` runs `bash tests/webui-theme/run.sh --only preview` on pull
+  requests only, using GitHub's preinstalled Chrome. Tag/release runs keep
+  using the existing build, release and manifest jobs unchanged.
+
+Both jobs use `ubuntu-24.04` and a plain `actions/checkout`; no container, npm,
+pip or network access is involved.
 
 ## Developer notes
 
@@ -395,10 +420,12 @@ while `dict` runs both dictionary checks.
   subset it uses with the same values and fallbacks; the static check compares
   those values with `webui-modern.css` and rejects a `var()` that is neither
   local nor fallbacked.
-- **Keep the layer under 60 KiB.** The four `webui-modern-*` files together
-  must stay below 61,440 bytes; the CSS check reports the exact size and fails
-  at or above it. The Phase 2 core target is 56 KiB so the deferred light
-  variant keeps at least 4 KiB of headroom.
+- **Keep the layer under 56 KiB.** The four `webui-modern-*` files together
+  must stay below the 57,344-byte Phase 2 core target; the CSS check reports
+  the exact size, the target headroom and the hard-cap headroom, and fails at
+  or above 57,344 bytes. The 61,440-byte hard cap remains a second, outer
+  limit. Any addition must be offset by trimming, because the target leaves
+  only 873 bytes of headroom.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification
   comment next to the declaration. The check reports the total and the number
@@ -459,9 +486,10 @@ Current limitations:
 - Client-table category descriptions are muted via
   `#mainTable_table .hint-color`; global `.hint-color` warnings keep their
   legacy yellow, and known inline warning spans keep the warning colour.
-- Visual verification combines the fixture-based `visual` check with the opt-in
-  real-page `preview` check (mock router state); there is no automated hardware
-  screenshot test. The status/port/span fixtures are still missing.
+- Visual verification combines the fixture-based `visual` check with the
+  real-page `preview` check (mock router state), which CI runs on pull
+  requests; there is no automated hardware screenshot test. The
+  status/port/span fixtures are still missing.
 
 Next phases:
 

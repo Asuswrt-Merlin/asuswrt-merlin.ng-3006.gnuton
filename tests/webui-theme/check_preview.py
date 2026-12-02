@@ -49,7 +49,8 @@ def page(path, selectors=None, theme=None, modern_links=None, banner=None,
 
 
 def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True,
-             window_size="1280,900"):
+             window_size="1280,900", styles=None, evals=None,
+             navigation_baseline=None, allow_out_of_bounds=()):
     return {
         "name": name,
         "kind": kind,
@@ -59,6 +60,10 @@ def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True,
         "pages": pages,
         "banner_overlap": banner_overlap,
         "window_size": window_size,
+        "styles": styles or [],
+        "evals": evals or [],
+        "navigation_baseline": navigation_baseline,
+        "allow_out_of_bounds": allow_out_of_bounds,
     }
 
 
@@ -101,6 +106,120 @@ VPN_CONFIGURED = [
     "--sysinfo", "vpnstatus.server.1=" + VPN_STATUS,
 ]
 
+WAN_MASK = "webui-modern/icons/wan.svg"
+ROUTER_MASK = "webui-modern/icons/router.svg"
+USERS_MASK = "webui-modern/icons/users.svg"
+SHIELD_MASK = "webui-modern/icons/shield.svg"
+ACCENT_BG = "rgb(97, 173, 255)"
+DARK_SURFACE = "rgb(24, 24, 24)"
+LEGACY_INPUT_GREYS = ("rgb(204, 204, 204)", "rgb(89, 110, 116)")
+
+# index.asp paints the network-map glyphs with an inline sprite background;
+# modern mode replaces them with line-icon masks on the accent fill.
+INDEX_ICON_SELECTORS = {
+    "#iconInternet": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=WAN_MASK,
+        background_color=ACCENT_BG,
+    ),
+    "#iconRouter": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=ROUTER_MASK,
+        background_color=ACCENT_BG,
+    ),
+    "#iconClient": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=USERS_MASK,
+        background_color=ACCENT_BG,
+    ),
+}
+
+# The language menu is a hover dropdown; force it open with --style.  The
+# closed pass supplies the navigation baseline so the open pass can prove the
+# bar does not move.
+NAVIGATION_SELECTORS = {
+    "ul.navigation": selector(count=1, visible=True),
+    "ul.navigation li dt": selector(count=1, visible=True),
+}
+
+LANGUAGE_OPEN_SELECTORS = {
+    "ul.navigation": selector(count=1, visible=True),
+    "ul.navigation li dd": selector(min_count=2, min_visible=1, below_banner=True),
+}
+LANGUAGE_OPEN_STYLE = "ul.navigation li dd{display:block !important}"
+
+# AiProtection_HomeProtection.asp renders one .AiProtection_01 hero card and
+# two .AiProtection_02 cards.  Their legacy PNG backgrounds are replaced by
+# the router/shield masks on the accent fill.
+AIPROTECTION_SELECTORS = {
+    ".AiProtection_01": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=ROUTER_MASK,
+        background_color=ACCENT_BG,
+    ),
+    ".AiProtection_02": selector(
+        count=2,
+        min_visible=2,
+        background_image="none",
+        mask_contains=SHIELD_MASK,
+        background_color=ACCENT_BG,
+    ),
+}
+
+# inputCtrl() writes an inline grey on the prefix-length inputs.  The disabled
+# IPv6 (unit 0) settings scenario hides the input (#CCCCCC) and the IPv61 dhcp6
+# scenario keeps its table visible (#596E74); both computed backgrounds must be
+# the dark surface token.
+IPV6_DISABLED_SELECTORS = {
+    'input[name="ipv6_prefix_len_wan"]': selector(
+        count=1,
+        visible=False,
+        background_image="none",
+        background_color=DARK_SURFACE,
+        background_color_not=LEGACY_INPUT_GREYS,
+        background_dark=True,
+    ),
+}
+
+IPV61_INPUT_SELECTORS = {
+    'input[name="ipv61_prefix_len_wan"]': selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        background_color=DARK_SURFACE,
+        background_color_not=LEGACY_INPUT_GREYS,
+        background_dark=True,
+    ),
+}
+
+IPV61_HIDDEN_SELECTORS = {
+    'input[name="ipv61_prefix_len_wan"]': selector(
+        count=1,
+        visible=False,
+        background_image="none",
+        background_color=DARK_SURFACE,
+        background_color_not=LEGACY_INPUT_GREYS,
+        background_dark=True,
+    ),
+}
+
+PARENTAL_EVALS = [
+    (
+        "typeof addRow_main === 'function' && "
+        "typeof deleteRow_main === 'function' && "
+        "typeof gen_lantowanTable === 'function'",
+        "true",
+    ),
+]
+
 APP_SELECTORS = {
     ".app_list": selector(min_count=3, min_visible=3),
     ".app_list::after": selector(
@@ -122,6 +241,7 @@ PARENTAL_SELECTORS = {
     ".parental_table > tbody > tr": selector(min_count=3, min_visible=3),
     ".parental_table .edit_btn": selector(visible=True),
     ".parental_table .remove_btn": selector(visible=True),
+    ".parental_table .add_btn": selector(visible=True),
 }
 
 PARENTAL_EMPTY_SELECTORS = {
@@ -215,11 +335,45 @@ SCENARIOS = [
     scenario(
         "modern-admin", "modern", "rt-be82u", MODERN,
         [
-            page("/index.asp", {".banner1": selector(count=1, visible=True)}),
+            page(
+                "/index.asp",
+                dict(INDEX_ICON_SELECTORS, **{
+                    ".banner1": selector(count=1, visible=True),
+                }),
+            ),
             page("/APP_Installation.asp", APP_SELECTORS),
             page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
             page("/Main_Login.asp", LOGIN_SELECTORS, banner=False),
         ],
+    ),
+    # Fixed 998px shell at 1024: the network map and System page must fit
+    # without a horizontal scrollbar.  The page spec for /index.asp also gives
+    # the open-language-menu scenario its closed navigation baseline.
+    scenario(
+        "modern-1024", "modern", "rt-be82u", MODERN,
+        [
+            page(
+                "/index.asp",
+                dict(NAVIGATION_SELECTORS, **{
+                    ".banner1": selector(count=1, visible=True),
+                }),
+            ),
+            page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
+        ],
+        window_size="1024,900",
+    ),
+    # Hover menus do not open in headless Chrome; --style forces every dd
+    # open.  The navigation top must not move and a dd must paint below the
+    # 54px banner.
+    scenario(
+        "modern-1024-language", "modern", "rt-be82u", MODERN,
+        [page("/index.asp", LANGUAGE_OPEN_SELECTORS)],
+        styles=[LANGUAGE_OPEN_STYLE],
+        window_size="1024,900",
+        navigation_baseline="modern-1024",
+        # The forced-open dropdown intentionally extends below the 54px bar;
+        # the dd below-banner assertion is the replacement for containment.
+        allow_out_of_bounds=(".navigation",),
     ),
     # Short-viewport error state. Chrome clamps the requested 320x480 window to
     # an effective 500x393 viewport; the separate 320x480 screenshot is the
@@ -238,6 +392,7 @@ SCENARIOS = [
         "modern-parental", "modern", "rt-be82u", MODERN,
         [page("/ParentalControl.asp", PARENTAL_SELECTORS)],
         args=PARENTAL_RULES,
+        evals=PARENTAL_EVALS,
     ),
     scenario(
         "modern-parental-empty", "modern", "rt-be82u", MODERN,
@@ -255,8 +410,12 @@ SCENARIOS = [
     ),
     scenario(
         "modern-ipv6-advanced-disabled", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_IPv6_Content.asp",
-              {"#ipv6_service": selector(selected_value="disabled")})],
+        [page(
+            "/Advanced_IPv6_Content.asp",
+            dict(IPV6_DISABLED_SELECTORS, **{
+                "#ipv6_service": selector(selected_value="disabled"),
+            }),
+        )],
         args=["--nvram", "ipv6_service=disabled"],
     ),
     scenario(
@@ -264,6 +423,21 @@ SCENARIOS = [
         [page("/Advanced_IPv6_Content.asp",
               {"#ipv6_service": selector(selected_value="dhcp6")})],
         args=["--nvram", "ipv6_service=dhcp6"],
+    ),
+    # Advanced_IPv61_Content.asp keeps the WAN table visible in the default
+    # dhcp6 state and inputCtrl() writes the legacy #596E74 inline grey; the
+    # modern surface rule must replace it.  A second scenario sets
+    # ipv61_dhcp_pd=0, which hides the table, to keep the hidden-state coverage.
+    scenario(
+        "modern-ipv61-dhcp6", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_IPv61_Content.asp", IPV61_INPUT_SELECTORS)],
+        args=["--nvram", "ipv61_service=dhcp6"],
+    ),
+    scenario(
+        "modern-ipv61-dhcp6-hidden", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_IPv61_Content.asp", IPV61_HIDDEN_SELECTORS)],
+        args=["--nvram", "ipv61_service=dhcp6",
+              "--nvram", "ipv61_dhcp_pd=0"],
     ),
     scenario(
         "modern-vpn-inactive", "modern", "rt-be82u", MODERN,
@@ -284,6 +458,14 @@ SCENARIOS = [
             page("/YandexDNS.asp", REGRESSION_SELECTORS),
         ],
         args=["--nvram", "wrs_enable=1", "--nvram", "yadns_enable_x=1"],
+    ),
+    # AiProtection home cards: legacy 34x34 PNG heroes, modern router/shield
+    # masks on the accent fill.  Both cards are visible on rt-be82u because
+    # dpi_mals/dpi_vp are enabled in the profile.
+    scenario(
+        "modern-aiprotection-home", "modern", "rt-be82u", MODERN,
+        [page("/AiProtection_HomeProtection.asp", AIPROTECTION_SELECTORS)],
+        args=["--nvram", "wrs_enable=1"],
     ),
     scenario(
         "legacy-admin", "legacy", "rt-be82u", LEGACY,
@@ -383,7 +565,7 @@ def add_failure(failures, where, message):
     failures.append(f"{where}: {message}")
 
 
-def check_selector(failures, where, name, report, spec):
+def check_selector(failures, where, name, report, spec, banner_bottom=None):
     if not isinstance(report, dict):
         add_failure(failures, where, f"selector {name!r} has no report")
         return
@@ -424,6 +606,19 @@ def check_selector(failures, where, name, report, spec):
                 failures, where,
                 f"{name!r} top {top!r} > {spec['max_top']!r}",
             )
+    if spec.get("below_banner"):
+        bottom = (report.get("rect") or {}).get("bottom")
+        if not isinstance(banner_bottom, (int, float)):
+            add_failure(
+                failures, where,
+                f"{name!r} cannot be checked below the banner: no banner rect",
+            )
+        elif not isinstance(bottom, (int, float)) or bottom <= banner_bottom + 1:
+            add_failure(
+                failures, where,
+                f"{name!r} bottom {bottom!r} is not below the banner "
+                f"bottom {banner_bottom!r}",
+            )
     if "text_contains" in spec:
         text = report.get("innerText") or ""
         if spec["text_contains"] not in text:
@@ -439,6 +634,14 @@ def check_selector(failures, where, name, report, spec):
                 f"{name!r} backgroundImage does not contain "
                 f"{spec['background_contains']!r} (got {value!r})",
             )
+    if "background_image" in spec:
+        value = report.get("backgroundImage")
+        if value != spec["background_image"]:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundImage {value!r} != "
+                f"{spec['background_image']!r}",
+            )
     if "mask_contains" in spec:
         value = report.get("maskImage") or ""
         if spec["mask_contains"] not in value or value == "none":
@@ -451,13 +654,49 @@ def check_selector(failures, where, name, report, spec):
         value = report.get("content")
         if value in (None, "none"):
             add_failure(failures, where, f"{name!r} has no generated content")
-    if "background_color_not" in spec:
+    if "background_color" in spec:
         value = report.get("backgroundColor")
-        if value == spec["background_color_not"]:
+        if value != spec["background_color"]:
             add_failure(
                 failures, where,
-                f"{name!r} backgroundColor is {value!r}",
+                f"{name!r} backgroundColor {value!r} != "
+                f"{spec['background_color']!r}",
             )
+    if "background_color_not" in spec:
+        excluded = spec["background_color_not"]
+        if isinstance(excluded, str):
+            excluded = (excluded,)
+        value = report.get("backgroundColor")
+        if value in excluded:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor is the excluded value {value!r}",
+            )
+    if spec.get("background_dark"):
+        value = report.get("backgroundColor") or ""
+        match = re.fullmatch(
+            r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"
+            r"(?:\s*,\s*([0-9.]+))?\s*\)",
+            value,
+        )
+        if match is None:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor {value!r} is not an rgb() colour",
+            )
+        else:
+            alpha = float(match.group(4)) if match.group(4) is not None else 1.0
+            red, green, blue = (int(channel) for channel in match.groups()[:3])
+            if alpha <= 0:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is fully transparent",
+                )
+            elif (red + green + blue) / 3 >= 64:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is not a dark surface",
+                )
     if "color" in spec and report.get("color") != spec["color"]:
         add_failure(
             failures, where,
@@ -498,6 +737,10 @@ def check_page(failures, scenario_spec, page_spec, report):
             or not isinstance(report["errors"], list)
             or not all(isinstance(item, dict) for item in report["errors"])):
         schema_errors.append("errors must be a list of objects")
+    if ("evals" not in report
+            or not isinstance(report["evals"], list)
+            or not all(isinstance(item, dict) for item in report["evals"])):
+        schema_errors.append("evals must be a list of objects")
     if schema_errors:
         add_failure(
             failures, where,
@@ -569,6 +812,52 @@ def check_page(failures, scenario_spec, page_spec, report):
             f"uncaught {error.get('type', 'error')}: {message}",
         )
 
+    expected_evals = scenario_spec.get("evals") or []
+    expected_by_expression = {
+        expression: expected for expression, expected in expected_evals
+    }
+    actual_items = report["evals"]
+    actual_expressions = [item.get("expression") for item in actual_items]
+    if len(actual_expressions) != len(set(actual_expressions)):
+        add_failure(
+            failures, where,
+            "duplicate eval result(s): " + ", ".join(
+                expression
+                for expression in actual_expressions
+                if actual_expressions.count(expression) > 1
+            ),
+        )
+    for expression in actual_expressions:
+        if expression not in expected_by_expression:
+            add_failure(
+                failures, where,
+                f"unexpected eval result for {expression!r}",
+            )
+    for expression, expected in expected_evals:
+        item = next(
+            (
+                entry for entry in actual_items
+                if entry.get("expression") == expression
+            ),
+            None,
+        )
+        if item is None:
+            add_failure(
+                failures, where,
+                f"eval result for {expression!r} is missing",
+            )
+        elif item.get("error"):
+            add_failure(
+                failures, where,
+                f"eval {expression!r} errored: {item['error']}",
+            )
+        elif item.get("value") != expected:
+            add_failure(
+                failures, where,
+                f"eval {expression!r} is {item.get('value')!r}, "
+                f"expected {expected!r}",
+            )
+
     banner_expected = page_spec["banner"]
     if banner_expected is None:
         banner_expected = page_spec["path"] != "/Main_Login.asp"
@@ -577,11 +866,16 @@ def check_page(failures, scenario_spec, page_spec, report):
         if not banner.get("present"):
             add_failure(failures, where, "banner .banner1 is missing")
         else:
-            if not banner.get("contained"):
+            out_of_bounds = [
+                label
+                for label in banner.get("outOfBounds") or []
+                if label not in (scenario_spec.get("allow_out_of_bounds") or ())
+            ]
+            if out_of_bounds:
                 add_failure(
                     failures, where,
                     "banner children out of bounds: "
-                    + ", ".join(banner.get("outOfBounds") or ["?"]),
+                    + ", ".join(out_of_bounds),
                 )
             if scenario_spec["banner_overlap"] and banner.get("overlaps"):
                 pairs = ", ".join(
@@ -590,8 +884,16 @@ def check_page(failures, scenario_spec, page_spec, report):
                 add_failure(failures, where, f"banner child overlap: {pairs}")
 
     selectors = report.get("selectors") or {}
+    banner_rect = banner.get("rect") or {}
     for name, spec in page_spec["selectors"].items():
-        check_selector(failures, where, name, selectors.get(name), spec)
+        check_selector(
+            failures,
+            where,
+            name,
+            selectors.get(name),
+            spec,
+            banner_bottom=banner_rect.get("bottom"),
+        )
 
 
 def run_scenario(scenario_spec):
@@ -611,6 +913,10 @@ def run_scenario(scenario_spec):
     command.extend(scenario_spec["args"])
     for name in selectors:
         command.extend(["--selector", name])
+    for style in scenario_spec.get("styles") or []:
+        command.extend(["--style", style])
+    for expression, _expected in scenario_spec.get("evals") or []:
+        command.extend(["--eval", expression])
     command.append("--probe")
     command.extend(page_spec["path"] for page_spec in scenario_spec["pages"])
 
@@ -663,10 +969,97 @@ def run_scenario(scenario_spec):
     return True, reports, None
 
 
+def self_check_helpers():
+    """Fast checks for the preview helper rules, independent of page probes."""
+    problems = []
+
+    def fake_report(color):
+        return {
+            "count": 1,
+            "visibleCount": 1,
+            "rect": {"top": 0, "bottom": 1},
+            "backgroundColor": color,
+        }
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_dark", fake_report("rgba(0, 0, 0, 0)"),
+        selector(background_dark=True),
+    )
+    if not failures:
+        problems.append(
+            "background_dark accepted fully transparent rgba(0, 0, 0, 0)"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_dark", fake_report(DARK_SURFACE),
+        selector(background_dark=True),
+    )
+    if failures:
+        problems.append(
+            f"background_dark rejected {DARK_SURFACE}: {failures[0]}"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_dark", fake_report("rgb(204, 204, 204)"),
+        selector(background_dark=True),
+    )
+    if not failures:
+        problems.append("background_dark accepted the legacy light grey")
+
+    guard_cases = (
+        (
+            "--style without --probe/--shot",
+            ["--style", "body{}", "--audit"],
+            "--style requires --probe or --shot",
+        ),
+        (
+            "--eval with --audit",
+            ["--eval", "1+1", "--audit"],
+            "--eval requires --probe",
+        ),
+        (
+            "--eval with --audit --probe",
+            ["--eval", "1+1", "--audit", "--probe", "/index.asp"],
+            "--eval requires --probe",
+        ),
+    )
+    for label, arguments, message in guard_cases:
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(PREVIEW)] + arguments,
+                cwd=str(ROOT),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            problems.append(f"could not run the {label} self-check: {error}")
+            continue
+        output = (proc.stdout or "") + (proc.stderr or "")
+        if proc.returncode != 2 or message not in output:
+            problems.append(
+                f"preview.py {label} did not exit 2 with {message!r} "
+                f"(rc={proc.returncode})"
+            )
+
+    return problems
+
+
 def main():
     if not PREVIEW.is_file():
         print(f"FAIL preview: missing {PREVIEW}")
         return 1
+
+    self_check_problems = self_check_helpers()
+    if self_check_problems:
+        for problem in self_check_problems:
+            print(f"FAIL preview: self-check: {problem}")
+        return 1
+
     if not find_chrome():
         print("SKIP preview: no headless Chrome")
         return 0
@@ -674,6 +1067,7 @@ def main():
     failures = []
     counts = {"modern": 0, "legacy": 0, "branded": 0}
     pages_checked = 0
+    navigation_tops = {}
 
     for scenario_spec in SCENARIOS:
         ok, reports, error = run_scenario(scenario_spec)
@@ -703,6 +1097,36 @@ def main():
                 "unexpected page report(s): " + ", ".join(extra),
             )
 
+        for page_spec in scenario_spec["pages"]:
+            report = reports.get(page_spec["path"]) or {}
+            navigation = (report.get("selectors") or {}).get("ul.navigation")
+            if isinstance(navigation, dict):
+                top = (navigation.get("rect") or {}).get("top")
+                if isinstance(top, (int, float)):
+                    navigation_tops[scenario_spec["name"]] = top
+
+        baseline = scenario_spec.get("navigation_baseline")
+        if baseline:
+            where = f"{scenario_spec['name']} navigation"
+            baseline_top = navigation_tops.get(baseline)
+            open_top = navigation_tops.get(scenario_spec["name"])
+            if not isinstance(baseline_top, (int, float)):
+                add_failure(
+                    failures, where,
+                    f"baseline scenario {baseline!r} reported no navigation top",
+                )
+            elif not isinstance(open_top, (int, float)):
+                add_failure(
+                    failures, where,
+                    "open-language-menu pass reported no navigation top",
+                )
+            elif abs(open_top - baseline_top) > 1:
+                add_failure(
+                    failures, where,
+                    f"top moved from {baseline_top!r} to {open_top!r} "
+                    "when the language menu opened",
+                )
+
     if failures:
         for failure in failures:
             print(f"FAIL preview: {failure}")
@@ -716,7 +1140,7 @@ def main():
         f"PASS preview: {pages_checked} real pages in {len(SCENARIOS)} "
         f"scenarios (modern {counts['modern']}, legacy {counts['legacy']}, "
         f"branded {counts['branded']}); theme, CSS links, banner, overflow, "
-        "images, selectors and console clean"
+        "images, selectors, eval results and console clean"
     )
     return 0
 
