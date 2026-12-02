@@ -145,7 +145,7 @@ Notes:
 | Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css` |
 | System Status panel | Partial | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are Phase 2 |
 | AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
-| AiProtection home cards | Partial | `.block_bg` surface and inline description text; iphoneSwitch artwork and page icons remain legacy |
+| AiProtection home cards | Partial | `.block_bg` surface, inline description text, modern switches and router/shield hero icons; card layout remains legacy |
 | Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; GS aliases are mapped; secondary entries may share a family icon |
 | iphoneSwitch toggles | Modern | `jquery.iphone-switch.js` renders `.modern_switch` in modern mode; legacy/ROG/TUF keep the PNG sprite |
 | Menu/tab navigation | Modern (all modes) | Targets moved from `title` to `data-url`; internal `.asp` filenames no longer appear as browser tooltips |
@@ -154,6 +154,7 @@ Notes:
 | Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
 | `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
 | Footer | Modern | Links, search field, help/search icons and copyright |
+| Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; topology canvases remain legacy |
 | FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
 | Header branding | Legacy | Inline float/negative-margin layout; Phase 2 |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
@@ -197,12 +198,12 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
 | `webui-modern.css` | 22,136 bytes (~22 KiB) |
 | `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 13,255 bytes (~13 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **42,797 bytes (~42 KiB)** |
-| **Total added in modern mode** | **155,786 bytes (~152 KiB)** |
+| `webui-modern-pages.css` | 16,599 bytes (~16 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **46,141 bytes (~45 KiB)** |
+| **Total added in modern mode** | **159,130 bytes (~155 KiB)** |
 
 The layer is under the 48 KiB (49,152 byte) Phase 2 budget enforced by the CSS
-check. Current headroom is about 6 KiB for the remaining Phase 2 page rules.
+check. Current headroom is about 3 KiB for the remaining Phase 2 page rules.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -326,7 +327,7 @@ checks.
   selector mapping to the header comment of `webui-modern-icons.css`. Every
   `.menu_*` and `css/icon.css` class that paints a background image must be
   covered or listed in a `webui-icon-exempt: .selector (reason)` comment (vendor
-  logos are exempt). The pack currently has 32 icons.
+  logos are exempt). The pack currently has 36 icons.
 - **Adding dictionary keys.** Add non-empty values for every new key to all 25
   language `*.dict` files; the label reuses the existing `Configuration_theme`
   key. Do not duplicate keys. `LnxDictPrep` and `gendict.pl` must both succeed.

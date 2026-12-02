@@ -61,6 +61,61 @@ html[data-webui-theme="modern"] .banner1 {
 	border-bottom: 1px solid var(--wm-border);
 	border-radius: var(--wm-radius) var(--wm-radius) 0 0;
 	color: var(--wm-text);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 0 14px;
+	box-sizing: border-box;
+}
+
+html[data-webui-theme="modern"] .banner1 > img[align="left"] {
+	float: none !important; /* legacy align/float */
+	width: auto;
+	height: 36px;
+}
+
+html[data-webui-theme="modern"] .banner1 > div[align="center"] {
+	margin: 0 !important; /* legacy -90px model-name offset */
+}
+
+html[data-webui-theme="modern"] .banner1 > div[style*="float:left"] {
+	float: none !important; /* legacy Merlin logo float */
+	margin: 0 !important;
+	width: auto !important;
+	height: auto !important;
+}
+
+html[data-webui-theme="modern"] .banner1 > div[style*="float:left"] img {
+	width: auto;
+	height: 40px;
+}
+
+html[data-webui-theme="modern"] .banner1 > a {
+	display: flex;
+	align-items: center;
+	margin: 0 !important;
+}
+
+html[data-webui-theme="modern"] .banner1 > a:first-of-type {
+	margin-left: auto !important; /* push logout/reboot/language right */
+}
+
+html[data-webui-theme="modern"] .banner1 > a .titlebtn {
+	margin: 0 !important;
+}
+
+html[data-webui-theme="modern"] .banner1 > .navigation {
+	float: none !important;
+	margin: 0 0 0 8px !important;
+}
+
+html[data-webui-theme="modern"] #modelName_top {
+	margin: 0 !important;
+	line-height: 1.2;
+	max-width: 200px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 html[data-webui-theme="modern"] .content {

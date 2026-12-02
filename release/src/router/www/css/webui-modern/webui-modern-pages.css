@@ -163,7 +163,76 @@ html[data-webui-theme="modern"] .line {
 	border-bottom-color: var(--wm-border, rgba(255, 255, 255, 0.14));
 }
 
+/* ------------------------------------------------------ network map icons */
+html[data-webui-theme="modern"] #iconInternet,
+html[data-webui-theme="modern"] #iconInternet_primary,
+html[data-webui-theme="modern"] #iconInternet_secondary,
+html[data-webui-theme="modern"] #iconRouter,
+html[data-webui-theme="modern"] #iconClient,
+html[data-webui-theme="modern"] .iconUSBdisk,
+html[data-webui-theme="modern"] .iconAMesh,
+html[data-webui-theme="modern"] .iconAMesh_dis,
+html[data-webui-theme="modern"] .iconPrinter,
+html[data-webui-theme="modern"] .iconmodem,
+html[data-webui-theme="modern"] #iconWebcam {
+	background-image: none;
+	background-color: var(--wm-accent-hover, #61adff);
+	-webkit-mask-image: var(--wm-page-icon);
+	mask-image: var(--wm-page-icon);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: var(--wm-page-icon-size, 64px);
+	mask-size: var(--wm-page-icon-size, 64px);
+}
+
+html[data-webui-theme="modern"] #iconInternet a,
+html[data-webui-theme="modern"] #iconInternet_primary a,
+html[data-webui-theme="modern"] #iconInternet_secondary a {
+	background-image: none;
+}
+
+html[data-webui-theme="modern"] #iconInternet,
+html[data-webui-theme="modern"] #iconInternet_primary,
+html[data-webui-theme="modern"] #iconInternet_secondary {
+	--wm-page-icon: url("/images/webui-modern/icons/wan.svg");
+	--wm-page-icon-size: 76px;
+}
+
+html[data-webui-theme="modern"] #iconRouter { --wm-page-icon: url("/images/webui-modern/icons/router.svg"); --wm-page-icon-size: 76px; }
+html[data-webui-theme="modern"] #iconClient { --wm-page-icon: url("/images/webui-modern/icons/users.svg"); --wm-page-icon-size: 68px; }
+html[data-webui-theme="modern"] .iconUSBdisk { --wm-page-icon: url("/images/webui-modern/icons/usb.svg"); --wm-page-icon-size: 58px; }
+html[data-webui-theme="modern"] .iconAMesh { --wm-page-icon: url("/images/webui-modern/icons/aimesh.svg"); --wm-page-icon-size: 64px; }
+html[data-webui-theme="modern"] .iconAMesh_dis { --wm-page-icon: url("/images/webui-modern/icons/aimesh.svg"); --wm-page-icon-size: 64px; background-color: var(--wm-text-muted, #b3b3b3); }
+html[data-webui-theme="modern"] .iconPrinter { --wm-page-icon: url("/images/webui-modern/icons/printer.svg"); --wm-page-icon-size: 60px; }
+html[data-webui-theme="modern"] .iconmodem { --wm-page-icon: url("/images/webui-modern/icons/modem.svg"); --wm-page-icon-size: 64px; }
+html[data-webui-theme="modern"] #iconWebcam { --wm-page-icon: url("/images/webui-modern/icons/webcam.svg"); --wm-page-icon-size: 60px; }
+
 /* ------------------------------------------------------------ AiProtection */
+
+/* Home cards still use the legacy PNG hero art; use the modern line set. */
+html[data-webui-theme="modern"] .AiProtection_01,
+html[data-webui-theme="modern"] .AiProtection_02 {
+	background-image: none;
+	background-color: var(--wm-accent-hover, #61adff);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 88px 88px;
+	mask-size: 88px 88px;
+}
+
+html[data-webui-theme="modern"] .AiProtection_01 {
+	-webkit-mask-image: url("/images/webui-modern/icons/router.svg");
+	mask-image: url("/images/webui-modern/icons/router.svg");
+}
+
+html[data-webui-theme="modern"] .AiProtection_02 {
+	-webkit-mask-image: url("/images/webui-modern/icons/shield.svg");
+	mask-image: url("/images/webui-modern/icons/shield.svg");
+}
 
 /* The weakness scan popup is a light-grey table inside a dark overlay. */
 html[data-webui-theme="modern"] .weakness_status {
