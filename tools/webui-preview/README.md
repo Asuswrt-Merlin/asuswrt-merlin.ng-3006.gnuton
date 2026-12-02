@@ -258,8 +258,8 @@ the capture. The output files are ignored by git.
   not part of the page list.
 * `--probe /QIS_wizard.htm` currently fails: the preview `/check_Auth.cgi`
   returns an empty body and the page redirects to `/Main_Login.asp` without the
-  probe query. Probing QIS needs a `check_Auth.cgi` mock or a
-  redirect-preserving probe; this is deferred to the QIS verification slice.
+  probe query. QIS is verified statically; probing requires a `check_Auth.cgi`
+  mock or a redirect-preserving probe.
 * Do not expose the server on an untrusted network. It only listens on
   `127.0.0.1` by default and serves the repository's web tree.
 

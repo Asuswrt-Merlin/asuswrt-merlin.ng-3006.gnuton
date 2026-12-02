@@ -23,10 +23,14 @@ MODERN_FILES = (
     "webui-modern.css",
     "webui-modern-icons.css",
     "webui-modern-pages.css",
+    "webui-modern-login.css",
 )
 ICON_DIR = WWW / "images/webui-modern/icons"
 ICON_CSS = MODERN_DIR / "webui-modern-icons.css"
 PAGES_CSS = MODERN_DIR / "webui-modern-pages.css"
+LOGIN_CSS = MODERN_DIR / "webui-modern-login.css"
+LOGIN_ASP = WWW / "Main_Login.asp"
+LOGIN_CSS_PATH = "/css/webui-modern/webui-modern-login.css"
 APP_PAGE = WWW / "APP_Installation.asp"
 PARENTAL_PAGE = WWW / "ParentalControl.asp"
 LEGACY_ICON_CSS = WWW / "css/icon.css"
@@ -678,6 +682,275 @@ def load_css():
     return result
 
 
+def wm_token_map(parsed_css, path):
+    """Return the --wm-* declarations in the top-level modern scope of one file."""
+    tokens = {}
+    for css_path, _raw, _code, rules in parsed_css:
+        if css_path != path:
+            continue
+        for rule in rules:
+            selector = re.sub(r"\s+", " ", rule["selector"]).strip()
+            if selector != SCOPE:
+                continue
+            for match in re.finditer(r"(--wm-[-\w]+)\s*:\s*([^;]+)", rule["body"]):
+                value = re.sub(r"\s+", " ", match.group(2)).strip()
+                tokens[match.group(1)] = value
+    return tokens
+
+
+def state_login_matrix():
+    """Derive the login-relevant gate names from state.js, not a third list.
+
+    The theme block holds the !isSupport(...) keys, parent.webWrapper and the
+    !isGundam/!isKimetsu/!isEva flags.  The CoBrand values and the GD
+    territory test live in those flag declarations just above the block, so
+    resolve them from state.js instead of duplicating the matrix here.
+
+    Known future-drift edge: a new key routed through a helper flag declared
+    outside the WEBUI_THEME_START block, or another in_territory_code() added
+    to isGundam, is not auto-detected here.  check_theme_resolution.mjs
+    exercises the current gate semantics; extend this parser if the state.js
+    helper structure changes.
+    """
+    if not STATE.is_file():
+        return None, [f"missing {rel(STATE)}"]
+    text = read_text(STATE)
+    start = text.find("/* WEBUI_THEME_START */")
+    end = text.find("/* WEBUI_THEME_END */")
+    if start < 0 or end <= start:
+        return None, [f"{rel(STATE)} has no WEBUI_THEME_START/END block"]
+    block = text[start:end]
+
+    problems = []
+    keys = set(re.findall(r'isSupport\(\s*"([^"]+)"\s*\)', block))
+    if not keys:
+        problems.append(f"{rel(STATE)} theme block has no isSupport() keys")
+
+    flags = set(re.findall(r"!(is[A-Za-z0-9_]+)", block)) - {"isSupport"}
+    co_brand = set()
+    territory = None
+    for flag in sorted(flags):
+        declaration = re.search(
+            rf"\bvar\s+{re.escape(flag)}\s*=\s*([^;]+);", text
+        )
+        if declaration is None:
+            problems.append(
+                f"{rel(STATE)} theme block references unknown flag {flag!r}"
+            )
+            continue
+        expression = declaration.group(1)
+        co_brand.update(
+            re.findall(r"CoBrand_flag\s*==\s*['\"]?(\d+)", expression)
+        )
+        if re.search(r'in_territory_code\(\s*"GD"\s*\)', expression):
+            territory = "GD"
+
+    matrix = {
+        "is_support": keys,
+        "co_brand": co_brand,
+        "territory": territory,
+        "web_wrapper": "parent.webWrapper" in block,
+    }
+    return matrix, problems
+
+
+def login_gate_matrix(gate):
+    """Return the gating names the Main_Login.asp gate actually checks."""
+    return {
+        "is_support": set(re.findall(r'isSupport\(\s*"([^"]+)"\s*\)', gate)),
+        "co_brand": set(
+            re.findall(
+                r'String\(\s*<%\s*nvram_match\(\s*"CoBrand"\s*,\s*"(\d+)"'
+                r'\s*,\s*"1"\s*\)\s*;?\s*%>\s*\)\s*===\s*"1"',
+                gate,
+            )
+        ),
+        "territory": (
+            "GD"
+            if re.search(r"search\(\s*['\"]GD['\"]\s*\)\s*!=\s*-1", gate)
+            else None
+        ),
+        "web_wrapper": "parent.webWrapper" in gate,
+    }
+
+
+def check_login_gate():
+    """Main_Login.asp pre-auth gate, its matrix and its stylesheet link."""
+    problems = []
+    if not LOGIN_ASP.is_file():
+        problems.append(f"missing {rel(LOGIN_ASP)}")
+        return problems, ""
+
+    login = read_text(LOGIN_ASP)
+    if LOGIN_CSS_PATH not in login:
+        problems.append(f"{rel(LOGIN_ASP)} does not reference {LOGIN_CSS_PATH}")
+    if not LOGIN_CSS.is_file():
+        problems.append(f"missing {rel(LOGIN_CSS)}")
+    if not re.search(
+        r"document\.write\(\s*'<link[^']*" + re.escape(LOGIN_CSS_PATH), login
+    ):
+        problems.append(
+            f"{rel(LOGIN_ASP)} must inject {LOGIN_CSS_PATH} with document.write()"
+        )
+
+    start_marker = "/* WEBUI_THEME_LOGIN_START"
+    end_marker = "/* WEBUI_THEME_LOGIN_END */"
+    start = login.find(start_marker)
+    end = login.find(end_marker)
+    head = login.find("</head>")
+    is_support = login.find("function isSupport(")
+    if start < 0:
+        problems.append(f"missing {start_marker} in {rel(LOGIN_ASP)}")
+    if end < 0:
+        problems.append(f"missing {end_marker} in {rel(LOGIN_ASP)}")
+    if is_support < 0:
+        problems.append(f"{rel(LOGIN_ASP)} has no function isSupport() declaration")
+    if start >= 0 and end > start:
+        if not (is_support < start < end < head):
+            problems.append(
+                "login gate must be declared after function isSupport() and "
+                "before </head>"
+            )
+        gate = login[start:end]
+        if 'nvram_get("webui_theme_mode")' in login:
+            problems.append(
+                f'{rel(LOGIN_ASP)} embeds the raw nvram theme value; use '
+                'nvram_match("webui_theme_mode", "modern", "1")'
+            )
+        if not re.search(
+            r'String\(\s*<%\s*nvram_match\(\s*"webui_theme_mode"\s*,\s*'
+            r'"modern"\s*,\s*"1"\s*\)\s*;?\s*%>\s*\)\s*===\s*"1"',
+            gate,
+        ):
+            problems.append(
+                'login gate must read String(<% nvram_match("webui_theme_mode", '
+                '"modern", "1"); %>) === "1"'
+            )
+        state_matrix, state_problems = state_login_matrix()
+        problems.extend(state_problems)
+        if state_matrix is not None:
+            gate_matrix = login_gate_matrix(gate)
+            for field, label in (
+                ("is_support", "isSupport() keys"),
+                ("co_brand", "CoBrand values"),
+                ("territory", "GD territory test"),
+                ("web_wrapper", "parent.webWrapper probe"),
+            ):
+                if gate_matrix[field] != state_matrix[field]:
+                    problems.append(
+                        f"login gate {label} do not match state.js: "
+                        f"gate={gate_matrix[field]!r}, "
+                        f"state.js={state_matrix[field]!r}"
+                    )
+        branch = re.search(
+            r"if\s*\(\s*requested\s*&&\s*supported\s*\)\s*\{"
+            r"(?P<modern>.*?)\}\s*else\s*\{(?P<legacy>.*?)\}",
+            gate,
+            re.S,
+        )
+        if branch is None:
+            problems.append(
+                "login gate must branch on if(requested && supported){...}else{...}"
+            )
+        else:
+            modern_branch = branch.group("modern")
+            if (
+                "document.write" not in modern_branch
+                or LOGIN_CSS_PATH not in modern_branch
+            ):
+                problems.append(
+                    "login stylesheet link must be inside "
+                    "if(requested && supported){...}, not the legacy branch"
+                )
+            if 'setAttribute("data-webui-theme", "modern")' not in modern_branch:
+                problems.append(
+                    'the if(requested && supported) branch must set '
+                    'data-webui-theme="modern"'
+                )
+            if (
+                'setAttribute("data-webui-theme", "legacy")'
+                not in branch.group("legacy")
+            ):
+                problems.append(
+                    'the else branch must set data-webui-theme="legacy"'
+                )
+        for mode in ("modern", "legacy"):
+            if not re.search(
+                rf'setAttribute\(\s*"data-webui-theme"\s*,\s*"{mode}"\s*\)',
+                gate,
+            ):
+                problems.append(
+                    f'login gate must set data-webui-theme="{mode}" explicitly'
+                )
+        if not re.search(
+            r"try\s*\{[^}]*parent\.webWrapper[^}]*\}\s*catch\s*\([^)]*\)"
+            r"\s*\{[^}]*supported\s*=\s*false",
+            gate,
+            re.S,
+        ):
+            problems.append(
+                "login gate must probe parent.webWrapper in try/catch and "
+                "fail closed to legacy on an exception"
+            )
+        if "?v=" in gate:
+            problems.append("login gate adds a ?v= cache-buster to its CSS link")
+
+    detail = "; login gate matrix matches state.js and the CSS link is in the modern branch"
+    return problems, detail
+
+
+def check_login_tokens(css_result):
+    """The login stylesheet must carry its own tokens, with fallbacks."""
+    problems = []
+    if not LOGIN_CSS.is_file():
+        return [f"missing {rel(LOGIN_CSS)}"], ""
+
+    login_tokens = wm_token_map(css_result["parsed"], LOGIN_CSS)
+    base_tokens = wm_token_map(css_result["parsed"], MODERN_DIR / "webui-modern.css")
+    if len(login_tokens) < 5:
+        problems.append(
+            f"{rel(LOGIN_CSS)} must define its --wm-* tokens locally"
+        )
+    for name, value in login_tokens.items():
+        if name not in base_tokens:
+            problems.append(
+                f"{rel(LOGIN_CSS)} defines {name}, which is not in webui-modern.css"
+            )
+        elif value != base_tokens[name]:
+            problems.append(
+                f"{rel(LOGIN_CSS)} {name} is {value!r}; "
+                f"webui-modern.css has {base_tokens[name]!r}"
+            )
+
+    login_code = ""
+    for path, _raw, code, _rules in css_result["parsed"]:
+        if path == LOGIN_CSS:
+            login_code = code
+            break
+    if login_code:
+        local = set(re.findall(r"(--[-\w]+)\s*:", login_code))
+        for arguments, position in iter_var_calls(login_code):
+            match = re.match(r"\s*(--[-\w]+)\s*(,|$)", arguments)
+            if not match:
+                problems.append(
+                    f"{rel(LOGIN_CSS)}:{line_of(login_code, position)}: "
+                    "malformed var()"
+                )
+                continue
+            name = match.group(1)
+            if match.group(2) != "," and name not in local:
+                problems.append(
+                    f"{rel(LOGIN_CSS)}:{line_of(login_code, position)}: "
+                    f"var({name}) is not defined locally and has no fallback "
+                    "(the login page does not load color-table.css)"
+                )
+    detail = (
+        f"; login CSS {LOGIN_CSS.stat().st_size} bytes, "
+        f"{len(login_tokens)} local --wm-* tokens match the base"
+    )
+    return problems, detail
+
+
 def css_detail(result):
     return (
         f"{result['files']} files, {result['size'] / 1024:.1f} KiB "
@@ -692,12 +965,15 @@ def css_detail(result):
 # ---------------------------------------------------------------------------
 
 
-def check_tokens(parsed_css):
+def check_tokens(parsed_css, extra_problems=None, extra_detail=""):
     if not parsed_css:
-        print("SKIP tokens: no webui-modern CSS yet")
+        if extra_problems:
+            report("tokens", extra_problems, "no webui-modern CSS yet")
+        else:
+            print("SKIP tokens: no webui-modern CSS yet")
         return
 
-    problems = []
+    problems = list(extra_problems or [])
     defined = set()
     for path in TOKEN_FILES:
         if path.is_file():
@@ -727,7 +1003,8 @@ def check_tokens(parsed_css):
     report(
         "tokens",
         problems,
-        f"{used} var() uses ({with_fallback} with fallback), all others defined",
+        f"{used} var() uses ({with_fallback} with fallback), all others defined"
+        + extra_detail,
     )
 
 
@@ -1699,9 +1976,15 @@ def main():
     if "css" in selected or "tokens" in selected:
         css_result = load_css()
     if "css" in selected:
-        report("css", css_result["problems"], css_detail(css_result))
+        login_problems, login_detail = check_login_gate()
+        report(
+            "css",
+            css_result["problems"] + login_problems,
+            css_detail(css_result) + login_detail,
+        )
     if "tokens" in selected:
-        check_tokens(css_result["parsed"])
+        token_problems, token_detail = check_login_tokens(css_result)
+        check_tokens(css_result["parsed"], token_problems, token_detail)
     if "nvram" in selected:
         check_nvram()
     if "asp" in selected:

@@ -15,9 +15,13 @@ import vm from 'node:vm';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
 const statePath = resolve(repoRoot, 'release/src/router/www/state.js');
+const loginPath = resolve(repoRoot, 'release/src/router/www/Main_Login.asp');
 
 const START = '/* WEBUI_THEME_START */';
 const END = '/* WEBUI_THEME_END */';
+const LOGIN_START = '/* WEBUI_THEME_LOGIN_START';
+const LOGIN_END = '/* WEBUI_THEME_LOGIN_END */';
+const LOGIN_CSS = '/css/webui-modern/webui-modern-login.css';
 const MODERN_HREFS = [
   '/css/color-table.css',
   '/css/webui-modern/webui-modern.css',
@@ -25,6 +29,7 @@ const MODERN_HREFS = [
   '/css/webui-modern/webui-modern-pages.css',
 ];
 const GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart', 'webWrapper', 'gundam', 'kimetsu', 'eva'];
+const LOGIN_SUPPORT_GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart'];
 
 function fail(message) {
   console.log(`FAIL matrix: ${message}`);
@@ -141,6 +146,233 @@ function hrefsFromWrites(written) {
 
 function hrefsFromAppends(appended) {
   return appended.map((element) => element.href).filter((href) => typeof href === 'string');
+}
+
+function makeLoginParent(webWrapper) {
+  if (webWrapper === 'throw') {
+    return Object.defineProperty({}, 'webWrapper', {
+      get() {
+        throw new Error('cross-origin parent');
+      },
+    });
+  }
+  return webWrapper ? { webWrapper: true } : {};
+}
+
+function replaceLoginAspTags(block, config) {
+  const replace = (source, tag, value) => {
+    if (!source.includes(tag)) {
+      throw new Error(`missing ASP tag ${tag}`);
+    }
+    return source.split(tag).join(value);
+  };
+
+  let rendered = block;
+  rendered = replace(
+    rendered,
+    '<% nvram_match("webui_theme_mode","modern","1"); %>',
+    config.requested ? '"1"' : '""',
+  );
+  for (const value of ['1', '2', '3']) {
+    rendered = replace(
+      rendered,
+      `<% nvram_match("CoBrand","${value}","1"); %>`,
+      config.coBrand === value ? '"1"' : '""',
+    );
+  }
+  rendered = replace(
+    rendered,
+    '<% nvram_get("territory_code"); %>',
+    config.territory,
+  );
+  return rendered;
+}
+
+function runLoginBlock(block, config) {
+  const attributes = [];
+  const written = [];
+  const sandbox = {
+    isSupport(name) {
+      return config.flags.includes(name) ? 1 : 0;
+    },
+    parent: makeLoginParent(config.webWrapper),
+    document: {
+      documentElement: {
+        setAttribute(name, value) {
+          attributes.push([name, String(value)]);
+        },
+      },
+      write(...chunks) {
+        written.push(chunks.join(''));
+      },
+    },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(block, context, {
+    filename: 'Main_Login.asp (WEBUI_THEME_LOGIN block)',
+  });
+  return {
+    themeAttributes: attributes
+      .filter(([name]) => name === 'data-webui-theme')
+      .map(([, value]) => value),
+    hrefs: hrefsFromWrites(written),
+  };
+}
+
+function checkLoginCase(block, config) {
+  let result;
+  try {
+    result = runLoginBlock(replaceLoginAspTags(block, config), config);
+  } catch (error) {
+    const message = error && error.stack ? error.stack.split('\n')[0] : String(error);
+    return [`${config.name}: gate threw ${message}`];
+  }
+
+  const problems = [];
+  if (result.themeAttributes.length !== 1) {
+    problems.push(
+      `${config.name}: data-webui-theme was set ${result.themeAttributes.length} ` +
+        `times, expected once`,
+    );
+  } else if (result.themeAttributes[0] !== config.expected) {
+    problems.push(
+      `${config.name}: data-webui-theme=${JSON.stringify(result.themeAttributes[0])}, ` +
+        `expected ${JSON.stringify(config.expected)}`,
+    );
+  }
+
+  if (config.expected === 'modern') {
+    if (!arraysEqual(result.hrefs, [LOGIN_CSS])) {
+      problems.push(
+        `${config.name}: document.write hrefs ${JSON.stringify(result.hrefs)} ` +
+          `!= ${JSON.stringify([LOGIN_CSS])}`,
+      );
+    }
+  } else if (result.hrefs.length > 0) {
+    problems.push(
+      `${config.name}: legacy mode injected links ${JSON.stringify(result.hrefs)}`,
+    );
+  }
+  return problems;
+}
+
+function loginCases() {
+  const base = {
+    requested: true,
+    flags: [],
+    coBrand: '',
+    territory: 'US/01',
+    webWrapper: false,
+    expected: 'modern',
+  };
+  const cases = [
+    {
+      ...base,
+      name: 'all support keys false, no CoBrand, non-GD territory',
+    },
+    { ...base, name: 'legacy requested', requested: false, expected: 'legacy' },
+  ];
+  for (const gate of LOGIN_SUPPORT_GATES) {
+    cases.push({
+      ...base,
+      name: `${gate}=true`,
+      flags: [gate],
+      expected: 'legacy',
+    });
+  }
+  for (const coBrand of ['1', '2', '3']) {
+    cases.push({
+      ...base,
+      name: `CoBrand=${coBrand}`,
+      coBrand,
+      expected: 'legacy',
+    });
+  }
+  cases.push({
+    ...base,
+    name: 'territory_code=GD/01',
+    territory: 'GD/01',
+    expected: 'legacy',
+  });
+  cases.push({
+    ...base,
+    name: 'parent.webWrapper=true',
+    webWrapper: true,
+    expected: 'legacy',
+  });
+  cases.push({
+    ...base,
+    name: 'parent.webWrapper throws',
+    webWrapper: 'throw',
+    expected: 'legacy',
+  });
+  return cases;
+}
+
+function evaluateLoginCases(block) {
+  const cases = loginCases();
+  const failures = [];
+  for (const testCase of cases) {
+    failures.push(...checkLoginCase(block, testCase));
+  }
+  return { count: cases.length, failures };
+}
+
+function runLoginMatrix(block) {
+  const evaluated = evaluateLoginCases(block);
+  for (const failure of evaluated.failures) {
+    fail(`login ${failure}`);
+  }
+  if (evaluated.failures.length > 0) {
+    return null;
+  }
+
+  const mutations = [
+    [
+      'drop !isSupport("rog")',
+      (source) => source.replace('!isSupport("rog")', 'isSupport("rog")'),
+      'rog=true',
+    ],
+    [
+      'invert !coBrand',
+      (source) => source.replace('!coBrand', 'coBrand'),
+      'CoBrand=1',
+    ],
+    [
+      'invert !gundam',
+      (source) => source.replace('!gundam', 'gundam'),
+      'territory_code=GD/01',
+    ],
+    [
+      'invert parent.webWrapper check',
+      (source) => source.replace('if(parent.webWrapper)', 'if(!parent.webWrapper)'),
+      'parent.webWrapper=true',
+    ],
+  ];
+  let caught = 0;
+  for (const [name, mutate, expectedCase] of mutations) {
+    const mutated = mutate(block);
+    if (mutated === block) {
+      fail(`login mutation ${name} did not change the gate block`);
+      continue;
+    }
+    const result = evaluateLoginCases(mutated);
+    const expectedFailure = result.failures.some((failure) =>
+      failure.startsWith(`${expectedCase}:`),
+    );
+    if (!expectedFailure) {
+      fail(
+        `login mutation ${name} did not fail expected case ` +
+          `${JSON.stringify(expectedCase)}`,
+      );
+      continue;
+    }
+    caught += 1;
+  }
+  if (caught !== mutations.length) {
+    return null;
+  }
+  return { count: evaluated.count, mutations: mutations.length };
 }
 
 function requestedMatches(value, requested) {
@@ -275,9 +507,39 @@ function main() {
     fail(`${cases.length - passed} of ${cases.length} cases failed`);
     process.exit(1);
   }
+
+  const loginSource = readFileSync(loginPath, 'utf8');
+  const loginStart = loginSource.indexOf(LOGIN_START);
+  const loginEnd = loginSource.indexOf(LOGIN_END);
+  if (loginStart < 0 || loginEnd < 0 || loginEnd < loginStart) {
+    fail(`missing ${LOGIN_START} / ${LOGIN_END} block in ${loginPath}`);
+    process.exit(1);
+  }
+  const loginBlock = loginSource.slice(loginStart, loginEnd);
+  try {
+    new vm.Script(
+      replaceLoginAspTags(loginBlock, {
+        requested: true,
+        coBrand: '',
+        territory: 'US/01',
+      }),
+      { filename: 'Main_Login.asp (WEBUI_THEME_LOGIN block)' },
+    );
+  } catch (error) {
+    fail(`login gate has a syntax error: ${error.message}`);
+    process.exit(1);
+  }
+
+  const loginSummary = runLoginMatrix(loginBlock);
+  if (!loginSummary) {
+    process.exit(1);
+  }
+
   console.log(
-    `PASS matrix: ${cases.length} cases (gating, legacy/modern/invalid requests, ` +
-      'boolean requested, document.write + head.appendChild paths, link order, no ?v=)',
+    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/invalid requests, ` +
+      'boolean requested, document.write + head.appendChild paths, link order, no ?v=); ' +
+      `${loginSummary.count} login cases (requested/legacy, six build gates, CoBrand 1/2/3, ` +
+      `GD/01, webWrapper true/throw); ${loginSummary.mutations} mutation self-tests`,
   );
 }
 

@@ -32,7 +32,7 @@ Check names:
   dict           dict-static + dict-pipeline
   dict-static    static *.dict scan (25 files, 3 keys, no duplicates)
   dict-pipeline  real LnxDictPrep + gendict.pl pipeline
-  matrix         node:vm gating and CSS-link matrix from state.js
+  matrix         node:vm gating and CSS-link matrix from state.js and Main_Login.asp
   contract       state.js asset paths + ASP/EN.dict key agreement
   docs           docs/webui-theme-mode.md (red until T8)
   visual         headless-Chrome computed-style smoke test (SKIP without Chrome)

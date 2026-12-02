@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WWW = ROOT / "release/src/router/www"
 STATE = WWW / "state.js"
 ASP = WWW / "Advanced_System_Content.asp"
+LOGIN = WWW / "Main_Login.asp"
+LOGIN_CSS = "/css/webui-modern/webui-modern-login.css"
 EN_DICT = WWW / "EN.dict"
 DOCS = ROOT / "docs/webui-theme-mode.md"
 README = ROOT / "README-merlin.txt"
@@ -116,6 +118,28 @@ def check_contract():
         f"{len(paths)} state.js asset paths resolve, "
         f"{len(DICT_KEYS)} dict keys wired in the ASP/EN.dict"
     )
+
+    # 3. The pre-auth login gate must reference a stylesheet that exists.
+    login_css_count = 0
+    if not LOGIN.is_file():
+        problems.append(f"missing {rel(LOGIN)}")
+    else:
+        login_text = read_text(LOGIN)
+        login_css_count = login_text.count(LOGIN_CSS)
+        if LOGIN_CSS not in login_text:
+            problems.append(
+                f"{rel(LOGIN)} does not reference {LOGIN_CSS} in its pre-auth gate"
+            )
+        elif resolve_web_path(LOGIN_CSS) is None:
+            problems.append(f"missing login stylesheet asset: {LOGIN_CSS}")
+        if not re.search(
+            r"document\.write\(\s*'<link[^']*" + re.escape(LOGIN_CSS), login_text
+        ):
+            problems.append(
+                f"{rel(LOGIN)} must inject {LOGIN_CSS} with document.write()"
+            )
+        detail += f", login gate references {LOGIN_CSS} ({login_css_count}x)"
+
     return problems, detail
 
 
