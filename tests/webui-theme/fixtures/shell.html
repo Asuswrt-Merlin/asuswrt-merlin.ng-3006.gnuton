@@ -30,12 +30,36 @@
 </head>
 <body>
 
-<div class="banner1">
-	<img src="/images/New_ui/asustitle.png" width="218" height="54" alt="ASUS" align="left">
-	<span style="display:inline-block;margin:18px 0 0 24px;font-size:14px;font-weight:bold;">RT-BE82U</span>
-	<span class="titledown" style="float:right;margin:20px 18px 0 0;">Firmware: 3006.102.9_1</span>
-	<a href="#" class="titlebtn" style="float:right;margin:10px 16px 0 0;"><span>Logout</span></a>
+<div class="banner1" align="center">
+	<img src="/images/New_ui/asustitle.png" width="218" height="54" align="left" alt="ASUS">
+	<div style="margin-top:13px;margin-left:-90px;*margin-top:0px;*margin-left:0px;" align="center">
+		<span id="modelName_top" onclick="this.focus();" class="modelName_top">RT-BE82U</span>
+	</div>
+	<div style="margin-left:25px;width:160px;height:52px;margin-top:0px;float:left;" align="left">
+		<span><a href="https://www.asuswrt-merlin.net/" target="_blank" rel="noreferrer"><img src="/images/merlin-logo.png" style="border: 0;" alt="Powered by Asuswrt-Merlin"></a></span>
+	</div>
+	<a href="#"><div style="margin-top:13px;margin-left:25px; *width:136px;" class="titlebtn" align="center"><span>Logout</span></div></a>
+	<a href="#"><div style="margin-top:13px;margin-left:0px;*width:136px;" class="titlebtn" align="center"><span>Reboot</span></div></a>
+	<ul class="navigation">
+		<li><dl>
+			<a href="#"><dt id="selected_lang">English</dt></a>
+			<dd><a href="#">Deutsch</a></dd>
+			<dd><a href="#">Fran&ccedil;ais</a></dd>
+		</dl></li>
+	</ul>
 </div>
+
+<div class="statusBar" id="statusBarSample" style="width:998px;margin:0 auto;height:60px;line-height:60px;background:#333;color:#fff;text-align:center;">Status bar sample</div>
+
+<script>
+(function () {
+	/* ?dropdown=1 simulates :hover so the visual gate can measure the open
+	 * language menu (the legacy rule is .navigation li:hover dd). */
+	if (window.location.search.indexOf("dropdown=1") === -1) return;
+	var items = document.querySelectorAll(".banner1 .navigation dd");
+	for (var i = 0; i < items.length; i++) items[i].style.display = "block";
+})();
+</script>
 
 <table class="content" align="center" cellpadding="0" cellspacing="0">
 <tbody>
@@ -155,11 +179,19 @@
 			borderColor: computed.borderTopColor,
 			borderRadius: computed.borderTopLeftRadius,
 			color: computed.color,
+			float: computed.float,
 			fontFamily: computed.fontFamily,
 			maskImage: computed.maskImage || computed.webkitMaskImage || "",
 			webkitMaskImage: computed.webkitMaskImage || "",
 			maskSize: computed.maskSize || computed.webkitMaskSize || "",
-			padding: computed.padding
+			maxWidth: computed.maxWidth,
+			minWidth: computed.minWidth,
+			overflow: computed.overflow,
+			padding: computed.padding,
+			position: computed.position,
+			textOverflow: computed.textOverflow,
+			whiteSpace: computed.whiteSpace,
+			zIndex: computed.zIndex
 		};
 	}
 
@@ -170,6 +202,98 @@
 		return {width: rect.width, height: rect.height};
 	}
 
+	function rectData(element) {
+		var rect = element.getBoundingClientRect();
+		return {
+			left: rect.left,
+			top: rect.top,
+			right: rect.right,
+			bottom: rect.bottom,
+			width: rect.width,
+			height: rect.height
+		};
+	}
+
+	function rectOfSelector(selector) {
+		var element = document.querySelector(selector);
+		return element ? rectData(element) : null;
+	}
+
+	function rectsOf(selector) {
+		var elements = document.querySelectorAll(selector);
+		var result = [];
+		for (var i = 0; i < elements.length; i++) result.push(rectData(elements[i]));
+		return result;
+	}
+
+	function languageMenuData() {
+		var items = [];
+		var nodes = document.querySelectorAll(".banner1 .navigation dd");
+		for (var i = 0; i < nodes.length; i++) {
+			var style = window.getComputedStyle(nodes[i]);
+			items.push({
+				display: style.display,
+				visibility: style.visibility,
+				rect: rectData(nodes[i])
+			});
+		}
+		return items;
+	}
+
+	function hitTest() {
+		var menu = document.querySelector(".banner1 .navigation");
+		var status = document.getElementById("statusBarSample");
+		if (!menu || !status) return null;
+		var items = menu.querySelectorAll("dd");
+		for (var i = 0; i < items.length; i++) {
+			var dd = items[i];
+			var style = window.getComputedStyle(dd);
+			if (style.display === "none" || style.visibility === "hidden") continue;
+			var rect = dd.getBoundingClientRect();
+			if (rect.width <= 0 || rect.height <= 0) continue;
+			var x = rect.left + rect.width / 2;
+			var y = rect.top + rect.height / 2;
+			var hit = document.elementFromPoint(x, y);
+			return {
+				point: {x: x, y: y},
+				ddIndex: i,
+				hitTag: hit ? hit.tagName.toLowerCase() : null,
+				hitId: hit ? hit.id || "" : "",
+				hitInsideDd: !!(hit && dd.contains(hit)),
+				hitInsideStatusBar: !!(hit && status.contains(hit))
+			};
+		}
+		return null;
+	}
+
+	function bannerData() {
+		var banner = document.querySelector(".banner1");
+		if (!banner) return null;
+		var computed = window.getComputedStyle(banner);
+		var children = [];
+		for (var i = 0; i < banner.children.length; i++) {
+			var child = banner.children[i];
+			var style = window.getComputedStyle(child);
+			var rect = rectData(child);
+			children.push({
+				tag: child.tagName.toLowerCase(),
+				className: child.className || "",
+				display: style.display,
+				visibility: style.visibility,
+				position: style.position,
+				float: style.float,
+				rect: rect
+			});
+		}
+		return {
+			rect: rectData(banner),
+			backgroundImage: computed.backgroundImage,
+			overflow: computed.overflow,
+			display: computed.display,
+			children: children
+		};
+	}
+
 	document.fonts.ready.then(function () {
 		var data = {
 			theme: document.documentElement.getAttribute("data-webui-theme"),
@@ -177,6 +301,15 @@
 			body: styleOf("body"),
 			content: styleOf(".content"),
 			banner: styleOf(".banner1"),
+			bannerData: bannerData(),
+			modelName: styleOf("#modelName_top"),
+			navigation: styleOf(".banner1 > .navigation"),
+			navigationRect: rectOfSelector(".banner1 > .navigation"),
+			languageMenu: languageMenuData(),
+			hitTest: hitTest(),
+			asusLogoRect: rectOfSelector('.banner1 > img[align="left"]'),
+			merlinLogoRect: rectOfSelector('.banner1 > div[style*="float:left"] img'),
+			titleBtnRects: rectsOf(".banner1 .titlebtn"),
 			menu: styleOf(".menu"),
 			menuSetting: styleOf(".menu_Setting"),
 			menuSettingRect: rectOf(".menu_Setting"),

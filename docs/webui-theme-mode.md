@@ -156,7 +156,7 @@ Notes:
 | Footer | Modern | Links, search field, help/search icons and copyright |
 | Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; topology canvases remain legacy |
 | FormTable text spans | Modern | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings stay yellow; known inline warning spans keep the warning colour; client-table category descriptions are muted |
-| Header branding | Legacy | Inline float/negative-margin layout; Phase 2 |
+| Header branding | Modern | Single 54px flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar |
 | Login, QIS, error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. See the note below |
 | Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
 | QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2 artwork |
@@ -196,14 +196,15 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | Asset | Size |
 |---|---:|
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
-| `webui-modern.css` | 22,136 bytes (~22 KiB) |
+| `webui-modern.css` | 25,001 bytes (~24 KiB) |
 | `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
 | `webui-modern-pages.css` | 16,599 bytes (~16 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **46,141 bytes (~45 KiB)** |
-| **Total added in modern mode** | **159,130 bytes (~155 KiB)** |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **49,006 bytes (~48 KiB)** |
+| **Total added in modern mode** | **161,995 bytes (~158 KiB)** |
 
-The layer is under the 48 KiB (49,152 byte) Phase 2 budget enforced by the CSS
-check. Current headroom is about 3 KiB for the remaining Phase 2 page rules.
+The layer is under the 60 KiB (61,440 byte) hard cap enforced by the CSS
+check. The Phase 2 core target is 56 KiB, which keeps at least 4 KiB free for
+the deferred light variant. Current headroom under the cap is about 12 KiB.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -314,9 +315,10 @@ checks.
   `webui-modern.css` map to `color-table.css` tokens and carry plain
   fallbacks. Use `var(--wm-surface, #1C1C1E)` or a token with a fallback such
   as `var(--neutral-110, #1C1C1E)`. Do not hard-code a parallel colour set.
-- **Keep the layer under 48 KiB.** The three `webui-modern-*` files together
-  must stay below 49,152 bytes; the CSS check reports the exact size and fails
-  at or above it.
+- **Keep the layer under 60 KiB.** The three `webui-modern-*` files together
+  must stay below 61,440 bytes; the CSS check reports the exact size and fails
+  at or above it. The Phase 2 core target is 56 KiB so the deferred light
+  variant keeps at least 4 KiB of headroom.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification
   comment next to the declaration. The check reports the total and the number
@@ -358,7 +360,8 @@ Phase 1 limitations:
   original iphoneSwitch PNG sprite.
 - The Parental Controls client table is still a single tall row in Phase 1;
   the layout refactor is Phase 2.
-- Header branding still uses its inline float/negative-margin layout.
+- Modern header branding is a single flex row at desktop widths; the shell is
+  still fixed-width, so the banner does not reflow for narrow mobile viewports.
 - Menu/tab targets now live in `data-url`. This removes the internal `.asp`
   tooltip in every UI mode, including legacy/ROG/TUF; the `title` fallback in
   `goToPage()` keeps older cached markup working.

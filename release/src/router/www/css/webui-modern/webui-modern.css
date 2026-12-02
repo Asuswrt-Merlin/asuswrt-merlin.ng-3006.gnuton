@@ -56,6 +56,12 @@ html[data-webui-theme="modern"] body {
 	text-shadow: none;
 }
 
+/* state.js show_menu() emits the banner (default non-ROG branch) with the
+ * ASUS title image, a centered model-name wrapper, the Merlin logo, two
+ * .titlebtn links and the language .navigation list.  Legacy relies on
+ * align/float plus a -90px model offset and an absolutely positioned language
+ * menu; modern replaces all of that with one flex row inside the 54px bar.
+ * The bar must not clip: the language dropdown has to escape it. */
 html[data-webui-theme="modern"] .banner1 {
 	background: var(--wm-surface);
 	border-bottom: 1px solid var(--wm-border);
@@ -64,28 +70,39 @@ html[data-webui-theme="modern"] .banner1 {
 	display: flex;
 	align-items: center;
 	gap: 10px;
+	height: 54px;
 	padding: 0 14px;
 	box-sizing: border-box;
 }
 
 html[data-webui-theme="modern"] .banner1 > img[align="left"] {
 	float: none !important; /* legacy align/float */
+	flex: 0 0 auto;
 	width: auto;
 	height: 36px;
 }
 
+/* Flex the model-name wrapper and let it shrink.  #modelName_top inherits
+ * float:left from .modelName_top, so without this the float escapes the
+ * centering and the name is clipped behind the language menu. */
 html[data-webui-theme="modern"] .banner1 > div[align="center"] {
+	display: flex;
+	align-items: center;
+	flex: 0 1 auto;
 	margin: 0 !important; /* legacy -90px model-name offset */
+	min-width: 0;
 }
 
 html[data-webui-theme="modern"] .banner1 > div[style*="float:left"] {
 	float: none !important; /* legacy Merlin logo float */
-	margin: 0 !important;
-	width: auto !important;
-	height: auto !important;
+	flex: 0 0 auto;
+	margin: 0 !important; /* inline 25px left margin */
+	width: auto !important; /* inline 160px box */
+	height: auto !important; /* inline 52px box */
 }
 
 html[data-webui-theme="modern"] .banner1 > div[style*="float:left"] img {
+	display: block;
 	width: auto;
 	height: 40px;
 }
@@ -93,7 +110,7 @@ html[data-webui-theme="modern"] .banner1 > div[style*="float:left"] img {
 html[data-webui-theme="modern"] .banner1 > a {
 	display: flex;
 	align-items: center;
-	margin: 0 !important;
+	flex: 0 0 auto;
 }
 
 html[data-webui-theme="modern"] .banner1 > a:first-of-type {
@@ -101,18 +118,31 @@ html[data-webui-theme="modern"] .banner1 > a:first-of-type {
 }
 
 html[data-webui-theme="modern"] .banner1 > a .titlebtn {
-	margin: 0 !important;
+	margin: 0 !important; /* inline 13px top / 25px left margin */
 }
 
+/* position:absolute + margin-left:790px in legacy took the language list out
+ * of the flow, so it painted over the logo.  Keep it as a flex item anchored
+ * to the top of the bar: opening the dropdown must grow it downward, not
+ * re-center it (which moved the selected dt off-screen with long lists).
+ * position:relative preserves the legacy z-index:80 stacking context so the
+ * hover dropdown paints above the status bar. */
 html[data-webui-theme="modern"] .banner1 > .navigation {
-	float: none !important;
-	margin: 0 0 0 8px !important;
+	align-self: flex-start;
+	flex: 0 0 auto;
+	margin: 13px 0 0 8px !important; /* legacy 790px absolute offset */
+	padding: 0;
+	position: relative;
+	width: auto;
+	z-index: 80;
 }
 
 html[data-webui-theme="modern"] #modelName_top {
-	margin: 0 !important;
+	float: none !important; /* inherited from .modelName_top */
 	line-height: 1.2;
+	margin: 0 !important; /* legacy -95px model-name offset */
 	max-width: 200px;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

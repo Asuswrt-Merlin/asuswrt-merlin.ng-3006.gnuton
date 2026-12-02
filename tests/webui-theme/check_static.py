@@ -39,7 +39,7 @@ EXPECTED_DICTS = 25
 SCOPE = 'html[data-webui-theme="modern"]'
 ALL_CHECKS = ("nvram", "asp", "state", "css", "tokens", "icons", "dict-static")
 FORBIDDEN_CSS = ("@import", "http://", "https://", "javascript:", "expression(", "behavior:")
-SIZE_BUDGET = 49152
+SIZE_BUDGET = 61440
 FAILURES = 0
 
 

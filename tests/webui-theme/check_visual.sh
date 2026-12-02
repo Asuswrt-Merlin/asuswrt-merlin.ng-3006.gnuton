@@ -116,8 +116,10 @@ chrome_common() {
 dump_theme() {
 	local fixture="$1"
 	local theme="$2"
-	local output="$3"
-	chrome_common --window-size=1280,1200 --dump-dom "$URL_BASE/$fixture.html?theme=$theme" \
+	local size="$3"
+	local output="$4"
+	local extra="${5:-}"
+	chrome_common --window-size="$size" --dump-dom "$URL_BASE/$fixture.html?theme=$theme$extra" \
 		> "$output" 2> "$tmp/$fixture-$theme-dom.log"
 }
 
@@ -126,24 +128,37 @@ shoot_theme() {
 	local theme="$2"
 	local size="$3"
 	local name="$4"
+	local extra="${5:-}"
 	chrome_common --window-size="$size" --screenshot="$ARTIFACTS/$name.png" \
-		"$URL_BASE/$fixture.html?theme=$theme" > /dev/null 2> "$tmp/$name-shot.log"
+		"$URL_BASE/$fixture.html?theme=$theme$extra" > /dev/null 2> "$tmp/$name-shot.log"
 	[ -s "$ARTIFACTS/$name.png" ]
 }
 
-if ! dump_theme shell legacy "$tmp/shell-legacy.html"; then
+if ! dump_theme shell legacy 1280,1200 "$tmp/shell-legacy.html"; then
 	echo "FAIL visual: headless Chrome could not render the legacy shell fixture"
 	exit 1
 fi
-if ! dump_theme shell modern "$tmp/shell-modern.html"; then
+if ! dump_theme shell modern 1280,1200 "$tmp/shell-modern.html"; then
 	echo "FAIL visual: headless Chrome could not render the modern shell fixture"
 	exit 1
 fi
-if ! dump_theme pages legacy "$tmp/pages-legacy.html"; then
+if ! dump_theme shell modern 1024,1200 "$tmp/shell-modern-1024.html"; then
+	echo "FAIL visual: headless Chrome could not render the modern shell fixture at 1024px"
+	exit 1
+fi
+if ! dump_theme shell modern 1280,1200 "$tmp/shell-modern-dropdown.html" "&dropdown=1"; then
+	echo "FAIL visual: headless Chrome could not render the open language menu at 1280px"
+	exit 1
+fi
+if ! dump_theme shell modern 1024,1200 "$tmp/shell-modern-1024-dropdown.html" "&dropdown=1"; then
+	echo "FAIL visual: headless Chrome could not render the open language menu at 1024px"
+	exit 1
+fi
+if ! dump_theme pages legacy 1280,1200 "$tmp/pages-legacy.html"; then
 	echo "FAIL visual: headless Chrome could not render the legacy pages fixture"
 	exit 1
 fi
-if ! dump_theme pages modern "$tmp/pages-modern.html"; then
+if ! dump_theme pages modern 1280,1200 "$tmp/pages-modern.html"; then
 	echo "FAIL visual: headless Chrome could not render the modern pages fixture"
 	exit 1
 fi
@@ -162,6 +177,14 @@ if ! shoot_theme shell modern 1024,1200 modern-1024; then
 	echo "FAIL visual: could not write the modern 1024px screenshot"
 	exit 1
 fi
+if ! shoot_theme shell modern 1280,1200 modern-dropdown-1280 "&dropdown=1"; then
+	echo "FAIL visual: could not write the open language menu 1280px screenshot"
+	exit 1
+fi
+if ! shoot_theme shell modern 1024,1200 modern-dropdown-1024 "&dropdown=1"; then
+	echo "FAIL visual: could not write the open language menu 1024px screenshot"
+	exit 1
+fi
 if ! shoot_theme pages legacy 1280,1200 pages-legacy-1280; then
 	echo "FAIL visual: could not write the legacy pages screenshot"
 	exit 1
@@ -175,11 +198,14 @@ echo "INFO visual: screenshots:"
 echo "INFO visual:   $ARTIFACTS/legacy-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-1024.png"
+echo "INFO visual:   $ARTIFACTS/modern-dropdown-1280.png"
+echo "INFO visual:   $ARTIFACTS/modern-dropdown-1024.png"
 echo "INFO visual:   $ARTIFACTS/pages-legacy-1280.png"
 echo "INFO visual:   $ARTIFACTS/pages-modern-1280.png"
 
 python3 - "$tmp/shell-legacy.html" "$tmp/shell-modern.html" \
-	"$tmp/pages-legacy.html" "$tmp/pages-modern.html" <<'PY'
+	"$tmp/pages-legacy.html" "$tmp/pages-modern.html" "$tmp/shell-modern-1024.html" \
+	"$tmp/shell-modern-dropdown.html" "$tmp/shell-modern-1024-dropdown.html" <<'PY'
 import html
 import json
 import re
@@ -302,6 +328,9 @@ legacy = load(sys.argv[1])
 modern = load(sys.argv[2])
 pages_legacy = load(sys.argv[3])
 pages_modern = load(sys.argv[4])
+modern_1024 = load(sys.argv[5])
+modern_dropdown = load(sys.argv[6])
+modern_1024_dropdown = load(sys.argv[7])
 
 # Legacy baseline must still be the shipped texture-based shell.
 expect(legacy.get("theme") is None, "legacy fixture unexpectedly has data-webui-theme")
@@ -423,6 +452,200 @@ if isinstance(scroll_width, int) and isinstance(inner_width, int):
     expect(
         scroll_width <= inner_width + 1,
         f"modern shell overflows at 1280px: scrollWidth={scroll_width} innerWidth={inner_width}",
+    )
+
+# ---------------------------------------------------------------- banner
+# state.js show_menu() builds the banner from an ASUS title image, a centered
+# model-name wrapper, the Merlin logo, two .titlebtn links and the language
+# list.  Legacy positions it with floats/negative offsets and an absolutely
+# positioned language menu; modern must fit all of it in one 54px flex row
+# without clipping or overlapping, at both supported desktop widths.
+
+
+def visible_banner_children(data):
+    banner = (data or {}).get("bannerData") or {}
+    result = []
+    for child in banner.get("children") or []:
+        rect = child.get("rect") or {}
+        if (rect.get("width") or 0) <= 0 or (rect.get("height") or 0) <= 0:
+            continue
+        if child.get("display") == "none" or child.get("visibility") == "hidden":
+            continue
+        result.append(child)
+    return banner, result
+
+
+def check_banner_layout(data, label):
+    banner, children = visible_banner_children(data)
+    rect = (banner or {}).get("rect")
+    if not banner or not rect:
+        problems.append(f"{label} banner metrics are missing from the fixture report")
+        return
+    height = rect.get("height") or 0
+    expect(
+        abs(height - 54) <= 1,
+        f"{label} banner height is {height}px (expected 54px +/- 1px)",
+    )
+    expect(
+        banner.get("overflow") == "visible",
+        f"{label} banner overflow is {banner.get('overflow')!r}; expected 'visible' so the "
+        "open language menu can escape the 54px bar",
+    )
+    asus_logo = data.get("asusLogoRect") or {}
+    merlin_logo = data.get("merlinLogoRect") or {}
+    title_buttons = data.get("titleBtnRects") or []
+    expect(
+        abs((asus_logo.get("height") or 0) - 36) <= 1,
+        f"{label} ASUS logo height is {asus_logo.get('height')!r}; expected 36px +/- 1px",
+    )
+    expect(
+        abs((merlin_logo.get("height") or 0) - 40) <= 1,
+        f"{label} Merlin logo height is {merlin_logo.get('height')!r}; expected 40px +/- 1px",
+    )
+    expect(
+        len(title_buttons) >= 2,
+        f"{label} banner has {len(title_buttons)} .titlebtn elements; expected 2",
+    )
+    for index, button in enumerate(title_buttons):
+        expect(
+            abs((button.get("height") or 0) - 34) <= 1,
+            f"{label} .titlebtn[{index}] height is {button.get('height')!r}; "
+            "expected 34px +/- 1px",
+        )
+    model_name = data.get("modelName") or {}
+    expect(
+        model_name.get("float") == "none",
+        f"{label} #modelName_top still floats: float={model_name.get('float')!r}",
+    )
+    expect(
+        model_name.get("textOverflow") == "ellipsis"
+        and model_name.get("whiteSpace") == "nowrap"
+        and model_name.get("overflow") == "hidden",
+        f"{label} #modelName_top does not ellipsis long names: "
+        f"text-overflow={model_name.get('textOverflow')!r} "
+        f"white-space={model_name.get('whiteSpace')!r} "
+        f"overflow={model_name.get('overflow')!r}",
+    )
+    navigation = data.get("navigation") or {}
+    expect(
+        navigation.get("position") == "relative",
+        f"{label} language .navigation is not a relative flex item: "
+        f"position={navigation.get('position')!r}",
+    )
+    expect(
+        navigation.get("zIndex") == "80",
+        f"{label} language .navigation lost its z-index:80 stacking context: "
+        f"z-index={navigation.get('zIndex')!r}",
+    )
+    expect(
+        len(children) >= 6,
+        f"{label} banner has {len(children)} visible direct children; expected the ASUS "
+        "image, model wrapper, Merlin logo, two buttons and the language list",
+    )
+    for child in children:
+        crect = child["rect"]
+        if (
+            crect["left"] < rect["left"] - 1
+            or crect["right"] > rect["right"] + 1
+            or crect["top"] < rect["top"] - 1
+            or crect["bottom"] > rect["bottom"] + 1
+        ):
+            problems.append(
+                f"{label} banner child <{child['tag']}> ({child['className']!r}) escapes the "
+                f"banner bounds: child={crect} banner={rect}"
+            )
+    for index, left in enumerate(children):
+        for right in children[index + 1 :]:
+            a = left["rect"]
+            b = right["rect"]
+            overlap_x = min(a["right"], b["right"]) - max(a["left"], b["left"])
+            overlap_y = min(a["bottom"], b["bottom"]) - max(a["top"], b["top"])
+            if overlap_x > 1 and overlap_y > 1:
+                problems.append(
+                    f"{label} banner children overlap: <{left['tag']}> ({left['className']!r}) "
+                    f"and <{right['tag']}> ({right['className']!r}) share "
+                    f"{overlap_x:.1f}x{overlap_y:.1f}px"
+                )
+
+
+def check_dropdown(closed_data, open_data, label):
+    closed_nav = (closed_data or {}).get("navigationRect") or {}
+    open_nav = (open_data or {}).get("navigationRect") or {}
+    closed_top = closed_nav.get("top")
+    open_top = open_nav.get("top")
+    expect(
+        isinstance(closed_top, (int, float))
+        and isinstance(open_top, (int, float))
+        and abs(open_top - closed_top) <= 1,
+        f"{label} language navigation moved when the dropdown opened: "
+        f"closed top={closed_top!r} open top={open_top!r} (allowed 1px)",
+    )
+
+    banner_rect = ((open_data or {}).get("bannerData") or {}).get("rect") or {}
+    banner_bottom = banner_rect.get("bottom")
+    visible = []
+    for dd in (open_data or {}).get("languageMenu") or []:
+        rect = dd.get("rect") or {}
+        if dd.get("display") in (None, "none") or dd.get("visibility") == "hidden":
+            continue
+        if (rect.get("width") or 0) <= 0 or (rect.get("height") or 0) <= 0:
+            continue
+        visible.append(dd)
+    expect(
+        len(visible) >= 1,
+        f"{label} open language menu has no visible <dd> entries",
+    )
+    if isinstance(banner_bottom, (int, float)):
+        below = [
+            dd
+            for dd in visible
+            if (dd.get("rect") or {}).get("bottom", 0) > banner_bottom + 1
+        ]
+        expect(
+            len(below) >= 1,
+            f"{label} open language menu stays inside the 54px banner: "
+            f"banner bottom={banner_bottom!r} menu={[dd.get('rect') for dd in visible]!r}",
+        )
+
+    hit = (open_data or {}).get("hitTest") or {}
+    expect(
+        hit.get("hitInsideDd") is True,
+        f"{label} elementFromPoint did not hit the open <dd>: {hit!r}",
+    )
+    expect(
+        hit.get("hitInsideStatusBar") is not True,
+        f"{label} status bar paints above the open language menu: {hit!r}",
+    )
+    if isinstance(banner_bottom, (int, float)):
+        point = hit.get("point") or {}
+        expect(
+            (point.get("y") or 0) > banner_bottom,
+            f"{label} dropdown hit-test point is not below the banner: {hit!r}",
+        )
+
+
+check_banner_layout(modern, "modern")
+check_banner_layout(modern_1024, "modern@1024")
+check_dropdown(modern, modern_dropdown, "modern@1280")
+check_dropdown(modern_1024, modern_1024_dropdown, "modern@1024")
+expect(
+    "title_bg.png" in background_of(legacy.get("banner")),
+    "legacy banner lost the title_bg.png branding image",
+)
+expect(
+    "title_bg.png" not in background_of(modern.get("banner")),
+    f"modern banner still paints title_bg.png: {background_of(modern.get('banner'))!r}",
+)
+scroll_1024 = modern_1024.get("scrollWidth")
+inner_1024 = modern_1024.get("innerWidth")
+expect(
+    isinstance(scroll_1024, int) and isinstance(inner_1024, int),
+    "modern@1024 fixture did not report scrollWidth/innerWidth",
+)
+if isinstance(scroll_1024, int) and isinstance(inner_1024, int):
+    expect(
+        scroll_1024 <= inner_1024 + 1,
+        f"modern@1024 overflows: scrollWidth={scroll_1024} innerWidth={inner_1024}",
     )
 
 # --------------------------------------------------------------- pages.html
@@ -617,9 +840,12 @@ print(
     "PASS visual: legacy textures intact; modern shell flat, dark, readable "
     f"({ratio:.1f}:1 body contrast), Roboto loaded from /fonts/, "
     "text-coloured mask icons render (menu gear, status check), "
+    "banner fits its 54px bar with no child overlap at 1280px and 1024px "
+    "(legacy keeps title_bg.png), open language menu stays anchored below the "
+    "bar and paints above the status bar, "
     "device-map pages dark/readable "
     f"(green/red status kept, .tbg1 {pages_ratio:.1f}:1), theme row visible, "
-    "no horizontal overflow at 1280px"
+    "no horizontal overflow at 1280px or 1024px"
 )
 PY
 status=$?
