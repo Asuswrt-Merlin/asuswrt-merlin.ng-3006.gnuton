@@ -3,16 +3,17 @@
 # Web UI Legacy/Modern theme checks (issue #49).
 #
 # Dependency-free: bash, python3, node and perl only (headless Chrome optional
-# for the visual check).  Runs every check even after a failure and exits 1 if
-# any check failed.  The summary counts the user-facing check names, not the
-# individual sub-checks they expand to.
+# for the visual and opt-in preview checks).  Runs every selected check even
+# after a failure and exits 1 if any check failed.  The summary counts the
+# user-facing check names, not the individual sub-checks they expand to.
 #
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-VALID_CHECKS=(static nvram asp dict dict-static dict-pipeline state matrix css tokens icons contract docs visual)
+VALID_CHECKS=(static nvram asp dict dict-static dict-pipeline state matrix css tokens icons contract docs visual preview)
+DEFAULT_CHECKS=(static dict matrix contract docs visual)
 STATIC_CHECKS=(nvram asp state css tokens icons dict-static)
 
 usage() {
@@ -34,14 +35,17 @@ Check names:
   dict-pipeline  real LnxDictPrep + gendict.pl pipeline
   matrix         node:vm gating and CSS-link matrix from state.js and Main_Login.asp
   contract       state.js asset paths + ASP/EN.dict key agreement
-  docs           docs/webui-theme-mode.md (red until T8)
+  docs           docs/webui-theme-mode.md and README-merlin.txt required terms
   visual         headless-Chrome computed-style smoke test (SKIP without Chrome)
+  preview        real-page render of the admin/login pages in headless Chrome
+                 (opt-in, not part of the default run; SKIP without Chrome)
 
 --only may be repeated and accepts comma-separated lists, e.g.:
   $0 --only matrix
   $0 --only asp,dict
   $0 --only css --only tokens
   $0 --only visual
+  $0 --only preview
 
 Exit codes: 0 all checks passed, 1 one or more checks failed, 2 usage error.
 EOF
@@ -76,7 +80,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ ${#requested[@]} -eq 0 ]; then
-	requested=("${VALID_CHECKS[@]}")
+	requested=("${DEFAULT_CHECKS[@]}")
 fi
 
 declare -a names=()
@@ -199,6 +203,9 @@ if [ -n "${want[docs]:-}" ]; then
 fi
 if [ -n "${want[visual]:-}" ]; then
 	run_group visual bash "$SCRIPT_DIR/check_visual.sh"
+fi
+if [ -n "${want[preview]:-}" ]; then
+	run_group preview bash "$SCRIPT_DIR/check_preview.sh"
 fi
 
 # Safety net: a requested group must have produced output.

@@ -141,8 +141,9 @@ Notes:
   true. Any unknown stored value, a failed gate, or a failed request all fall
   back to `legacy`.
 - For admin pages `state.js` sets `data-webui-theme` on `<html>` for both modes.
-  Only `modern` loads the extra stylesheets. The login page sets the same
-  attribute itself (both `modern` and `legacy` explicitly).
+  Only `modern` loads the extra stylesheets. The base `Main_Login.asp` sets the
+  same attribute itself (both `modern` and `legacy` explicitly); branded login
+  overlays may set no attribute at all.
 - `Advanced_System_Content.asp` consumes `webuiTheme.supported` only. It does
   not duplicate the matrix, so there is a single source of truth for admin
   pages.
@@ -166,7 +167,7 @@ Notes:
 | Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern | Base layer in `webui-modern.css` |
 | Administration → System, including the new Theme row and its description | Modern | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css` |
 | Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css` |
-| System Status panel | Partial | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are Phase 2 |
+| System Status panel | Partial | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are Phase 2b |
 | AiProtection weakness card | Modern | `.weakness_status` surface and its status pills |
 | AiProtection home cards | Partial | `.block_bg` surface, inline description text, modern switches and router/shield hero icons; card layout remains legacy |
 | Main menu icon pack | Modern | Visible first-level entries have distinct glyphs; GS aliases are mapped; secondary entries may share a family icon |
@@ -184,9 +185,9 @@ Notes:
 | Login page | Modern | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix and injects `webui-modern-login.css` only in modern mode. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login |
 | QIS wizard | Separate mobile UI | QIS V3 (`QIS_wizard.htm`) is a jQuery Mobile wizard: it loads the shared `css/color-table.css` plus its own `mobile/css/jquery.mobile.css`, `mobile/css/qis.css` and `mobile/css/icon.css`, and sets `data-asuswrt-theme`. It gets no modern rules and is not redesigned in Phase 2 |
 | Error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. Some QIS/AiDisk/popup pages load `state.js` and inherit the base layer only. See the note below |
-| Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2 |
-| QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2 artwork |
-| Device-map sprite icons (`.clientIcon`, `.vendorIcon`) | Legacy | Sprite artwork is Phase 2 |
+| Network-map and AiMesh topology canvases | Legacy | Topology artwork is Phase 2b |
+| QoS band selector artwork | Legacy | Image-based `usp_style.css` buttons; Phase 2b artwork |
+| Device-map sprite icons (`.clientIcon`, `.vendorIcon`) | Legacy | Sprite artwork is Phase 2b |
 | ROG, TUF, TS, UI4, business, proart and CoBrand builds | Unchanged | The gate keeps them on their existing UI |
 
 The login page does not load `state.js`; its own gate and
@@ -223,9 +224,9 @@ unchanged and remains the default.
 
 ## Performance cost
 
-An admin page in modern mode adds up to four stylesheet requests
+An admin page in modern mode requests up to four stylesheets
 (`color-table.css` plus the three admin layer files; a page that already loads
-`color-table.css` reuses it). The login page adds one request
+`color-table.css` reuses it). The login page requests one
 (`webui-modern-login.css`) and does not load `color-table.css`. Sizes below are
 uncompressed files on disk:
 
@@ -321,10 +322,16 @@ in `state.js`, but setting and committing `legacy` is the supported rollback.
 
 ## Testing
 
-Run everything:
+Run the default checks:
 
 ```sh
 bash tests/webui-theme/run.sh
+```
+
+Run the opt-in real-page check (needs headless Chrome; not in the default run):
+
+```sh
+bash tests/webui-theme/run.sh --only preview
 ```
 
 Run individual checks (repeatable, or comma-separated):
@@ -353,12 +360,15 @@ No npm, pip or network access is used.
 | `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references a stylesheet that resolves; the ASP row and `EN.dict` agree on the three keys |
 | `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern` and `Administration - System` |
 | `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/` |
+| `preview` | Opt-in real-page check through `tools/webui-preview/preview.py --probe`: 34 pages across 20 modern/legacy/branded scenarios at 1280x900. Asserts theme, modern link counts, banner containment, no horizontal overflow, no broken visible images, no uncaught errors, APP icon masks, Parental Controls populated/empty, IPv6 empty/enabled and `disabled`/`dhcp6`, VPN inactive/configured, the System theme row, the AiProtection/YandexDNS `#mainTable_table` rows and the login card. Not in the default run; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
 
-`--only visual` needs `google-chrome`, `google-chrome-stable`, `chromium` or
-`chromium-browser`. Without one it prints `SKIP visual: no headless Chrome` and
-exits 0, so it never blocks a build on browser availability. `static` runs
-every static check (including `dict-static`), while `dict` runs both dictionary
-checks.
+`--only visual` and `--only preview` need `google-chrome`,
+`google-chrome-stable`, `chromium` or `chromium-browser`. Without one they print
+`SKIP visual: no headless Chrome` / `SKIP preview: no headless Chrome` and exit
+0, so they never block a build on browser availability. `visual` is part of the
+default run (it skips cleanly); `preview` is opt-in and must be selected with
+`--only preview`. `static` runs every static check (including `dict-static`),
+while `dict` runs both dictionary checks.
 
 ## Developer notes
 
@@ -418,8 +428,7 @@ Current limitations:
 - The setting is global, not per user or per browser.
 - The three new dictionary keys currently use English text in all 25
   dictionaries; translations can be added later without code changes.
-- Login is covered by its own pre-auth gate and `webui-modern-login.css`; the
-  QIS wizard is a separate jQuery Mobile UI with no modern rules and is not
+- The QIS wizard is a separate jQuery Mobile UI with no modern rules and is not
   redesigned in Phase 2. Error pages, generic popups and AiDisk are not styled;
   the AiProtection weakness scan card is covered.
 - Network-map/AiMesh topology canvases, QoS band selector artwork and
@@ -440,14 +449,15 @@ Current limitations:
 - Client-table category descriptions are muted via
   `#mainTable_table .hint-color`; global `.hint-color` warnings keep their
   legacy yellow, and known inline warning spans keep the warning colour.
-- Visual verification is fixture-based; there is no automated hardware
+- Visual verification combines the fixture-based `visual` check with the opt-in
+  real-page `preview` check (mock router state); there is no automated hardware
   screenshot test. The status/port/span fixtures are still missing.
 
 Next phases:
 
-- **Phase 2:** QIS redesign, light/dark variants, more icons and `<img>`
-  replacements, topology and QoS artwork, accessibility (contrast, focus,
-  reduced motion). The login page is covered by this phase.
+- **Phase 2b:** Deferred from the Phase 2 core: light/dark variants, more icons
+  and `<img>` replacements, topology and QoS artwork, and accessibility
+  (contrast, focus, reduced motion).
 - **Phase 3:** remote/downloadable themes. This needs a separate security
   review (signing, update channel, CSP implications).
 - **Phase 4:** dual-theme image research and development.

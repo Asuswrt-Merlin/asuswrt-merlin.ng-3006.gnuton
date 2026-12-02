@@ -166,7 +166,8 @@ If Chrome/Chromium is not installed the command prints
 ```
 
 - `theme` is the `data-webui-theme` attribute (`null` when the page does not
-  set it, e.g. the current login page).
+  set it, e.g. the branded ROG login overlay; the base `Main_Login.asp` sets
+  `legacy` or `modern` itself).
 - `modernLinks` counts `link[href*="/css/webui-modern/"]`.
 - `overflow` is `scrollWidth > clientWidth` on the root element.
 - `banner` reports `.banner1`, its visible direct children, pairwise child

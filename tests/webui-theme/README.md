@@ -4,17 +4,19 @@ Dependency-free checks for the Legacy/Modern Web UI theme (`webui_theme_mode`,
 issue #49). They verify the nvram write gate, the System page row, the
 `state.js` runtime, the scoped CSS layer, the dictionary pipeline, the docs and
 the cross-file contract. The `visual` check additionally needs `google-chrome`
-or `chromium`; without one it prints `SKIP` and passes. The manual real-page
-`--probe` loop described below also uses Chrome. No npm, pip or network access
-is needed: only `bash`, `python3`, `node` (22+), `perl` and optionally Chrome.
+or `chromium`; without one it prints `SKIP` and passes. The opt-in `preview`
+check renders the real pages in Chrome and is not part of the default run. No
+npm, pip or network access is needed: only `bash`, `python3`, `node` (22+),
+`perl` and optionally Chrome.
 
 ## Run
 
 ```sh
-bash tests/webui-theme/run.sh                 # everything
+bash tests/webui-theme/run.sh                 # the six default checks
 bash tests/webui-theme/run.sh --only matrix   # one check
 bash tests/webui-theme/run.sh --only css,tokens
 bash tests/webui-theme/run.sh --only asp --only dict
+bash tests/webui-theme/run.sh --only preview  # opt-in real-page check
 ```
 
 `--only` accepts a comma-separated list and may be repeated. Unknown names
@@ -40,23 +42,45 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `dict` | `dict-static` + `dict-pipeline` |
 | `dict-static` | All 25 `*.dict` files define the three theme keys with non-space values plus `Configuration_theme`, no duplicates or commented-out matches |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (25 dicts, new keys in `EN.dict`) plus a `gendict.pl` smoke test |
+| `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/invalid requests, boolean `requested`, link order, `document.write` vs `head.appendChild`, no `?v=`; plus the `Main_Login.asp` gate across 14 requested/branded/CoBrand/GD/webWrapper cases with 4 mutation self-tests |
+| `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
+| `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Modern`, `Administration - System` and the non-branded wording |
+| `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
+| `preview` | Opt-in real-page check via `tools/webui-preview/preview.py --probe` at 1280x900. Modern `rt-be82u`: header shell, APP icon masks, Parental Controls populated + empty, IPv6 status empty/enabled + settings disabled/dhcp6, VPN inactive/configured, System, AiProtection and YandexDNS tables, and the login card. Legacy `rt-be82u`: the same key pages. Branded: `gt-be98-rog` and the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates. Asserts theme, modern CSS link counts, banner containment/overlap, no overflow, no broken visible images, no uncaught console errors and the per-page selectors. Not part of the default run; prints `SKIP` and exits 0 when Chrome is absent |
 
 `dict-pipeline` uses the prebuilt 32-bit `LnxDictPrep` under
 `release/src/router/tools/Lnx_AsusWrtDictPrep/`. It fails rather than skips when the
 binary or its 32-bit loader is unavailable, so a static-only CI job should select
-`static,matrix,contract,docs` and leave `dict-pipeline`/`visual` to a full local run.
-| `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/modern/invalid requests, boolean `requested`, link order, `document.write` vs `head.appendChild`, no `?v=` |
-| `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the three keys |
-| `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Modern`, `Administration - System` and the non-branded wording |
-| `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
+`static,matrix,contract,docs` and leave `dict-pipeline`/`visual` to the full local
+run. Both are part of the default run (`visual` skips cleanly without Chrome);
+`preview` is not in the default run at all and must be selected explicitly with
+`bash tests/webui-theme/run.sh --only preview`.
 
-## Manual real-page probe (not a check yet)
+## Real-page preview check and manual probe
 
-`tools/webui-preview/preview.py --probe` renders the real pages in headless
-Chrome and prints one JSON report per page. It is the development loop for
-real-page work. It is deliberately **not** wired into `run.sh` yet; the
-committed `preview` check arrives with the close-out and stays opt-in. Without
-Chrome the command prints `SKIP probe: ...` and exits 0.
+`bash tests/webui-theme/run.sh --only preview` is the committed real-page check.
+It runs `tools/webui-preview/preview.py --probe` for each scenario; the probe
+starts its own temporary preview server and prints one JSON report per page.
+`check_preview.py` parses those reports and asserts the real ASP pages, not the
+fixtures. The check is opt-in and is deliberately **not** part of the default
+run, so the default six checks never need Chrome.
+
+The modern `rt-be82u` pages cover `/index.asp`, `/APP_Installation.asp`,
+`/ParentalControl.asp` (populated and empty state), `/Main_IPV6Status_Content.asp`
+(empty and enabled), `/Advanced_IPv6_Content.asp` (`disabled` and `dhcp6`),
+`/Advanced_VPNStatus.asp` (inactive and configured), `/Advanced_System_Content.asp`,
+`/AiProtection_WebProtector.asp`, `/YandexDNS.asp` and `/Main_Login.asp`.
+Legacy covers the same key pages, and the branded runs cover `gt-be98-rog` plus
+the TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates. Every page must be
+free of horizontal overflow, broken visible images and uncaught console errors;
+modern `rt-be82u` admin pages must also keep the banner children contained
+without overlap. `gt-be98-rog` keeps its branded legacy header (its
+absolute-positioned navigation is pre-existing and not part of this phase), and
+its login overlay has no `data-webui-theme` attribute, so that page asserts zero
+modern links only and allows the preview-only `chdom.json` console error.
+
+`tools/webui-preview/preview.py --probe` is also the manual development loop for
+real-page work. Without Chrome the command prints `SKIP probe: ...` and exits 0.
 
 ```sh
 # Header and APP page, with selector detail
@@ -99,8 +123,9 @@ repeatable; `--nvram` is applied after the theme default so it can override
 `tools/webui-preview/README.md`.
 
 The default `run.sh` does not require Chrome: the `visual` check runs when
-Chrome is available and prints `SKIP` when it is not. `--only visual` remains
-the only automated Chrome check until the opt-in `preview` check lands.
+Chrome is available and prints `SKIP` when it is not. The real-page `preview`
+check is opt-in (`bash tests/webui-theme/run.sh --only preview`), so the default
+six checks never depend on Chrome.
 
 ## Expected red during the implementation tasks
 
@@ -119,6 +144,8 @@ The harness is written before the feature. Until the corresponding task lands:
 - `visual` passes on the fixture once T5 lands (T6 adds the menu/status icon
   assertions), and is skipped on machines without a headless Chrome. It never
   gates builds on Chrome availability.
+- `preview` is the opt-in real-page check; it is green once the close-out
+  scenarios land, skips without Chrome, and is not part of the default run.
 
 ## Notes
 
