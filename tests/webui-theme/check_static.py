@@ -76,7 +76,12 @@ TOKEN_FILES = (WWW / "css/color-table.css",)
 STATE = WWW / "state.js"
 DEFAULTS = ROOT / "release/src/router/shared/defaults.c"
 ASP = WWW / "Advanced_System_Content.asp"
-DICT_KEYS = ("WebUI_theme_legacy", "WebUI_theme_modern", "WebUI_theme_mode_desc")
+DICT_KEYS = (
+    "WebUI_theme_legacy",
+    "WebUI_theme_modern",
+    "WebUI_theme_modern_light",
+    "WebUI_theme_mode_desc",
+)
 EXPECTED_DICTS = 25
 SCOPE = 'html[data-webui-theme="modern"]'
 LIGHT_SCOPE = 'html[data-webui-theme="modern"][data-webui-variant="light"]'
@@ -1445,6 +1450,22 @@ def check_state():
 # ---------------------------------------------------------------------------
 
 
+def theme_option_values():
+    """Return the webui_theme_mode option values declared in the System select."""
+    if not ASP.is_file():
+        return []
+    text = read_text(ASP)
+    values = []
+    for value in re.findall(
+        r"nvram_match\(\s*[\"']webui_theme_mode[\"']\s*,\s*[\"']([^\"']+)[\"']\s*,"
+        r"\s*[\"']selected[\"']",
+        text,
+    ):
+        if value not in values:
+            values.append(value)
+    return values
+
+
 def check_nvram():
     if not DEFAULTS.is_file():
         report("nvram", [f"missing {rel(DEFAULTS)}"], "")
@@ -1459,17 +1480,46 @@ def check_nvram():
     line_end = text.find("\n", match.start())
     line = text[match.start() :] if line_end < 0 else text[match.start() : line_end]
     problems = []
-    if '"legacy"' not in line:
-        problems.append('webui_theme_mode default is not "legacy"')
+    default = re.search(r'"webui_theme_mode"\s*,\s*"([^"]+)"', line)
+    if not default:
+        problems.append('cannot parse the webui_theme_mode initializer value')
+    elif default.group(1) != "legacy":
+        problems.append(
+            f'webui_theme_mode default is "{default.group(1)}", expected "legacy"'
+        )
     length = re.search(r"CKN_STR(\d+)", line)
     if not length:
         problems.append("webui_theme_mode has no CKN_STR<N> length class")
-    elif int(length.group(1)) < 8:
+    else:
+        size = int(length.group(1))
+        if size < 16:
+            problems.append(
+                f'webui_theme_mode uses CKN_STR{size}; need CKN_STR16 or larger '
+                'for "modern-light" (12 bytes)'
+            )
+
+    # Write-path capacity check: the longest option value the select can submit
+    # must fit the CKN_STR<N> length class that validate_apply() enforces.
+    options = theme_option_values()
+    longest = max(options, key=len) if options else ""
+    if not options:
+        problems.append(f"cannot read webui_theme_mode options from {rel(ASP)}")
+    elif "modern-light" not in options:
+        problems.append(f'{rel(ASP)} does not offer the "modern-light" option')
+    if length and longest and len(longest) > int(length.group(1)):
         problems.append(
-            f"webui_theme_mode uses CKN_STR{length.group(1)}; need CKN_STR8 or larger"
+            f'longest theme option "{longest}" is {len(longest)} bytes and does not '
+            f"fit {length.group(0)}"
         )
 
-    report("nvram", problems, f"webui_theme_mode defaults to legacy, {length.group(0) if length else 'no length class'}")
+    if length:
+        detail = (
+            f"webui_theme_mode defaults to legacy, {length.group(0)}, "
+            f'longest option "{longest}" ({len(longest)} bytes) fits'
+        )
+    else:
+        detail = "webui_theme_mode defaults to legacy, no length class"
+    report("nvram", problems, detail)
 
 
 def extract_js_function(text, name):
@@ -1537,11 +1587,12 @@ def check_asp():
 
     options = set(
         re.findall(
-            r"nvram_match\(\s*[\"']webui_theme_mode[\"']\s*,\s*[\"'](legacy|modern)[\"']",
+            r"nvram_match\(\s*[\"']webui_theme_mode[\"']\s*,\s*[\"']([^\"']+)[\"']\s*,"
+            r"\s*[\"']selected[\"']",
             text,
         )
     )
-    for value in ("legacy", "modern"):
+    for value in ("legacy", "modern", "modern-light"):
         if value not in options:
             problems.append(
                 f'option {value!r} is not selected via '
@@ -1560,7 +1611,7 @@ def check_asp():
     elif "init_webui_theme_mode(" not in initial:
         problems.append("initial() does not call init_webui_theme_mode()")
 
-    report("asp", problems, "row hidden by default, select wired, initial() gates on webuiTheme.supported")
+    report("asp", problems, "row hidden by default, select offers legacy/modern/modern-light via nvram_match, initial() gates on webuiTheme.supported")
 
 
 # ---------------------------------------------------------------------------

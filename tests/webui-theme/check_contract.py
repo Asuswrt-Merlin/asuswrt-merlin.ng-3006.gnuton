@@ -21,7 +21,12 @@ LOGIN_CSS = "/css/webui-modern/webui-modern-login.css"
 EN_DICT = WWW / "EN.dict"
 DOCS = ROOT / "docs/webui-theme-mode.md"
 README = ROOT / "README-merlin.txt"
-DICT_KEYS = ("WebUI_theme_legacy", "WebUI_theme_modern", "WebUI_theme_mode_desc")
+DICT_KEYS = (
+    "WebUI_theme_legacy",
+    "WebUI_theme_modern",
+    "WebUI_theme_modern_light",
+    "WebUI_theme_mode_desc",
+)
 DOC_TERMS = (
     "webui_theme_mode",
     "nvram commit",
@@ -47,6 +52,7 @@ DOC_SECTIONS = (
 README_TERMS = (
     "Web interface:",
     "Legacy/Modern",
+    "Modern Light",
     "Administration - System",
     "standard non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand)",
 )
@@ -100,7 +106,7 @@ def check_contract():
         if resolve_web_path(web_path) is None:
             problems.append(f"missing asset referenced by state.js: {web_path}")
 
-    # 2. The ASP row and EN.dict must agree on the three new keys.
+    # 2. The ASP row and EN.dict must agree on the four new keys.
     asp_text = read_text(ASP) if ASP.is_file() else ""
     if not ASP.is_file():
         problems.append(f"missing {rel(ASP)}")

@@ -12,7 +12,7 @@ ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 WWW="$ROOT/release/src/router/www"
 TOOLS="$ROOT/release/src/router/tools/Lnx_AsusWrtDictPrep"
 MODEL="RT-BE82U"
-KEYS=(WebUI_theme_legacy WebUI_theme_modern WebUI_theme_mode_desc)
+KEYS=(WebUI_theme_legacy WebUI_theme_modern WebUI_theme_modern_light WebUI_theme_mode_desc)
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/webui-theme-dict.XXXXXX")"
 dict_tmp_present=0
@@ -97,4 +97,4 @@ if [ "$rc" -ne 0 ] || [ ! -s "$tmp/gendict/EN.dict" ]; then
 	exit 1
 fi
 
-echo "PASS dict-pipeline: LnxDictPrep exit 0, 25 dicts, 3 theme keys with values in EN.dict, gendict.pl OK"
+echo "PASS dict-pipeline: LnxDictPrep exit 0, 25 dicts, 4 theme keys with values in EN.dict, gendict.pl OK"

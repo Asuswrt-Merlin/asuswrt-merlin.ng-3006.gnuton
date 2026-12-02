@@ -31,7 +31,7 @@ Check names:
   tokens         CSS custom properties and font families
   icons          images/webui-modern/icons/*.svg pack
   dict           dict-static + dict-pipeline
-  dict-static    static *.dict scan (25 files, 3 keys, no duplicates)
+  dict-static    static *.dict scan (25 files, 4 keys, no duplicates)
   dict-pipeline  real LnxDictPrep + gendict.pl pipeline
   matrix         node:vm gating and CSS-link matrix from state.js and Main_Login.asp
   contract       state.js asset paths + ASP/EN.dict key agreement

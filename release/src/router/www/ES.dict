@@ -4909,6 +4909,7 @@ Configuration_light_mode=Light
 Configuration_theme=Theme
 WebUI_theme_legacy=Legacy
 WebUI_theme_modern=Modern
+WebUI_theme_modern_light=Modern Light
 WebUI_theme_mode_desc=Applies to the web interface after the next page refresh. Available on standard (non-ROG/TUF) builds only.
 Configuration_fancy_theme=Fancy
 Continuous_Mode=modo continuo
