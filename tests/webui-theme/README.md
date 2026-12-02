@@ -70,6 +70,10 @@ The harness is written before the feature. Until the corresponding task lands:
 
 ## Notes
 
+- For interactive work on the real pages (not fixtures), use
+  `tools/webui-preview/`. It serves `release/src/router/www` with mock nvram,
+  dictionary substitution and device/brand profiles, so CSS and JavaScript can
+  be inspected in a desktop browser without building or flashing firmware.
 - Each script resolves the repository root from its own location, so it can be
   run from any directory.
 - Temporary files are created with `mktemp -d` and removed on exit.
