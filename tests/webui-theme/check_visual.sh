@@ -2,12 +2,15 @@
 #
 # Headless visual smoke test for the Legacy/Modern Web UI theme.
 #
-# Renders two fixtures twice each (legacy baseline and ?theme=modern), reads
-# the computed-style JSON written by each fixture, and asserts that:
+# Renders shell.html and pages.html in legacy, modern dark (?theme=modern),
+# modern light (?theme=modern&variant=light) and 1024px passes, reads the
+# computed-style JSON written by each fixture, and asserts that:
 #   - shell.html: the modern layer replaces the legacy shell textures without
-#     breaking readability or the 998px layout.
+#     breaking readability or the 998px layout; the light banner logo is
+#     filtered dark and the dark palette is unchanged.
 #   - pages.html: the device-map light cascade (Network Map/AiMesh/QoS) and the
-#     System theme row stay dark and readable on top of the existing shell.
+#     System theme row stay readable in dark and light mode on top of the
+#     existing shell.
 #
 # Chrome is optional: without it the check prints SKIP and exits 0 so the
 # rest of run.sh still works on build machines.
@@ -162,6 +165,18 @@ if ! dump_theme pages modern 1280,1200 "$tmp/pages-modern.html"; then
 	echo "FAIL visual: headless Chrome could not render the modern pages fixture"
 	exit 1
 fi
+if ! dump_theme shell modern 1280,1200 "$tmp/shell-light.html" "&variant=light"; then
+	echo "FAIL visual: headless Chrome could not render the light shell fixture"
+	exit 1
+fi
+if ! dump_theme shell modern 1024,1200 "$tmp/shell-light-1024.html" "&variant=light"; then
+	echo "FAIL visual: headless Chrome could not render the light shell fixture at 1024px"
+	exit 1
+fi
+if ! dump_theme pages modern 1280,1200 "$tmp/pages-light.html" "&variant=light"; then
+	echo "FAIL visual: headless Chrome could not render the light pages fixture"
+	exit 1
+fi
 
 # Screenshots are captured before the assertions so a failing check still
 # leaves a legacy/modern pair to inspect.
@@ -193,19 +208,35 @@ if ! shoot_theme pages modern 1280,1200 pages-modern-1280; then
 	echo "FAIL visual: could not write the modern pages screenshot"
 	exit 1
 fi
+if ! shoot_theme shell modern 1280,1200 light-1280 "&variant=light"; then
+	echo "FAIL visual: could not write the light screenshot"
+	exit 1
+fi
+if ! shoot_theme shell modern 1024,1200 light-1024 "&variant=light"; then
+	echo "FAIL visual: could not write the light 1024px screenshot"
+	exit 1
+fi
+if ! shoot_theme pages modern 1280,1200 pages-light-1280 "&variant=light"; then
+	echo "FAIL visual: could not write the light pages screenshot"
+	exit 1
+fi
 
 echo "INFO visual: screenshots:"
 echo "INFO visual:   $ARTIFACTS/legacy-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-1024.png"
+echo "INFO visual:   $ARTIFACTS/light-1280.png"
+echo "INFO visual:   $ARTIFACTS/light-1024.png"
 echo "INFO visual:   $ARTIFACTS/modern-dropdown-1280.png"
 echo "INFO visual:   $ARTIFACTS/modern-dropdown-1024.png"
 echo "INFO visual:   $ARTIFACTS/pages-legacy-1280.png"
 echo "INFO visual:   $ARTIFACTS/pages-modern-1280.png"
+echo "INFO visual:   $ARTIFACTS/pages-light-1280.png"
 
 python3 - "$tmp/shell-legacy.html" "$tmp/shell-modern.html" \
 	"$tmp/pages-legacy.html" "$tmp/pages-modern.html" "$tmp/shell-modern-1024.html" \
-	"$tmp/shell-modern-dropdown.html" "$tmp/shell-modern-1024-dropdown.html" <<'PY'
+	"$tmp/shell-modern-dropdown.html" "$tmp/shell-modern-1024-dropdown.html" \
+	"$tmp/shell-light.html" "$tmp/shell-light-1024.html" "$tmp/pages-light.html" <<'PY'
 import html
 import json
 import re
@@ -331,6 +362,9 @@ pages_modern = load(sys.argv[4])
 modern_1024 = load(sys.argv[5])
 modern_dropdown = load(sys.argv[6])
 modern_1024_dropdown = load(sys.argv[7])
+light = load(sys.argv[8])
+light_1024 = load(sys.argv[9])
+pages_light = load(sys.argv[10])
 
 # Legacy baseline must still be the shipped texture-based shell.
 expect(legacy.get("theme") is None, "legacy fixture unexpectedly has data-webui-theme")
@@ -441,6 +475,130 @@ except ValueError as error:
     problems.append(f"could not compute body contrast: {error}")
 else:
     expect(ratio >= 4.5, f"modern body text contrast is {ratio:.2f}:1 (need >= 4.5:1)")
+
+# ---------------------------------------------------------------- light
+# Modern dark and light share data-webui-theme="modern"; data-webui-variant
+# separates the palettes. The dark snapshot above must stay the shipped dark
+# output, so the light pass is additive and only asserts the light tokens.
+LIGHT_BG = "rgb(245, 247, 250)"
+LIGHT_SURFACE = "rgb(255, 255, 255)"
+LIGHT_TEXT = "rgb(26, 26, 26)"
+LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
+
+expect(
+    modern.get("variant") == "dark",
+    f"modern fixture variant is {modern.get('variant')!r}; expected 'dark'",
+)
+# Pin the shipped dark palette: the light token block must not leak into it.
+expect(
+    (modern.get("body") or {}).get("backgroundColor") == "rgb(11, 11, 11)"
+    and (modern.get("body") or {}).get("color") == "rgb(255, 255, 255)",
+    "modern dark body palette changed: "
+    f"background={(modern.get('body') or {}).get('backgroundColor')!r} "
+    f"colour={(modern.get('body') or {}).get('color')!r}",
+)
+expect(
+    (modern.get("buttonGen") or {}).get("backgroundColor") == "rgb(0, 108, 225)"
+    and (modern.get("buttonGen") or {}).get("color") == "rgb(255, 255, 255)",
+    "modern dark .button_gen palette changed: "
+    f"background={(modern.get('buttonGen') or {}).get('backgroundColor')!r} "
+    f"colour={(modern.get('buttonGen') or {}).get('color')!r}",
+)
+expect(
+    light.get("theme") == "modern" and light.get("variant") == "light",
+    f"light fixture attributes are theme={light.get('theme')!r} "
+    f"variant={light.get('variant')!r}; expected 'modern'/'light'",
+)
+expect(
+    light_1024.get("variant") == "light",
+    f"light@1024 variant is {light_1024.get('variant')!r}; expected 'light'",
+)
+expect(
+    pages_light.get("theme") == "modern" and pages_light.get("variant") == "light",
+    f"light pages attributes are theme={pages_light.get('theme')!r} "
+    f"variant={pages_light.get('variant')!r}; expected 'modern'/'light'",
+)
+
+expect(
+    (light.get("body") or {}).get("backgroundColor") == LIGHT_BG,
+    f"light body background is {(light.get('body') or {}).get('backgroundColor')!r}; "
+    f"expected {LIGHT_BG}",
+)
+expect(
+    (light.get("body") or {}).get("color") == LIGHT_TEXT,
+    f"light body colour is {(light.get('body') or {}).get('color')!r}; expected {LIGHT_TEXT}",
+)
+expect(
+    (light.get("body") or {}).get("backgroundColor")
+    != (modern.get("body") or {}).get("backgroundColor"),
+    "light body background did not change from the dark palette",
+)
+expect(
+    (light.get("banner") or {}).get("backgroundColor") == LIGHT_SURFACE,
+    f"light .banner1 background is {(light.get('banner') or {}).get('backgroundColor')!r}; "
+    f"expected {LIGHT_SURFACE}",
+)
+# asustitle.png is white-on-transparent; the light rule must invert it to black
+# while dark mode keeps the shipped white logo.
+_light_logo = light.get("bannerLogo") or {}
+_light_logo_rect = light.get("asusLogoRect") or {}
+expect(
+    _light_logo.get("filter") == "brightness(0)",
+    "light banner logo filter is "
+    f"{_light_logo.get('filter')!r}; expected brightness(0) so the white ASUS "
+    "title stays visible on the white surface",
+)
+expect(
+    (_light_logo_rect.get("width") or 0) > 0
+    and abs((_light_logo_rect.get("height") or 0) - 36) <= 1,
+    f"light banner logo is not a rendered 36px title: {_light_logo_rect!r}",
+)
+expect(
+    (modern.get("bannerLogo") or {}).get("filter") == "none",
+    "dark banner logo filter changed: "
+    f"{(modern.get('bannerLogo') or {}).get('filter')!r}",
+)
+try:
+    light_ratio = contrast_ratio(
+        (light.get("body") or {}).get("color", ""),
+        (light.get("body") or {}).get("backgroundColor", ""),
+    )
+except ValueError as error:
+    problems.append(f"could not compute light body contrast: {error}")
+else:
+    expect(light_ratio >= 4.5, f"light body text contrast is {light_ratio:.2f}:1 (need >= 4.5:1)")
+
+_form_ratio = entry_contrast(light.get("formTableTd"))
+expect(
+    (light.get("formTableTd") or {}).get("backgroundColor") == LIGHT_SURFACE,
+    "light .FormTable td background is not the white surface: "
+    f"{(light.get('formTableTd') or {}).get('backgroundColor')!r}",
+)
+expect(
+    _form_ratio is not None and _form_ratio >= 4.5,
+    f"light .FormTable td text contrast is {_form_ratio!r} (need >= 4.5:1)",
+)
+
+_button = light.get("buttonGen") or {}
+expect(
+    _button.get("backgroundColor") == LIGHT_ACCENT_STRONG,
+    f"light .button_gen background is {_button.get('backgroundColor')!r}; "
+    f"expected {LIGHT_ACCENT_STRONG}",
+)
+expect(
+    _button.get("color") == LIGHT_SURFACE,
+    f"light .button_gen text is {_button.get('color')!r}; expected the on-accent white",
+)
+_light_button_ratio = entry_contrast(_button)
+expect(
+    _light_button_ratio is not None and _light_button_ratio >= 4.5,
+    f"light .button_gen text contrast is {_light_button_ratio!r} (need >= 4.5:1)",
+)
+expect(
+    (light.get("menuSetting") or {}).get("backgroundColor") == LIGHT_SURFACE,
+    "light active-menu icon is not the on-accent white: "
+    f"{(light.get('menuSetting') or {}).get('backgroundColor')!r}",
+)
 
 scroll_width = modern.get("scrollWidth")
 inner_width = modern.get("innerWidth")
@@ -917,6 +1075,45 @@ expect(
     f"modern pages .button_gen text contrast is {_button_ratio!r} (need >= 4.5:1)",
 )
 
+# Light pages reuse the same modern rules with the light token block. The
+# surfaces must turn light again and keep WCAG AA text contrast.
+for _key, _label in (
+    ("tbg", ".tbg"),
+    ("tbg1", ".tbg1"),
+    ("topMessage", ".top-messgae"),
+    ("title1", ".title1"),
+    ("status", ".status"),
+):
+    _value = entry_brightness(pages_light.get(_key))
+    expect(
+        _value is not None and _value > 0.6,
+        f"light {_label} background is not light: brightness={_value!r}",
+    )
+expect(
+    background_of(pages_light.get("title1")) == "none",
+    f"light .title1 still paints title-bg.gif: "
+    f"{background_of(pages_light.get('title1'))!r}",
+)
+for _key, _label in (
+    ("tbg1", ".tbg1"),
+    ("topMessage", ".top-messgae"),
+    ("title1", ".title1"),
+    ("status", ".status"),
+    ("text", ".text"),
+    ("blockBg", ".block_bg"),
+    ("formTable", ".FormTable"),
+):
+    _ratio = entry_contrast(pages_light.get(_key))
+    expect(
+        _ratio is not None and _ratio >= 4.5,
+        f"light {_label} text contrast is {_ratio!r} (need >= 4.5:1)",
+    )
+_button_light_ratio = entry_contrast(pages_light.get("buttonGen"))
+expect(
+    _button_light_ratio is not None and _button_light_ratio >= 4.5,
+    f"light pages .button_gen text contrast is {_button_light_ratio!r} (need >= 4.5:1)",
+)
+
 pages_scroll = pages_modern.get("scrollWidth")
 pages_inner = pages_modern.get("innerWidth")
 expect(
@@ -929,6 +1126,19 @@ if isinstance(pages_scroll, int) and isinstance(pages_inner, int):
         f"modern pages overflow at 1280px: scrollWidth={pages_scroll} innerWidth={pages_inner}",
     )
 
+for _label, _data in (("light", light), ("light@1024", light_1024), ("light pages", pages_light)):
+    _scroll = _data.get("scrollWidth")
+    _inner = _data.get("innerWidth")
+    expect(
+        isinstance(_scroll, int) and isinstance(_inner, int),
+        f"{_label} fixture did not report scrollWidth/innerWidth",
+    )
+    if isinstance(_scroll, int) and isinstance(_inner, int):
+        expect(
+            _scroll <= _inner + 1,
+            f"{_label} fixture overflows: scrollWidth={_scroll} innerWidth={_inner}",
+        )
+
 if problems:
     for problem in problems:
         print(f"FAIL visual: {problem}")
@@ -937,13 +1147,16 @@ if problems:
 pages_ratio = entry_contrast(pages_modern.get("tbg1")) or 0.0
 print(
     "PASS visual: legacy textures intact; modern shell flat, dark, readable "
-    f"({ratio:.1f}:1 body contrast), Roboto loaded from /fonts/, "
+    f"({ratio:.1f}:1 body contrast), light variant uses the light token palette "
+    f"({light_ratio:.1f}:1 body contrast, white on-accent button text), "
+    "Roboto loaded from /fonts/, "
     "text-coloured mask icons render (menu gear, status check), "
     "banner fits its 54px bar with no child overlap at 1280px and 1024px "
     "(legacy keeps title_bg.png), open language menu stays anchored below the "
     "bar and paints above the status bar, "
     "device-map pages dark/readable "
-    f"(green/red status kept, .tbg1 {pages_ratio:.1f}:1), theme row visible, "
+    f"(green/red status kept, .tbg1 {pages_ratio:.1f}:1), light pages "
+    "light/readable, theme row visible, "
     "Network Map USB/M.2 icons masked over inline sprites, rings kept legacy, "
     "disabled AiMesh stays grey, no horizontal overflow at 1280px or 1024px"
 )

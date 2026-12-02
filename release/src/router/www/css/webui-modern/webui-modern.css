@@ -20,6 +20,7 @@ html[data-webui-theme="modern"] {
 	--wm-accent-hover: var(--primary-40, #61ADFF);
 	--wm-accent-strong: var(--primary-60, #006CE1);
 	--wm-accent-pressed: var(--primary-70, #0051A8);
+	--wm-on-accent: #FFFFFF;
 	--wm-accent-soft: var(--primary-50-alpha-20, rgba(36, 141, 255, 0.2));
 	--wm-warning: var(--yellow-30, #FAE57D);
 	--wm-radius: var(--radius-sm, 0.625rem);

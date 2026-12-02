@@ -1,0 +1,59 @@
+/* webui-modern-light.css
+ * Modern light variant. state.js injects this file after
+ * webui-modern-pages.css only when html[data-webui-variant="light"]. The token
+ * block replaces the dark palette; the accent-filled controls need
+ * --wm-on-accent text because the dark layer paints them with --wm-text.
+ * No color-mix(), no layout changes and no new icons.
+ */
+
+html[data-webui-theme="modern"][data-webui-variant="light"] {
+	--wm-bg: #F5F7FA;
+	--wm-surface: #FFFFFF;
+	--wm-surface-alt: #F0F2F5;
+	--wm-surface-raised: #E8EBEF;
+	--wm-border: rgba(0, 0, 0, 0.14);
+	--wm-border-strong: rgba(0, 0, 0, 0.24);
+	--wm-text: #1A1A1A;
+	--wm-text-muted: #5C5C5C;
+	--wm-accent: #0060C8;
+	--wm-accent-hover: #0051A8;
+	--wm-accent-strong: #0051A8;
+	--wm-accent-pressed: #003F86;
+	--wm-on-accent: #FFFFFF;
+	--wm-accent-soft: rgba(0, 96, 200, 0.12);
+	--wm-warning: #7A5B00;
+	--wm-focus-ring: 0 0 0 2px rgba(0, 96, 200, 0.25);
+}
+
+/* Accent-filled controls: the dark layer sets color: var(--wm-text), which is
+ * near-black here. The light file loads after the other modern stylesheets and
+ * wins on specificity, so text becomes white on the accent fill. */
+
+html[data-webui-theme="modern"][data-webui-variant="light"] .button_gen,
+html[data-webui-theme="modern"][data-webui-variant="light"] .buttonok a,
+html[data-webui-theme="modern"][data-webui-variant="light"] .tabClicked,
+html[data-webui-theme="modern"][data-webui-variant="light"] .tabclick_NW,
+html[data-webui-theme="modern"][data-webui-variant="light"] .tab_item_click,
+html[data-webui-theme="modern"][data-webui-variant="light"] .menuClicked,
+html[data-webui-theme="modern"][data-webui-variant="light"] .menu_clicked,
+html[data-webui-theme="modern"][data-webui-variant="light"] .tab-click,
+html[data-webui-theme="modern"][data-webui-variant="light"] .tab-block:hover {
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"] .menuClicked .menu_Icon,
+html[data-webui-theme="modern"][data-webui-variant="light"] .menu_clicked .menu_Icon {
+	background-color: var(--wm-on-accent);
+}
+
+/* Legacy .table1px carries a literal #4D595D fill, not a token. Light text on
+ * that fill would fall to 2.4:1, so repaint the table surface for light only. */
+html[data-webui-theme="modern"][data-webui-variant="light"] .table1px {
+	background-color: var(--wm-surface);
+}
+
+/* The shipped ASUS banner title is white-on-transparent. Invert it to black so
+ * it stays visible on the light --wm-surface; dark mode keeps the original. */
+html[data-webui-theme="modern"][data-webui-variant="light"] .banner1 > img[align="left"] {
+	filter: brightness(0);
+}

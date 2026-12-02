@@ -22,11 +22,17 @@ const END = '/* WEBUI_THEME_END */';
 const LOGIN_START = '/* WEBUI_THEME_LOGIN_START';
 const LOGIN_END = '/* WEBUI_THEME_LOGIN_END */';
 const LOGIN_CSS = '/css/webui-modern/webui-modern-login.css';
+const MODERN = 'modern';
+const MODERN_LIGHT = 'modern-light';
 const MODERN_HREFS = [
   '/css/color-table.css',
   '/css/webui-modern/webui-modern.css',
   '/css/webui-modern/webui-modern-icons.css',
   '/css/webui-modern/webui-modern-pages.css',
+];
+const MODERN_LIGHT_HREFS = [
+  ...MODERN_HREFS,
+  '/css/webui-modern/webui-modern-light.css',
 ];
 const GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart', 'webWrapper', 'webWrapperThrow', 'gundam', 'kimetsu', 'eva'];
 const LOGIN_SUPPORT_GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart'];
@@ -105,7 +111,8 @@ function makeCase(gate, requested, readyState) {
 function runBlock(block, config) {
   const { document, written, appended, attributes } = createDocument(config.readyState);
   const sandbox = {
-    _webuiThemeRequestedModern: config.requested === 'modern',
+    _webuiThemeRequestedModern: config.requested === MODERN,
+    _webuiThemeRequestedLight: config.requested === MODERN_LIGHT,
     isSupport(name) {
       return config.flags.includes(name) ? 1 : 0;
     },
@@ -386,14 +393,22 @@ function runLoginMatrix(block) {
 }
 
 function requestedMatches(value, requested) {
-  return typeof value === 'boolean' && value === (requested === 'modern');
+  return (
+    typeof value === 'boolean' &&
+    value === (requested === MODERN || requested === MODERN_LIGHT)
+  );
 }
 
 function checkCase(block, config) {
   const label =
     `${config.supported ? 'supported' : `unsupported(${config.gate})`} ` +
     `requested=${JSON.stringify(config.requested)} readyState=${config.readyState}`;
-  const expectedMode = config.supported && config.requested === 'modern' ? 'modern' : 'legacy';
+  const modernRequested =
+    config.requested === MODERN || config.requested === MODERN_LIGHT;
+  const expectedMode = config.supported && modernRequested ? MODERN : 'legacy';
+  const expectedVariant = config.requested === MODERN_LIGHT ? 'light' : 'dark';
+  const expectedRequestedMode = modernRequested ? config.requested : null;
+  const expectedHrefs = expectedVariant === 'light' ? MODERN_LIGHT_HREFS : MODERN_HREFS;
   const problems = [];
 
   let result;
@@ -408,7 +423,7 @@ function checkCase(block, config) {
   if (!theme || typeof theme !== 'object') {
     problems.push('window.webuiTheme is not an object');
   } else {
-    for (const key of ['mode', 'supported', 'requested']) {
+    for (const key of ['mode', 'supported', 'requested', 'requestedMode', 'variant']) {
       if (!(key in theme)) {
         problems.push(`window.webuiTheme.${key} is missing`);
       }
@@ -422,8 +437,20 @@ function checkCase(block, config) {
     if (!requestedMatches(theme.requested, config.requested)) {
       problems.push(
         `window.webuiTheme.requested=${JSON.stringify(theme.requested)} must be the boolean ` +
-          `${config.requested === 'modern'} (the _webuiThemeRequestedModern value), ` +
+          `${modernRequested} (the _webuiThemeRequestedModern/_webuiThemeRequestedLight value), ` +
           'not a string or the effective mode',
+      );
+    }
+    if (theme.requestedMode !== expectedRequestedMode) {
+      problems.push(
+        `window.webuiTheme.requestedMode=${JSON.stringify(theme.requestedMode)}, ` +
+          `expected ${JSON.stringify(expectedRequestedMode)}`,
+      );
+    }
+    if (theme.variant !== expectedVariant) {
+      problems.push(
+        `window.webuiTheme.variant=${JSON.stringify(theme.variant)}, ` +
+          `expected ${JSON.stringify(expectedVariant)}`,
       );
     }
   }
@@ -437,10 +464,30 @@ function checkCase(block, config) {
     problems.push(`data-webui-theme=${JSON.stringify(themeAttributes)}, expected ${JSON.stringify(expectedMode)}`);
   }
 
+  const variantAttributes = result.attributes
+    .filter(([name]) => name === 'data-webui-variant')
+    .map(([, value]) => value);
+  if (expectedMode === MODERN) {
+    if (variantAttributes.length !== 1) {
+      problems.push(
+        `data-webui-variant was set ${variantAttributes.length} times, expected once`,
+      );
+    } else if (variantAttributes[0] !== expectedVariant) {
+      problems.push(
+        `data-webui-variant=${JSON.stringify(variantAttributes[0])}, ` +
+          `expected ${JSON.stringify(expectedVariant)}`,
+      );
+    }
+  } else if (variantAttributes.length > 0) {
+    problems.push(
+      `legacy mode set data-webui-variant=${JSON.stringify(variantAttributes)}`,
+    );
+  }
+
   const writtenHrefs = hrefsFromWrites(result.written);
   const appendedHrefs = hrefsFromAppends(result.appended);
 
-  if (expectedMode === 'modern') {
+  if (expectedMode === MODERN) {
     const primary = config.readyState === 'loading' ? writtenHrefs : appendedHrefs;
     const secondary = config.readyState === 'loading' ? appendedHrefs : writtenHrefs;
     const primaryName = config.readyState === 'loading' ? 'document.write' : 'head.appendChild';
@@ -448,9 +495,9 @@ function checkCase(block, config) {
     if (secondary.length > 0) {
       problems.push(`${secondaryName} was used while ${primaryName} was expected`);
     }
-    if (!arraysEqual(primary, MODERN_HREFS)) {
+    if (!arraysEqual(primary, expectedHrefs)) {
       problems.push(
-        `${primaryName} hrefs ${JSON.stringify(primary)} != expected ${JSON.stringify(MODERN_HREFS)}`,
+        `${primaryName} hrefs ${JSON.stringify(primary)} != expected ${JSON.stringify(expectedHrefs)}`,
       );
     }
     for (const href of primary) {
@@ -492,19 +539,22 @@ function main() {
   // Supported (non-branded) builds: every request value, both injection paths.
   cases.push(makeCase(null, 'legacy', 'loading'));
   cases.push(makeCase(null, 'legacy', 'complete'));
-  cases.push(makeCase(null, 'modern', 'loading'));
-  cases.push(makeCase(null, 'modern', 'complete'));
+  cases.push(makeCase(null, MODERN, 'loading'));
+  cases.push(makeCase(null, MODERN, 'complete'));
+  cases.push(makeCase(null, MODERN_LIGHT, 'loading'));
+  cases.push(makeCase(null, MODERN_LIGHT, 'complete'));
   cases.push(makeCase(null, '', 'loading'));
   cases.push(makeCase(null, 'MODERN', 'loading'));
   cases.push(makeCase(null, 'bogus', 'complete'));
 
   // Branded / wrapper builds must always fall back to legacy, whatever is stored.
   for (const gate of GATES) {
-    for (const requested of ['legacy', 'modern', '', 'MODERN', 'bogus']) {
+    for (const requested of ['legacy', MODERN, MODERN_LIGHT, '', 'MODERN', 'bogus']) {
       cases.push(makeCase(gate, requested, 'loading'));
     }
   }
-  cases.push(makeCase('rog', 'modern', 'complete'));
+  cases.push(makeCase('rog', MODERN, 'complete'));
+  cases.push(makeCase('rog', MODERN_LIGHT, 'complete'));
 
   let passed = 0;
   for (const testCase of cases) {
@@ -546,8 +596,9 @@ function main() {
   }
 
   console.log(
-    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/invalid requests, ` +
-      'boolean requested, document.write + head.appendChild paths, link order, no ?v=); ' +
+    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/invalid ` +
+      'requests, boolean requested + requestedMode, variant attribute, link order, ' +
+      'document.write + head.appendChild paths, no ?v=, branded no variant); ' +
       `${loginSummary.count} login cases (requested/legacy, six build gates, CoBrand 1/2/3, ` +
       `GD/01 and GD'/01, webWrapper true/throw); ${loginSummary.mutations} mutation self-tests`,
   );

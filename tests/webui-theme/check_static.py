@@ -23,7 +23,9 @@ MODERN_FILES = (
     "webui-modern.css",
     "webui-modern-icons.css",
     "webui-modern-pages.css",
+    "webui-modern-light.css",
     "webui-modern-login.css",
+    "webui-modern-login-light.css",
 )
 ICON_DIR = WWW / "images/webui-modern/icons"
 ICON_CSS = MODERN_DIR / "webui-modern-icons.css"
@@ -77,10 +79,18 @@ ASP = WWW / "Advanced_System_Content.asp"
 DICT_KEYS = ("WebUI_theme_legacy", "WebUI_theme_modern", "WebUI_theme_mode_desc")
 EXPECTED_DICTS = 25
 SCOPE = 'html[data-webui-theme="modern"]'
+LIGHT_SCOPE = 'html[data-webui-theme="modern"][data-webui-variant="light"]'
+NON_COLOR_TOKENS = ("--wm-radius", "--wm-radius-sm")
 ALL_CHECKS = ("nvram", "asp", "state", "css", "tokens", "icons", "dict-static")
 FORBIDDEN_CSS = ("@import", "http://", "https://", "javascript:", "expression(", "behavior:")
-SIZE_BUDGET = 61440
+SIZE_BUDGET = 65536
 CORE_TARGET = 57344
+LIGHT_FILES = ("webui-modern-light.css", "webui-modern-login-light.css")
+LIGHT_ADMIN_FILE = "webui-modern-light.css"
+LIGHT_LOGIN_FILE = "webui-modern-login-light.css"
+LIGHT_ADMIN_BUDGET = 5500
+LIGHT_LOGIN_BUDGET = 1200
+LIGHT_BUDGET = 6700
 FAILURES = 0
 
 
@@ -351,6 +361,10 @@ def load_css():
         "important": 0,
         "unjustified": 0,
         "size": 0,
+        "dark_size": 0,
+        "light_admin": 0,
+        "light_login": 0,
+        "light_size": 0,
     }
 
     for name in MODERN_FILES:
@@ -454,12 +468,49 @@ def load_css():
         result["problems"].append(
             f"modern CSS layer is {result['size']} bytes; budget is < {SIZE_BUDGET} bytes"
         )
-    elif result["size"] >= CORE_TARGET:
+
+    # Phase 2b splits the layer: the dark files keep the Phase 2 core target and
+    # the two light files have their own hard budgets.  The light file sizes are
+    # taken by name so an unrelated CSS file can never hide in the light budget.
+    light_sizes = {
+        name: (
+            (MODERN_DIR / name).stat().st_size
+            if (MODERN_DIR / name).is_file()
+            else 0
+        )
+        for name in LIGHT_FILES
+    }
+    light_admin = light_sizes[LIGHT_ADMIN_FILE]
+    light_login = light_sizes[LIGHT_LOGIN_FILE]
+    light_size = sum(light_sizes.values())
+    result["light_admin"] = light_admin
+    result["light_login"] = light_login
+    result["light_size"] = light_size
+    result["dark_size"] = result["size"] - light_size
+    dark_size = result["dark_size"]
+
+    if dark_size >= CORE_TARGET:
         result["problems"].append(
-            f"modern CSS layer is {result['size']} bytes; the Phase 2 core target "
+            f"dark modern CSS layer is {dark_size} bytes; the Phase 2 core target "
             f"is < {CORE_TARGET} bytes (hard cap {SIZE_BUDGET}). Trim at least "
-            f"{result['size'] - CORE_TARGET + 1} bytes or move the addition to a "
+            f"{dark_size - CORE_TARGET + 1} bytes or move the addition to a "
             "deferred phase."
+        )
+    if light_admin > LIGHT_ADMIN_BUDGET:
+        result["problems"].append(
+            f"{LIGHT_ADMIN_FILE} is {light_admin} bytes; the light admin budget "
+            f"is <= {LIGHT_ADMIN_BUDGET} bytes"
+        )
+    if light_login > LIGHT_LOGIN_BUDGET:
+        result["problems"].append(
+            f"{LIGHT_LOGIN_FILE} is {light_login} bytes; the light login budget "
+            f"is <= {LIGHT_LOGIN_BUDGET} bytes"
+        )
+    if light_size > LIGHT_BUDGET:
+        result["problems"].append(
+            f"light modern CSS layer is {light_size} bytes "
+            f"(admin {light_admin} + login {light_login}); the light budget is "
+            f"<= {LIGHT_BUDGET} bytes"
         )
 
     # Regression guards for the visual-QA review. These are text-level because
@@ -689,15 +740,15 @@ def load_css():
     return result
 
 
-def wm_token_map(parsed_css, path):
-    """Return the --wm-* declarations in the top-level modern scope of one file."""
+def wm_token_map(parsed_css, path, scope=SCOPE):
+    """Return the --wm-* declarations in one file's top-level scope."""
     tokens = {}
     for css_path, _raw, _code, rules in parsed_css:
         if css_path != path:
             continue
         for rule in rules:
             selector = re.sub(r"\s+", " ", rule["selector"]).strip()
-            if selector != SCOPE:
+            if selector != scope:
                 continue
             for match in re.finditer(r"(--wm-[-\w]+)\s*:\s*([^;]+)", rule["body"]):
                 value = re.sub(r"\s+", " ", match.group(2)).strip()
@@ -967,12 +1018,74 @@ def check_login_tokens(css_result):
     return problems, detail
 
 
+def check_light_tokens(css_result):
+    """Light files must cover every colour token of their own context.
+
+    Parity is per context: the admin light file covers webui-modern.css and the
+    login light file covers webui-modern-login.css plus --wm-warning.  Values
+    are deliberately not compared with the dark palette; only names/coverage
+    are checked, and unknown names are rejected.
+    """
+    problems = []
+    counts = []
+    admin_dark_path = MODERN_DIR / "webui-modern.css"
+    login_dark_path = LOGIN_CSS
+    # Unknown-name rejection uses the union of both dark contexts: the plan
+    # says neither light file rejects a token defined by the other context.
+    known_tokens = set(wm_token_map(css_result["parsed"], admin_dark_path))
+    known_tokens.update(wm_token_map(css_result["parsed"], login_dark_path))
+    contexts = (
+        ("admin", admin_dark_path, MODERN_DIR / LIGHT_ADMIN_FILE),
+        ("login", login_dark_path, MODERN_DIR / LIGHT_LOGIN_FILE),
+    )
+    for label, dark_path, light_path in contexts:
+        if not dark_path.is_file() or not light_path.is_file():
+            missing = dark_path if not dark_path.is_file() else light_path
+            problems.append(
+                f"cannot check the {label} light token parity: missing {rel(missing)}"
+            )
+            continue
+        dark_tokens = wm_token_map(css_result["parsed"], dark_path)
+        light_tokens = wm_token_map(css_result["parsed"], light_path, LIGHT_SCOPE)
+        required = {
+            name for name in dark_tokens if name not in NON_COLOR_TOKENS
+        }
+        if label == "login":
+            required.add("--wm-warning")
+        if not light_tokens:
+            problems.append(
+                f"{rel(light_path)} must define its light --wm-* palette in "
+                f"the {LIGHT_SCOPE} scope"
+            )
+            continue
+        for name in sorted(required - set(light_tokens)):
+            problems.append(
+                f"{rel(light_path)} is missing the light {name} token "
+                f"defined in {dark_path.name}"
+            )
+        for name in sorted(set(light_tokens) - known_tokens):
+            problems.append(
+                f"{rel(light_path)} defines unknown token {name} "
+                "(not defined in either modern dark context)"
+            )
+        counts.append(f"{label} {len(light_tokens)}/{len(required)}")
+
+    detail = ""
+    if counts:
+        detail = "; " + ", ".join(counts) + " light tokens covered"
+    return problems, detail
+
+
 def css_detail(result):
     return (
         f"{result['files']} files, {result['size']} bytes "
         f"({result['size'] / 1024:.1f} KiB), "
-        f"{CORE_TARGET - result['size']} B target headroom "
-        f"(< {CORE_TARGET / 1024:.0f} KiB), "
+        f"dark {result['dark_size']} B "
+        f"({CORE_TARGET - result['dark_size']} B target headroom, "
+        f"< {CORE_TARGET / 1024:.0f} KiB), "
+        f"light {result['light_size']} B = admin {result['light_admin']} B "
+        f"(<= {LIGHT_ADMIN_BUDGET}) + login {result['light_login']} B "
+        f"(<= {LIGHT_LOGIN_BUDGET}) (<= {LIGHT_BUDGET}), "
         f"{SIZE_BUDGET - result['size']} B hard-cap headroom "
         f"(< {SIZE_BUDGET / 1024:.0f} KiB), "
         f"{result['selectors']} selectors scoped, "
@@ -1228,13 +1341,6 @@ def check_state():
     if start >= 0 and end >= 0 and end < start:
         problems.append(f"{end_marker} appears before {start_marker}")
 
-    prelude = "_webuiThemeRequestedModern"
-    prelude_pos = text.find(prelude)
-    if prelude_pos < 0:
-        problems.append(f"missing prelude variable {prelude}")
-    elif start >= 0 and prelude_pos > start:
-        problems.append(f"{prelude} must be declared before {start_marker}")
-
     # The prelude must not embed the raw nvram value: for normal page requests
     # ej_nvram_get() (httpd/web.c) writes a bare backslash, so a stored value
     # ending in '\' escapes the closing quote and every page loading state.js
@@ -1245,24 +1351,35 @@ def check_state():
             'state.js embeds the raw nvram value: nvram_get("webui_theme_mode") '
             "can end in a backslash and break the JS string (use nvram_match())"
         )
-    if not re.search(
-        r'nvram_match\(\s*"webui_theme_mode"\s*,\s*"modern"\s*,\s*"1"\s*\)', text
-    ):
-        problems.append(
-            'missing nvram_match("webui_theme_mode", "modern", "1") prelude read'
-        )
     # nvram_match() expands to 1 or "", so the tag must be normalised with
     # String() before the comparison; the bare tag inside a JS string literal
     # would expand to """" and be a syntax error.
-    if not re.search(r"_webuiThemeRequestedModern\s*=\s*String\(\s*<%", text):
-        problems.append(
-            f"{prelude} must wrap nvram_match() in String(): the tag expands to "
-            '1 or "" and a quoted tag would produce """" (syntax error)'
-        )
-    prelude_end = text.find("\n", prelude_pos) if prelude_pos >= 0 else -1
-    prelude_stmt = text[prelude_pos:prelude_end] if prelude_end > 0 else ""
-    if not re.search(r'===\s*"1"', prelude_stmt):
-        problems.append(f'{prelude} must compare the String() result with === "1"')
+    for prelude, option in (
+        ("_webuiThemeRequestedModern", "modern"),
+        ("_webuiThemeRequestedLight", "modern-light"),
+    ):
+        prelude_pos = text.find(prelude)
+        if prelude_pos < 0:
+            problems.append(f"missing prelude variable {prelude}")
+            continue
+        if start >= 0 and prelude_pos > start:
+            problems.append(f"{prelude} must be declared before {start_marker}")
+        if not re.search(
+            rf'nvram_match\(\s*"webui_theme_mode"\s*,\s*"{re.escape(option)}"\s*,\s*"1"\s*\)',
+            text,
+        ):
+            problems.append(
+                f'missing nvram_match("webui_theme_mode", "{option}", "1") prelude read'
+            )
+        if not re.search(rf"{prelude}\s*=\s*String\(\s*<%", text):
+            problems.append(
+                f"{prelude} must wrap nvram_match() in String(): the tag expands to "
+                '1 or "" and a quoted tag would produce """" (syntax error)'
+            )
+        prelude_end = text.find("\n", prelude_pos)
+        prelude_stmt = text[prelude_pos:prelude_end] if prelude_end > 0 else ""
+        if not re.search(r'===\s*"1"', prelude_stmt):
+            problems.append(f'{prelude} must compare the String() result with === "1"')
 
     if start >= 0:
         start_line = line_of(text, start)
@@ -1292,6 +1409,15 @@ def check_state():
                 problems.append(f"injected style path does not exist: {path}")
         if "?v=" in block:
             problems.append("theme block adds a ?v= cache-buster to CSS links (not allowed)")
+        if 'setAttribute("data-webui-variant"' not in block:
+            problems.append(
+                'theme block must set data-webui-variant ("dark"/"light") for '
+                "the modern modes"
+            )
+        if "requestedMode:" not in block:
+            problems.append(
+                "theme block must expose requestedMode for diagnostics"
+            )
 
     # Menu/tab targets must live in data-url, not title: title is the browser
     # tooltip and used to expose internal ASP filenames.
@@ -1307,7 +1433,8 @@ def check_state():
         detail = (
             f"markers at lines {start_line}-{line_of(text, end)}, "
             f"{len(paths)} modern CSS paths exist, "
-            f'nvram_match("webui_theme_mode", "modern", "1") prelude, '
+            f'nvram_match("webui_theme_mode", "modern"/"modern-light", "1") '
+            "preludes, data-webui-variant + requestedMode, "
             "prelude webWrapper guarded, no ?v="
         )
     report("state", problems, detail)
@@ -2017,7 +2144,12 @@ def main():
         )
     if "tokens" in selected:
         token_problems, token_detail = check_login_tokens(css_result)
-        check_tokens(css_result["parsed"], token_problems, token_detail)
+        light_problems, light_detail = check_light_tokens(css_result)
+        check_tokens(
+            css_result["parsed"],
+            token_problems + light_problems,
+            token_detail + light_detail,
+        )
     if "nvram" in selected:
         check_nvram()
     if "asp" in selected:

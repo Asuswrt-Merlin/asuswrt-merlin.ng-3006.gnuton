@@ -7,12 +7,15 @@
 <script>
 (function () {
 	/* Mirror state.js: legacy CSS first, then (modern only) the attribute and
-	 * the color-table + webui-modern layers. Legacy gets no attribute and no
-	 * modern CSS, so the baseline is exactly the shipped legacy shell. */
+	 * the color-table + webui-modern layers. ?variant=light adds the light
+	 * palette after the pages layer. Legacy gets no attribute and no modern
+	 * CSS, so the baseline is exactly the shipped legacy shell. */
 	var modern = window.location.search.indexOf("theme=modern") !== -1;
+	var light = modern && window.location.search.indexOf("variant=light") !== -1;
 
 	if (modern) {
 		document.documentElement.setAttribute("data-webui-theme", "modern");
+		document.documentElement.setAttribute("data-webui-variant", light ? "light" : "dark");
 	}
 
 	document.write('<link rel="stylesheet" href="/www/index_style.css">');
@@ -24,6 +27,9 @@
 		document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern.css">');
 		document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern-icons.css">');
 		document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern-pages.css">');
+		if (light) {
+			document.write('<link rel="stylesheet" href="/www/css/webui-modern/webui-modern-light.css">');
+		}
 	}
 })();
 </script>
@@ -179,6 +185,7 @@
 			borderColor: computed.borderTopColor,
 			borderRadius: computed.borderTopLeftRadius,
 			color: computed.color,
+			filter: computed.filter,
 			float: computed.float,
 			fontFamily: computed.fontFamily,
 			maskImage: computed.maskImage || computed.webkitMaskImage || "",
@@ -297,6 +304,7 @@
 	document.fonts.ready.then(function () {
 		var data = {
 			theme: document.documentElement.getAttribute("data-webui-theme"),
+			variant: document.documentElement.getAttribute("data-webui-variant"),
 			fontsCheck: document.fonts.check("13px Roboto"),
 			body: styleOf("body"),
 			content: styleOf(".content"),
@@ -307,6 +315,7 @@
 			navigationRect: rectOfSelector(".banner1 > .navigation"),
 			languageMenu: languageMenuData(),
 			hitTest: hitTest(),
+			bannerLogo: styleOf('.banner1 > img[align="left"]'),
 			asusLogoRect: rectOfSelector('.banner1 > img[align="left"]'),
 			merlinLogoRect: rectOfSelector('.banner1 > div[style*="float:left"] img'),
 			titleBtnRects: rectsOf(".banner1 .titlebtn"),

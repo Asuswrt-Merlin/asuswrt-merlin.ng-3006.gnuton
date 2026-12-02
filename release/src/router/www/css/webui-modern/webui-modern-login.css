@@ -7,6 +7,7 @@ html[data-webui-theme="modern"] {
 	--wm-text: #fff;
 	--wm-text-muted: var(--neutral-40, #B3B3B3);
 	--wm-accent: var(--primary-50, #248DFF);
+	--wm-warning: var(--yellow-30, #FAE57D);
 	--wm-radius-sm: var(--radius-xs, 0.25rem);
 }
 

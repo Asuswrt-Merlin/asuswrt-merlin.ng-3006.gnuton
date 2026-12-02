@@ -46,7 +46,12 @@ ARTIFACTS = Path(__file__).with_name(".artifacts")
 
 COOKIE_PROFILE = "preview_profile"
 COOKIE_THEME = "preview_theme"
-THEMES = ("legacy", "modern")
+THEMES = ("legacy", "modern", "modern-light")
+THEME_LABELS = {
+    "legacy": "Legacy",
+    "modern": "Modern (dark)",
+    "modern-light": "Modern (light)",
+}
 
 # Files the build removes from the installed www tree.  Do not serve them.
 DENY_FILES = {
@@ -1748,6 +1753,7 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 			page: CONFIG.page,
 			title: document.title,
 			theme: root.getAttribute("data-webui-theme"),
+			variant: root.getAttribute("data-webui-variant"),
 			modernLinks: document.querySelectorAll('link[href*="/css/webui-modern/"]').length,
 			scrollWidth: root.scrollWidth,
 			clientWidth: root.clientWidth,
@@ -1866,7 +1872,8 @@ CLIENT_JS = r"""
 		if (!state) return 'Preview';
 		var bits = ['Preview', state.model || state.profile];
 		if (state.ui && state.ui !== 'default') bits.push(state.ui.toUpperCase());
-		bits.push(state.theme === 'modern' ? 'Modern' : 'Legacy');
+		bits.push(state.theme === 'modern' ? 'Modern dark' :
+			state.theme === 'modern-light' ? 'Modern light' : 'Legacy');
 		return bits.join(' \u00b7 ');
 	}
 
@@ -1947,7 +1954,7 @@ def control_page(profile: Profile, theme: str, app: PreviewApp, pages: Sequence[
     for value in THEMES:
         selected = " selected" if value == theme else ""
         theme_options.append(
-            f'<option value="{value}"{selected}>{value.capitalize()}</option>'
+            f'<option value="{value}"{selected}>{html_escape(THEME_LABELS.get(value, value))}</option>'
         )
 
     modern_ok = app.is_modern_supported(profile)

@@ -348,6 +348,7 @@ else if(isEva){
 
 /* nvram_match() writes only "1" or "" (never user data); String() keeps both expansions valid JS */
 var _webuiThemeRequestedModern = String(<% nvram_match("webui_theme_mode", "modern", "1"); %>) === "1";
+var _webuiThemeRequestedLight = String(<% nvram_match("webui_theme_mode", "modern-light", "1"); %>) === "1";
 /* WEBUI_THEME_START */
 var webuiTheme = (function(){
 	var supported = !isSupport("rog") && !isSupport("tuf") && !isSupport("TS_UI") &&
@@ -359,21 +360,30 @@ var webuiTheme = (function(){
 	} catch(e) {
 		supported = false;
 	}
-	var mode = (supported && _webuiThemeRequestedModern) ? "modern" : "legacy";
+	var requestedMode = _webuiThemeRequestedModern ? "modern" :
+	                    _webuiThemeRequestedLight ? "modern-light" : null;
+	var mode = (supported && requestedMode) ? "modern" : "legacy";
+	var variant = requestedMode === "modern-light" ? "light" : "dark";
 
 	document.documentElement.setAttribute("data-webui-theme", mode);
 
 	if(mode === "modern"){
+		document.documentElement.setAttribute("data-webui-variant", variant);
 		webuiThemeAddCss("/css/color-table.css");
 		webuiThemeAddCss("/css/webui-modern/webui-modern.css");
 		webuiThemeAddCss("/css/webui-modern/webui-modern-icons.css");
 		webuiThemeAddCss("/css/webui-modern/webui-modern-pages.css");
+		if(variant === "light"){
+			webuiThemeAddCss("/css/webui-modern/webui-modern-light.css");
+		}
 	}
 
 	return {
 		mode: mode,
+		variant: variant,
 		supported: supported,
-		requested: _webuiThemeRequestedModern
+		requested: _webuiThemeRequestedModern || _webuiThemeRequestedLight,
+		requestedMode: requestedMode
 	};
 })();
 

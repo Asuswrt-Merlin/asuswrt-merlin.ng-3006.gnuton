@@ -18,7 +18,7 @@ python3 tools/webui-preview/preview.py
 Open <http://127.0.0.1:8099/__preview/>.
 
 ```sh
-# Start on a specific build/appearance
+# Start on a specific build/appearance (legacy, modern, modern-light)
 python3 tools/webui-preview/preview.py --profile gt-be98-rog --theme modern
 
 # List the available profiles
@@ -104,7 +104,12 @@ is merged into the `get_ui_support()` object read by `isSupport()`.
 list of every page. The selections are stored in cookies:
 
 * `preview_profile` - profile id from `profiles.json`
-* `preview_theme` - `legacy` or `modern`
+* `preview_theme` - `legacy`, `modern` (dark) or `modern-light`
+
+The appearance selector offers all three values. `modern-light` stores
+`webui_theme_mode=modern-light`; the pages then set
+`data-webui-theme="modern"` plus `data-webui-variant="light"` and load the
+admin light stylesheet after the dark pages layer.
 
 They can also be set with a redirect, which is handy in scripts:
 
@@ -154,6 +159,7 @@ If Chrome/Chromium is not installed the command prints
   "page": "/index.asp",
   "title": "ASUS Wireless Router ...",
   "theme": "modern",
+  "variant": "dark",
   "modernLinks": 3,
   "scrollWidth": 1280,
   "clientWidth": 1280,
@@ -178,7 +184,12 @@ If Chrome/Chromium is not installed the command prints
 - `theme` is the `data-webui-theme` attribute (`null` when the page does not
   set it, e.g. the branded ROG login overlay; the base `Main_Login.asp` sets
   `legacy` or `modern` itself).
-- `modernLinks` counts `link[href*="/css/webui-modern/"]`.
+- `variant` is the `data-webui-variant` attribute (`dark`/`light` for admin
+  pages; `null` when the page sets no variant, including the current dark
+  login gate).
+- `modernLinks` counts `link[href*="/css/webui-modern/"]`: 3 for a dark admin
+  page, 4 for a light admin page, 1 for the dark login and 2 for a light login
+  (the login light wiring lands with L2); 0 for legacy.
 - `overflow` is `scrollWidth > clientWidth` on the root element.
 - `banner` reports `.banner1`, its visible direct children, pairwise child
   overlaps and child containment (`contained` / `outOfBounds`).

@@ -1,0 +1,17 @@
+/* webui-modern-login-light.css
+ * Minimal light token block for the login card. It is meant to load after
+ * webui-modern-login.css only for the light variant; the login gate wiring and
+ * the full rules (literals, captcha surface, warning text) land with the login
+ * slice. This file only keeps the shared palette in sync.
+ */
+
+html[data-webui-theme="modern"][data-webui-variant="light"] {
+	--wm-bg: #F5F7FA;
+	--wm-surface: #FFFFFF;
+	--wm-surface-alt: #F0F2F5;
+	--wm-border: rgba(0, 0, 0, 0.14);
+	--wm-text: #1A1A1A;
+	--wm-text-muted: #5C5C5C;
+	--wm-accent: #0060C8;
+	--wm-warning: #7A5B00;
+}

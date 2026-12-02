@@ -22,8 +22,15 @@ ROOT = Path(__file__).resolve().parents[2]
 PREVIEW = ROOT / "tools/webui-preview/preview.py"
 
 MODERN = "modern"
+MODERN_LIGHT = "modern-light"
 LEGACY = "legacy"
 ANY_THEME = "any"
+
+# Light palette values from webui-modern-light.css.
+LIGHT_BG = "rgb(245, 247, 250)"
+LIGHT_SURFACE = "rgb(255, 255, 255)"
+LIGHT_TEXT = "rgb(26, 26, 26)"
+LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
 
 
 def selector(**spec):
@@ -50,12 +57,19 @@ def page(path, selectors=None, theme=None, modern_links=None, banner=None,
 
 def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True,
              window_size="1280,900", styles=None, evals=None,
-             navigation_baseline=None, allow_out_of_bounds=()):
+             navigation_baseline=None, allow_out_of_bounds=(), dom_theme=None):
+    """Describe one probe scenario.
+
+    ``theme`` is the value passed to ``preview.py --theme`` (the cookie/nvram
+    value).  ``dom_theme`` is the ``data-webui-theme`` attribute it renders:
+    modern-light sets the attribute to "modern" and adds the light variant.
+    """
     return {
         "name": name,
         "kind": kind,
         "profile": profile,
-        "theme": theme,
+        "theme_arg": theme,
+        "dom_theme": dom_theme or (MODERN if theme == MODERN_LIGHT else theme),
         "args": args or [],
         "pages": pages,
         "banner_overlap": banner_overlap,
@@ -326,6 +340,33 @@ ADVANCED_SYSTEM_SELECTORS = {
     "#webui_theme_mode": selector(selected_value=MODERN),
 }
 
+# The light setting is not yet an <option>, so only assert the row is visible.
+ADVANCED_SYSTEM_LIGHT_SELECTORS = {
+    "#webui_theme_mode_tr": selector(visible=True),
+}
+
+# Light shell palette: body canvas and the white banner surface. The network
+# map glyph keeps its mask and switches to the light accent-hover fill.
+LIGHT_SHELL_SELECTORS = {
+    "body": selector(count=1, background_color=LIGHT_BG),
+    ".banner1": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE,
+        color=LIGHT_TEXT,
+    ),
+}
+
+LIGHT_INDEX_SELECTORS = dict(LIGHT_SHELL_SELECTORS, **{
+    "#iconInternet": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=WAN_MASK,
+        background_color=LIGHT_ACCENT_STRONG,
+    ),
+})
+
 REGRESSION_SELECTORS = {
     "#mainTable_table": selector(count=1, visible=True),
     "#mainTable_table tr": selector(min_count=1),
@@ -467,6 +508,24 @@ SCENARIOS = [
         [page("/AiProtection_HomeProtection.asp", AIPROTECTION_SELECTORS)],
         args=["--nvram", "wrs_enable=1"],
     ),
+    # Modern light: the admin layer keeps data-webui-theme="modern" and adds
+    # data-webui-variant="light" plus the fourth modern stylesheet.  Login light
+    # and the System <option> land in later slices, so only admin pages here.
+    scenario(
+        "modern-light-admin", "light", "rt-be82u", MODERN_LIGHT,
+        [page("/index.asp", LIGHT_INDEX_SELECTORS)],
+    ),
+    scenario(
+        "modern-light-1024", "light", "rt-be82u", MODERN_LIGHT,
+        [
+            page("/index.asp", LIGHT_INDEX_SELECTORS),
+            page(
+                "/Advanced_System_Content.asp",
+                ADVANCED_SYSTEM_LIGHT_SELECTORS,
+            ),
+        ],
+        window_size="1024,900",
+    ),
     scenario(
         "legacy-admin", "legacy", "rt-be82u", LEGACY,
         [
@@ -555,9 +614,11 @@ def find_chrome():
     return None
 
 
-def default_modern_links(expected_theme, path):
+def default_modern_links(expected_theme, path, theme_arg):
     if expected_theme != MODERN:
         return 0
+    if theme_arg == MODERN_LIGHT:
+        return 2 if path == "/Main_Login.asp" else 4
     return 1 if path == "/Main_Login.asp" else 3
 
 
@@ -741,6 +802,8 @@ def check_page(failures, scenario_spec, page_spec, report):
             or not isinstance(report["evals"], list)
             or not all(isinstance(item, dict) for item in report["evals"])):
         schema_errors.append("evals must be a list of objects")
+    if "variant" not in report:
+        schema_errors.append("variant must be present (null for legacy)")
     if schema_errors:
         add_failure(
             failures, where,
@@ -749,8 +812,10 @@ def check_page(failures, scenario_spec, page_spec, report):
         return
 
     actual_theme = report.get("theme")
+    actual_variant = report.get("variant")
+    expected_theme = None
     if page_spec["theme"] == ANY_THEME:
-        pass
+        expected_theme = ANY_THEME
     elif page_spec["theme"] is False:
         if actual_theme is not None:
             add_failure(
@@ -760,12 +825,34 @@ def check_page(failures, scenario_spec, page_spec, report):
     else:
         expected_theme = page_spec["theme"]
         if expected_theme is None:
-            expected_theme = scenario_spec["theme"]
+            expected_theme = scenario_spec["dom_theme"]
         if actual_theme != expected_theme:
             add_failure(
                 failures, where,
                 f"theme {actual_theme!r} != {expected_theme!r}",
             )
+
+    if expected_theme == ANY_THEME:
+        pass
+    elif expected_theme == MODERN:
+        if page_spec["path"] == "/Main_Login.asp":
+            # The login light variant attribute lands with the login slice;
+            # the dark login gate sets data-webui-theme only for now.
+            pass
+        else:
+            expected_variant = (
+                "light" if scenario_spec["theme_arg"] == MODERN_LIGHT else "dark"
+            )
+            if actual_variant != expected_variant:
+                add_failure(
+                    failures, where,
+                    f"variant {actual_variant!r} != {expected_variant!r}",
+                )
+    elif actual_variant is not None:
+        add_failure(
+            failures, where,
+            f"variant attribute {actual_variant!r}, expected none",
+        )
 
     expected_links = page_spec["modern_links"]
     if expected_links is None:
@@ -776,12 +863,8 @@ def check_page(failures, scenario_spec, page_spec, report):
                 "the implicit 0 fallback is not allowed",
             )
         else:
-            expected_theme = (
-                page_spec["theme"] if page_spec["theme"] is not None
-                else scenario_spec["theme"]
-            )
             expected_links = default_modern_links(
-                expected_theme, page_spec["path"]
+                expected_theme, page_spec["path"], scenario_spec["theme_arg"]
             )
     if expected_links is not None and report.get("modernLinks") != expected_links:
         add_failure(
@@ -907,7 +990,7 @@ def run_scenario(scenario_spec):
         sys.executable,
         str(PREVIEW),
         "--profile", scenario_spec["profile"],
-        "--theme", scenario_spec["theme"],
+        "--theme", scenario_spec["theme_arg"],
         "--window-size", scenario_spec.get("window_size", "1280,900"),
     ]
     command.extend(scenario_spec["args"])
@@ -1065,7 +1148,7 @@ def main():
         return 0
 
     failures = []
-    counts = {"modern": 0, "legacy": 0, "branded": 0}
+    counts = {"modern": 0, "light": 0, "legacy": 0, "branded": 0}
     pages_checked = 0
     navigation_tops = {}
 
@@ -1138,9 +1221,10 @@ def main():
 
     print(
         f"PASS preview: {pages_checked} real pages in {len(SCENARIOS)} "
-        f"scenarios (modern {counts['modern']}, legacy {counts['legacy']}, "
-        f"branded {counts['branded']}); theme, CSS links, banner, overflow, "
-        "images, selectors, eval results and console clean"
+        f"scenarios (modern {counts['modern']}, light {counts['light']}, "
+        f"legacy {counts['legacy']}, "
+        f"branded {counts['branded']}); theme/variant, CSS links, banner, "
+        "overflow, images, selectors, eval results and console clean"
     )
     return 0
 
