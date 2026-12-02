@@ -64,13 +64,23 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --probe --selector ".banner1" --selector ".app_list" \
   --selector ".app_list::after" /index.asp /APP_Installation.asp
 
-# Parental Controls scenario
+# Parental Controls: populated and empty-state scenarios
 python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE=1 \
   --nvram MULTIFILTER_MAC=AA:BB:CC:DD:EE:01 \
   --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
   --nvram "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>" \
-  --probe --selector "#mainTable_table tr" /ParentalControl.asp
+  --probe --selector ".parental_table" \
+  --selector ".parental_table > tbody > tr" \
+  --selector ".parental_table .edit_btn" \
+  --selector ".parental_table .remove_btn" /ParentalControl.asp
+
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+  --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE= \
+  --nvram MULTIFILTER_MAC= --nvram MULTIFILTER_DEVICENAME= \
+  --probe --selector ".parental_table" \
+  --selector ".parental_table > tbody > tr" \
+  --selector ".parental_table > tbody > tr > td[colspan]" /ParentalControl.asp
 
 # IPv6 rows, VPN status and the branded login gate
 python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \

@@ -151,7 +151,7 @@ Notes:
 | Menu/tab navigation | Modern (all modes) | Targets moved from `title` to `data-url`; internal `.asp` filenames no longer appear as browser tooltips |
 | System Log | Base layer only | No page-specific rules; the shell/form layer already applies |
 | VPN status / IPv6 empty state | Verify | The base layer applies, but the visual QA pass saw an empty content area; reproduce with a real configuration before claiming coverage |
-| Parental Controls client table | Partial | Border/surface fixes only; the single-row layout needs a Phase 2 markup refactor |
+| Parental Controls client table | Modern | `ParentalControl.asp` adds `.parental_table` only in modern mode. Each client row is a 110px / flexible / 52px / 52px card with a 50×50 icon, name/MAC stack, status select and edit/remove buttons; the header, column labels, add-rule toolbar and empty-state row are styled. The other `#mainTable_table` users keep their legacy table layout |
 | `list_table` surfaces and empty rows | Modern | Surface, borders, headers, `whenClick` and inline no-data rows in `webui-modern.css`/`webui-modern-pages.css` |
 | Footer | Modern | Links, search field, help/search icons and copyright |
 | Network Map device icons | Modern | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`; topology canvases remain legacy |
@@ -199,13 +199,14 @@ Modern mode adds up to four stylesheet requests (a page that already loads
 | `/css/color-table.css` | 112,989 bytes (~110 KiB) |
 | `webui-modern.css` | 25,001 bytes (~24 KiB) |
 | `webui-modern-icons.css` | 7,406 bytes (~7 KiB) |
-| `webui-modern-pages.css` | 19,045 bytes (~19 KiB) |
-| **Modern layer subtotal** (the three `webui-modern-*` files) | **51,452 bytes (~50 KiB)** |
-| **Total added in modern mode** | **164,441 bytes (~161 KiB)** |
+| `webui-modern-pages.css` | 24,915 bytes (~24 KiB) |
+| **Modern layer subtotal** (the three `webui-modern-*` files) | **57,322 bytes (~56 KiB)** |
+| **Total added in modern mode** | **170,311 bytes (~166 KiB)** |
 
 The layer is under the 60 KiB (61,440 byte) hard cap enforced by the CSS
-check. The Phase 2 core target is 56 KiB, which keeps at least 4 KiB free for
-the deferred light variant. Current headroom under the cap is about 9.8 KiB.
+check. Current headroom under the cap is 61,440 - 57,322 = 4,118 bytes
+(about 4.0 KiB). The Phase 2 core target is 56 KiB (57,344 bytes), so only
+22 bytes remain under that target; Slice 4 must trim before adding CSS.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -359,8 +360,8 @@ Phase 1 limitations:
   need a real-configuration check before they are claimed as covered.
 - Modern mode uses the CSS `modern_switch`; legacy/ROG/TUF builds keep the
   original iphoneSwitch PNG sprite.
-- The Parental Controls client table is still a single tall row in Phase 1;
-  the layout refactor is Phase 2.
+- Parental Controls rows are cards in modern mode inside the fixed-width
+  shell; the card grid does not reflow for narrow mobile viewports.
 - Modern header branding is a single flex row at desktop widths; the shell is
   still fixed-width, so the banner does not reflow for narrow mobile viewports.
 - Menu/tab targets now live in `data-url`. This removes the internal `.asp`
