@@ -1,11 +1,7 @@
-/* webui-modern.css
- * Modern (dark) base layer, loaded by state.js only for
- * html[data-webui-theme="modern"]. Covers the canvas, banner/menu surfaces,
- * FormTitle/FormTable, inputs, buttons, tabs and scrollbars. Page layouts are
- * in webui-modern-pages.css, sprite icons in webui-modern-icons.css. Login,
- * QIS, error pages, popups and AiDisk stay legacy. Consumes color-table.css
- * tokens through the --wm-* aliases, with plain fallbacks; no color-mix().
- */
+/* webui-modern.css: modern dark base layer for
+ * html[data-webui-theme="modern"]. Page layouts are in webui-modern-pages.css,
+ * icons in webui-modern-icons.css; login/QIS/popups stay legacy. Colors come
+ * from color-table.css via --wm-* aliases with plain fallbacks; no color-mix(). */
 
 html[data-webui-theme="modern"] {
 	--wm-bg: var(--neutral-120, #0B0B0B);
@@ -39,10 +35,9 @@ html[data-webui-theme="modern"] body {
 	text-shadow: none;
 }
 
-/* state.js show_menu() emits the banner (ASUS title, model wrapper, Merlin
- * logo, two .titlebtn links, language .navigation list). Legacy uses
- * align/float and an absolute language menu; modern uses one flex row inside
- * the 54px bar. The bar must not clip: the dropdown has to escape it. */
+/* state.js show_menu() emits the banner. Legacy uses align/float and an
+ * absolute language menu; modern uses one flex row in the 54px bar, which must
+ * not clip so the dropdown can escape it. */
 html[data-webui-theme="modern"] .banner1 {
 	background: var(--wm-surface);
 	border-bottom: 1px solid var(--wm-border);
@@ -279,6 +274,9 @@ html[data-webui-theme="modern"] .FormTitle tbody {
 	line-height: 1.55;
 }
 
+/* Tabbed forms: the first tab covers the top-left corner. */
+html[data-webui-theme="modern"] #tabMenu:not(:empty)+table .FormTitle{border-top-left-radius:0}
+
 html[data-webui-theme="modern"] .FormTable,
 html[data-webui-theme="modern"] .FormTable_table {
 	background-color: var(--wm-surface);
@@ -287,13 +285,16 @@ html[data-webui-theme="modern"] .FormTable_table {
 	font-family: inherit;
 }
 
+/* Keep the firewall input grids inside the 760px form. */
+html[data-webui-theme="modern"] .FormTable_table.fw_input_grid{table-layout:fixed}
+
 html[data-webui-theme="modern"] .FormTable th,
 html[data-webui-theme="modern"] .FormTable_table th {
 	background-color: var(--wm-surface-alt);
 	border: 1px solid var(--wm-border);
 	color: var(--wm-text-muted);
 	font-weight: 600;
-	padding: 8px 12px;
+	padding: 8px 6px;
 	text-shadow: none;
 }
 
@@ -302,7 +303,7 @@ html[data-webui-theme="modern"] .FormTable_table td {
 	background-color: var(--wm-surface);
 	border: 1px solid var(--wm-border);
 	color: var(--wm-text);
-	padding: 8px 12px;
+	padding: 8px 6px;
 }
 
 html[data-webui-theme="modern"] .FormTable thead td,

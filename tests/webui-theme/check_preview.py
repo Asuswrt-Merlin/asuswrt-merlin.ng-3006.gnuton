@@ -368,6 +368,32 @@ VPN_CONFIGURED_SELECTORS = {
     ),
 }
 
+# The tab bar overlaps the form's top edge; the first tab covers the form's
+# top-left corner, so it must stay square to avoid a stray border sliver.
+TAB_CORNER_EVAL = (
+    "getComputedStyle(document.querySelector('#tabMenu + table .FormTitle'))"
+    ".borderTopLeftRadius",
+    "0px",
+)
+
+FIREWALL_SELECTORS = {
+    "#FormTitle": selector(count=1, visible=True),
+    "#tabMenu .tabClicked": selector(count=1, visible=True),
+}
+
+# Dense rule grids must not widen the 760px form and squeeze the menu column.
+FIREWALL_GRID_EVAL = (
+    "(function () {"
+    "var f = document.querySelector('#FormTitle').getBoundingClientRect();"
+    "var t = document.querySelector('#tabMenu .tabClicked').getBoundingClientRect();"
+    "var n = document.querySelector('#tabMenu').getBoundingClientRect();"
+    "var m = document.querySelector('#mainMenu').getBoundingClientRect();"
+    "return f.width <= 760.5 && Math.abs(f.x - t.x) < 1"
+    " && Math.abs(f.right - n.right) < 1 && m.width >= 201.5;"
+    "})()",
+    "true",
+)
+
 ADVANCED_SYSTEM_SELECTORS = {
     "#webui_theme_mode_tr": selector(visible=True),
     "#webui_theme_mode": selector(selected_value=MODERN),
@@ -591,11 +617,18 @@ SCENARIOS = [
     scenario(
         "modern-vpn-inactive", "modern", "rt-be82u", MODERN,
         [page("/Advanced_VPNStatus.asp", VPN_INACTIVE_SELECTORS)],
+        evals=[TAB_CORNER_EVAL],
     ),
     scenario(
         "modern-vpn-configured", "modern", "rt-be82u", MODERN,
         [page("/Advanced_VPNStatus.asp", VPN_CONFIGURED_SELECTORS)],
         args=VPN_CONFIGURED,
+        evals=[TAB_CORNER_EVAL],
+    ),
+    scenario(
+        "modern-firewall-grid", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_BasicFirewall_Content.asp", FIREWALL_SELECTORS)],
+        evals=[FIREWALL_GRID_EVAL],
     ),
     # Advanced_System_Content.asp has no #mainTable_table (that id belongs to
     # ParentalControl/AiProtection/YandexDNS).  Its page assertion is the live
