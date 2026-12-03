@@ -779,8 +779,10 @@ struct vlan_rules_s *get_vlan_rules(void)
 		return NULL;
 
 	vlan_rules = malloc(sizeof(struct vlan_rules_s));
-	if (!vlan_rules)
+	if (!vlan_rules) {
+		free(nv);
 		return NULL;
+	}
 
 	r = &vlan_rules->rules[0];
 	memset(vlan_rules, 0, sizeof(struct vlan_rules_s));
@@ -2617,6 +2619,28 @@ char *nvram_get_r(const char *name, char *buf, size_t buflen)
 	return v;
 }
 
+/*
+ * nvram_safe_get() wrapper for values written directly into a generated
+ * config file whose format is line-based (some formats support
+ * directives that execute external commands, e.g. dnsmasq's
+ * dhcp-script=, pppd's pty/connect, strongSwan's leftupdown=). A value
+ * containing \n or \r could inject an extra line. Use this instead of
+ * nvram_safe_get() at call sites where the value is written raw into
+ * such a file and is not expected to legitimately span multiple lines.
+ * @param	name	name of variable to get
+ * @return	value of variable or "" if undefined or if the value
+ *		contains \n or \r
+ */
+char *nvram_conf_safe_get(const char *name)
+{
+	char *val = nvram_safe_get(name);
+	if (strchr(val, '\n') || strchr(val, '\r')) {
+		dbg("nvram_conf_safe_get: blocked newline in nvram key %s (config injection guard)\n", name);
+		return "";
+	}
+	return val;
+}
+
 /**
  * Combine prefix and name before nvram_get().
  * @prefix:
@@ -3290,19 +3314,19 @@ unsigned int netdev_calc(char *ifname, char *ifname_desc, unsigned long long *rx
 		if(strcmp(word, ifname) == 0) {
 			if(strncmp(ifname, "wl", 2) == 0){
 				char unit_buf[8], *p1, *p2;
-				int len, idx;
+				int len, idx = i;
 
 				p1 = strchr(word, '.');
 				p2 = strchr(word, 'l');
-				len = p1 - p2;
-				if(len > 0){
-					snprintf(unit_buf, len, "%s", p2+1);
+				len = (p1 && p2) ? (p1 - p2) : -1;
+				if(len > 0 && len < (int)sizeof(unit_buf)){
+					snprintf(unit_buf, sizeof(unit_buf), "%.*s", len, p2+1);
 					idx = atoi(unit_buf);
 				}
-				sprintf(ifname_desc, "WIRELESS%d", idx);
+				snprintf(ifname_desc, 12, "WIRELESS%d", idx);
 			}
 			else{
-				sprintf(ifname_desc, "WIRELESS%d", i);
+				snprintf(ifname_desc, 12, "WIRELESS%d", i);
 			}
 
 			return 1;
@@ -3605,6 +3629,7 @@ void logmessage_normal(char *logheader, char *fmt, ...){
   level = nvram_get_int("message_loglevel");
   if (level > 7) level = 7;
 
+  refresh_tz_env();
   strlcpy(logheader2, logheader, sizeof (logheader2));
   replace_char(logheader2, ' ', '_');
   openlog(logheader2, 0, 0);
@@ -3789,6 +3814,29 @@ int dpsr_main(char *nif)
 }
 #endif
 
+#if (defined(RTCONFIG_WIFI8) || defined(WIFI7_SDK_20250506)) && defined(RTCONFIG_MLO)
+/* Return 1 if `unit` participates in the current wl_mlo_config (per-unit value != -1).
+ * Used by WiFi7/WiFi8 MLO media bridge so every MLO member radio (not only wlc_band)
+ * is treated as an uplink proxy-STA.
+ * Covers both SDK 6.4.0 (RTCONFIG_WIFI8) and SDK 6.2.0 (WIFI7_SDK_20250506) builds. */
+int wl_mlo_config_is_member(int unit)
+{
+	char word[16], *next, config[64];
+	int idx = 0;
+
+	if (unit < 0)
+		return 0;
+
+	strlcpy(config, nvram_safe_get("wl_mlo_config"), sizeof(config));
+	foreach (word, config, next) {
+		if (idx == unit)
+			return (safe_atoi(word) != -1);
+		idx++;
+	}
+	return 0;
+}
+#endif
+
 int is_psta(int unit)
 {
 #if defined(RTCONFIG_AMAS) && defined(CONFIG_BCMWL5)
@@ -3819,6 +3867,15 @@ int is_psta(int unit)
 		(nvram_get_int("wlc_psta") == 1) &&
 		(nvram_get_int("wlc_band") == unit))
 		return 1;
+
+#if (defined(RTCONFIG_WIFI8) || defined(WIFI7_SDK_20250506)) && defined(RTCONFIG_MLO)
+	/* WiFi7/WiFi8 standalone MLO media bridge: every MLO member radio acts as an
+	 * uplink proxy-STA (wet), not just wlc_band, so multiple links come up.
+	 * Supported on both SDK 6.4.0 (RTCONFIG_WIFI8) and SDK 6.2.0
+	 * (WIFI7_SDK_20250506) builds. */
+	if (is_mlo_media_bridge() && wl_mlo_config_is_member(unit))
+		return 1;
+#endif
 
 #ifdef RPAX56
 	if(nvram_match("use_dpsta", "1") && rp_mode())	// shall not use it
@@ -6227,6 +6284,40 @@ void ipt_account(FILE *fp, char *interface) {
 #endif
 
 /*
+ * Validate an Instant Guard client identifier (the key used in nvram
+ * ig_client_list / ig_guest_client_list, e.g. rightid in ipsec.conf).
+ * Must be non-empty, at most 32 characters, and every character must be
+ * one of [A-Za-z0-9] -- the same character set as PASSWD_CHARS in
+ * httpd/web_hook.c. This value is written verbatim into a strongSwan
+ * "conn <profile>_<name>" stanza name and "rightid=<name>" in
+ * /etc/ipsec.conf (rc/rc_ipsec.c), so anything outside this character
+ * set (spaces, quotes, '#', newlines, etc.) could corrupt or inject
+ * additional directives into that config file.
+ * @name:	pointer to a string.
+ * 	1:	Legal input
+ * 	0:	illegal input
+ */
+int is_valid_ig_client_name(const char *name)
+{
+	size_t i, len;
+
+	if (!name)
+		return 0;
+
+	len = strnlen(name, 33);
+	if (len == 0 || len > 32)
+		return 0;
+
+	for (i = 0; i < len; i++) {
+		if (!((name[i] >= 'a' && name[i] <= 'z')
+		   || (name[i] >= 'A' && name[i] <= 'Z')
+		   || (name[i] >= '0' && name[i] <= '9')))
+			return 0;
+	}
+
+	return 1;
+}
+/*
  * Validate a string is valid domain name
  * @name:	pointer to  a string.
  */
@@ -6653,6 +6744,25 @@ char *get_ddns_hostname(void)
 {
 	char *host = nvram_safe_get("ddns_hostname_x");
 	char *server = nvram_safe_get("ddns_server_x");
+	static char namecheap_host[256];
+
+	/* Namecheap stores the subdomain in hostname and the domain in username. */
+	if (strcmp(server, "WWW.NAMECHEAP.COM") == 0) {
+		char *domain = nvram_safe_get("ddns_username_x");
+		int len;
+
+		if (*host == '\0' || *domain == '\0')
+			return "";
+
+		if (strcmp(host, "@") == 0)
+			len = snprintf(namecheap_host, sizeof(namecheap_host), "%s", domain);
+		else
+			len = snprintf(namecheap_host, sizeof(namecheap_host), "%s.%s", host, domain);
+		if (len < 0 || (size_t)len >= sizeof(namecheap_host))
+			return "";
+
+		host = namecheap_host;
+	}
 
 	if ((strcmp(server, "WWW.DNSOMATIC.COM") == 0 && strcasecmp(host, "all.dnsomatic.com") == 0) ||
 	    (strcmp(server, "WWW.TUNNELBROKER.NET") == 0) ||
@@ -7574,8 +7684,10 @@ int asus_openssl_crypt(char *key, char *salt, char *out, int out_len)
 {
 	dbg("asus_openssl_crypt: check toolchain crypt() support\n");
 	int scheme_id = 0, ret = 0;
-	FILE *p_fp = NULL;
-	char cmd_line[256] = {0}, crypt_buf[256] = {0};
+	char scheme_arg[4] = {0}, crypt_buf[256] = {0};
+	char *argv[7];
+	int fd;
+	pid_t pid;
 
 	if(salt && strlen(salt) > 4){
 		if(!strncmp(salt, "$1$", 3))
@@ -7587,14 +7699,27 @@ int asus_openssl_crypt(char *key, char *salt, char *out, int out_len)
 	}else
 		return ret;
 
-	snprintf(cmd_line, sizeof(cmd_line), "openssl passwd -%d -salt %s %s", scheme_id, salt+3, key);
+	snprintf(scheme_arg, sizeof(scheme_arg), "-%d", scheme_id);
+	argv[0] = "openssl";
+	argv[1] = "passwd";
+	argv[2] = scheme_arg;
+	argv[3] = "-salt";
+	argv[4] = salt+3;
+	argv[5] = key;
+	argv[6] = NULL;
 
-	if((p_fp = popen(cmd_line, "r")) != NULL){
-		if(fgets(crypt_buf, sizeof(crypt_buf), p_fp)){
-			if (strlen(crypt_buf) > 0)
-				crypt_buf[strlen(crypt_buf)-1] = '\0';
-		}
-		pclose(p_fp);
+	fd = safe_popen_argv("openssl", argv, &pid);
+	if(fd >= 0){
+		FILE *p_fp = fdopen(fd, "r");
+		if(p_fp){
+			if(fgets(crypt_buf, sizeof(crypt_buf), p_fp)){
+				if (strlen(crypt_buf) > 0)
+					crypt_buf[strlen(crypt_buf)-1] = '\0';
+			}
+			fclose(p_fp);
+		}else
+			close(fd);
+		safe_pclose(pid, NULL);
 	}
 
 	if(crypt_buf[0] != '\0'){
