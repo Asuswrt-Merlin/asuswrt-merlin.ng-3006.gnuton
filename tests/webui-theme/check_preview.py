@@ -237,6 +237,13 @@ PARENTAL_EVALS = [
         "typeof gen_lantowanTable === 'function'",
         "true",
     ),
+    (
+        "Array.from(document.querySelectorAll('#mainMenu .menu')).every("
+        "function (e, i, all) { return i === 0 || "
+        "e.getBoundingClientRect().top >= "
+        "all[i - 1].getBoundingClientRect().bottom; })",
+        "true",
+    ),
 ]
 
 APP_SELECTORS = {

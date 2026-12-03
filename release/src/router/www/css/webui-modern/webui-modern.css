@@ -155,12 +155,21 @@ html[data-webui-theme="modern"] .copyright {
 	color: var(--wm-text-muted);
 }
 
+/* state.js pulls #mainMenu above .content; cover the frame edge. */
+html[data-webui-theme="modern"] #mainMenu > div[style*="margin-top"] {
+	background: var(--wm-surface);
+	margin-left: -18px;
+	padding-left: 18px;
+}
+
+html[data-webui-theme="modern"] td[width="23"] + td #mainMenu > div[style*="margin-top"] {
+	margin-left: -24px;
+	padding-left: 24px;
+}
+
 /* menu */
 
-html[data-webui-theme="modern"] .menu,
-html[data-webui-theme="modern"] .menu_blocked,
-html[data-webui-theme="modern"] .menuClicked,
-html[data-webui-theme="modern"] .menu_clicked {
+html[data-webui-theme="modern"] :is(.menu, .menu_blocked, .menuClicked, .menu_clicked) {
 	background: var(--wm-surface);
 	border: 1px solid var(--wm-border);
 	border-radius: var(--wm-radius);
@@ -169,24 +178,32 @@ html[data-webui-theme="modern"] .menu_clicked {
 	transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
+html[data-webui-theme="modern"] :is(.menu, .menu_blocked, .menu_clicked) {
+	margin-top: 0;
+}
+
+html[data-webui-theme="modern"] :is(.menu, .menu_blocked, .menu_clicked)
+	+ :is(.menu, .menu_blocked, .menu_clicked) {
+	margin-top: 6px;
+}
+
 html[data-webui-theme="modern"] .menu:hover,
 html[data-webui-theme="modern"] .menu:active {
-	background-color: var(--wm-accent-soft);
+	background-image: linear-gradient(var(--wm-accent-soft), var(--wm-accent-soft));
 	border-color: var(--wm-accent);
 	cursor: pointer;
 }
 
-html[data-webui-theme="modern"] .menuClicked,
-html[data-webui-theme="modern"] .menu_clicked {
+html[data-webui-theme="modern"] :is(.menuClicked, .menu_clicked) {
 	background-color: var(--wm-accent-strong);
 	border-color: var(--wm-accent-strong);
 	color: var(--wm-text);
 }
 
-html[data-webui-theme="modern"] .menuClicked:hover,
-html[data-webui-theme="modern"] .menu_clicked:hover {
+html[data-webui-theme="modern"] :is(.menuClicked, .menu_clicked):hover {
 	/* Keep the active fill; show hover with a lighter ring, not lower contrast. */
 	background-color: var(--wm-accent-strong);
+	background-image: none;
 	border-color: var(--wm-accent-hover);
 	box-shadow: inset 0 0 0 1px var(--wm-accent-hover);
 }
