@@ -58,6 +58,14 @@ class CSourceTests(unittest.TestCase):
         self.assertIn("ADDON_MANAGER_BIN", block)
         self.assertIn("addon-managerd", block)
 
+    def test_manager_stops_on_services_stop(self):
+        text = read_source(SERVICES_C)
+        start = text.index("stop_services(void)")
+        end = text.index("run_custom_script(\"services-stop\"", start)
+        block = text[start:end]
+        self.assertIn("RTCONFIG_ADDONS", block)
+        self.assertIn("addon-managerd", block)
+
     def test_usb_gate_and_notification_order(self):
         src = read_source(USB_C)
         gate = src.index("addon_manager_gate(mountpoint, dev_name)")

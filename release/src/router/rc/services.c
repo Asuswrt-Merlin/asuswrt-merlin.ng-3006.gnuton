@@ -13498,7 +13498,8 @@ start_services(void)
 		return 0;
 	}
 #ifdef RTCONFIG_ADDONS
-	if (access(ADDON_MANAGER_BIN, X_OK) == 0) {
+	if (access(ADDON_MANAGER_BIN, X_OK) == 0 &&
+	    system("pidof addon-managerd >/dev/null 2>&1") != 0) {
 		char cmd[PATH_MAX];
 		snprintf(cmd, sizeof(cmd), "%sd --daemon >/dev/null 2>&1 &",
 			 ADDON_MANAGER_BIN);
@@ -13985,6 +13986,10 @@ start_services(void)
 void
 stop_services(void)
 {
+#ifdef RTCONFIG_ADDONS
+	/* Graceful TERM lets the manager stop curated services and flush state. */
+	system("killall addon-managerd 2>/dev/null");
+#endif
 	run_custom_script("services-stop", 0, NULL, NULL);
 #ifdef RTCONFIG_GTBOOSTER
 	stop_ark_engine(1);
