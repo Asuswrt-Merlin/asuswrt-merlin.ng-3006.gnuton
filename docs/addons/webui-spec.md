@@ -66,13 +66,18 @@ Use **Add-ons** in the UI, not "Software Center". English tab labels stay short:
 Discover, Installed, Updates, Activity, Settings. Do not put live counts in
 `tabName`; the menu tree is static. Counts belong in the status strip/headings.
 ### 3.2 Add-ons versus USB Application
-They use different installers, records, and trust models. Use this in the
-Discover first-run state and **Settings > About**:
+They use different installers, records, and trust models, but they share the
+same USB storage and `/opt` app folder. Use this in the Discover first-run
+state and **Settings > About**:
 > **USB Application** configures ASUS built-in apps that ship with the router,
 > such as AiDisk, media server, Samba, FTP, and Download Master. **Add-ons**
 > installs community and Entware software from the Merlin catalog. They use
 > separate installers and records, so installing an add-on does not change your
 > USB Application setup.
+> **Storage:** USB Application's change-storage can repoint `/opt` and hide
+> Add-ons data. Use **Add-ons > Settings > Change storage** instead. If Add-ons
+> detects a different storage, it stops add-ons and asks you to re-adopt or
+> change storage.
 An optional one-line link from USB Application help is allowed but not required.
 ### 3.3 Tab pages and the exact-path model
 Five separate thin ASP files:
@@ -297,7 +302,7 @@ users need to discover why.
 - **Default.** Full-page subview, breadcrumb "Discover / Transmission". Header: icon, name, trust badge, version, publisher, category, license, size, updated; sticky action bar. Sections: Overview, Permissions, Dependencies, Changelog, Source; "What will change" and data location.
 - **Loading / Empty.** Skeleton header/sections; Back works immediately. Unknown ID: "This add-on isn't in the current catalog." [Back to Discover] [Refresh catalog].
 - **Offline/error / Action required.** Cached detail with timestamp; install disabled if manifest/artifact can't be verified. Revoked/incompatible stays readable with a danger banner. Action: new high-risk permission, root/WAN, needs review, revocation, update, dependency conflict.
-- **Actions / disabled / copy.** Primary Install or Update; secondary Back, View source, View changelog; installed: Open or Manage. Disabled: as Discover, plus dependency conflict, revoked/incompatible version, missing signed manifest; always show the reason. Copy: "Installing this add-on will make these changes." "Runs a background service as a dedicated user." "Data is stored in /opt/addons/data/merlin.transmission/."
+- **Actions / disabled / copy.** Primary Install or Update; secondary Back, View source, View changelog; installed: Open or Manage. Disabled: as Discover, plus dependency conflict, revoked/incompatible version, missing signed manifest; always show the reason. Copy: "Installing this add-on will make these changes." "Runs a background service as a dedicated user." "Data is stored in the Add-ons data directory (for example `/opt/addons/data/merlin.transmission/`)."
 ### 5.4 Install consent — review permissions before install
 - **Default.** Full-page. Summary (name, version, trust, download size, disk impact, time), "What will happen", permissions, firewall/DNS preview, dependencies, retention, warnings, sticky [Install] [Cancel]. High-risk items show re-auth and typed confirmation inline.
 - **Loading / Empty.** "Preparing permission review…" skeleton; footer disabled as "Loading review". Version disappeared: "This version is no longer available." [Back to detail].
@@ -372,7 +377,7 @@ users need to discover why.
 - **Default.** Header: add-on, version, status. "What will be removed": service, release files, firewall/DNS rules, autostart. "What will be kept": data path/size, backups, audit record. Keep data selected by default; optional config backup; dependency impact list.
 - **Loading / Empty.** "Checking dependencies…" skeleton; primary disabled until done. Already removed: "This add-on isn't installed." [Back].
 - **Offline/error / Action required.** Manager down/storage offline: disabled; files can't be changed safely. Missing files: offer Repair or diagnostics, not forced removal. Action: reverse dependents, external dependents, purge confirmation, re-auth for purge, backup size warning.
-- **Actions / disabled / copy.** Primary Remove and keep data; secondary Remove and delete data (danger, typed `DELETE`, re-auth), Cancel, Create backup. Disabled: reverse dependents, external dependents, active job, manager down, storage offline, unreadable data path, typed phrase mismatch. Copy: "Removing Transmission stops its service and removes its program files. Your downloads in /opt/addons/data/merlin.transmission/ are kept." "Deleting data can't be undone."
+- **Actions / disabled / copy.** Primary Remove and keep data; secondary Remove and delete data (danger, typed `DELETE`, re-auth), Cancel, Create backup. Disabled: reverse dependents, external dependents, active job, manager down, storage offline, unreadable data path, typed phrase mismatch. Copy: "Removing Transmission stops its service and removes its program files. Your downloads in the Add-ons data directory (for example `/opt/addons/data/merlin.transmission/`) are kept." "Deleting data can't be undone."
 ### 5.19 Revocation alert — explain and act on a revoked version
 - **Default.** Full-page from the action card or Installed row. Severity, affected version, reason, fixed version, default action. Critical: if the manager is available the service is stopped and start is disabled; if the manager is down, the alert says it cannot stop the service and gives CLI instructions. Non-critical: affected version install blocked; existing use allowed with a warning; low/medium allow an update to the fixed version, high blocks updating the affected version but allows the fixed version.
 - **Loading / Empty.** "Loading security notice…" skeleton. No active revocation: "This notice is no longer active." [Back].
@@ -387,7 +392,7 @@ users need to discover why.
 - **Default.** Explains what stops (managed services, manager-owned firewall/DNS rules, autostart), what doesn't (files/data, external packages not managed by Add-ons), and affected count. Primary Pause all add-ons with confirmation. Active: "Paused", primary Resume all.
 - **Loading / Empty.** "Checking services…" skeleton. "No add-on services are running." [Back]; still allow safe mode to block start after boot.
 - **Offline/error / Action required.** Manager down: cannot pause/resume; services may still run; CLI instructions. Storage offline: services already stopped; only boot policy changes. Action: confirm pause, resolve active job, resume after maintenance.
-- **Actions / disabled / copy.** Primary Pause all add-ons / Resume all; secondary Cancel, View details. Disabled: manager down, active job after changes start, no permission, gated. Copy: "Pausing stops all managed add-on services and removes their manager-owned firewall and DNS rules. It doesn't uninstall anything or delete your data. External packages, and raw software that starts outside the manager, may keep running." Legacy external `/opt/etc/init.d` services are not supervised by Add-ons; Pause all must not claim to stop them.
+- **Actions / disabled / copy.** Primary Pause all add-ons / Resume all; secondary Cancel, View details. Disabled: manager down, active job after changes start, no permission, gated. Copy: "Pausing stops all managed add-on services and removes their manager-owned firewall and DNS rules. It doesn't uninstall anything or delete your data. External packages, and raw software that starts outside the manager, may keep running." Adopted Entware `rc.unslung` services and ASUS ipkg apps are not supervised by Add-ons; Pause all must not claim to stop them.
 ### 5.22 Diagnostics — redacted support bundle
 - **Default.** Contents: firmware/model, manager version, state schema, catalog serial, sanitized job logs, installed manifests, redacted config. Excludes passwords, Wi-Fi keys, tokens, private keys, client IPs, and session identifiers. Limit: 10 MiB or 60 seconds, whichever comes first. Download support bundle; Copy summary.
 - **Loading / Empty.** "Preparing support bundle…" with progress if slow. No logs: bundle still has state/versions; label "Limited — no job logs".
@@ -473,10 +478,11 @@ reconnect, diagnostics. Never show cached `ready` after storage disappears; mark
 storage offline first.
 **Service ownership.** Curated services are manager-supervised and are not
 registered in `/opt/etc/init.d`; a curated bundle that tries to install `S*`
-there is rejected. Legacy external `S*` scripts stay under the ASUS app
-framework, keep running, and are labelled external/not supervised. Raw packages
-with `S*` are blocked in v1. This avoids breaking adopted amtm/Diversion
-services.
+there is rejected. ASUS ipkg apps keep their `app_init_run.sh` path. Adopted
+Entware services start through `/opt/etc/init.d/rc.unslung` or user
+`post-mount`/`services-start` scripts, keep running, and are labelled
+external/not supervised. Raw packages that declare `S*` are blocked in v1.
+This avoids breaking adopted amtm/Diversion services.
 **Storage picker.** List local block-mounted writable disks: label, device,
 mount, fs, free, eligibility. New Entware bootstrap requires **ext4**. Existing
 **ext3** may be adopted with a warning; it is not offered for new installs.
@@ -503,13 +509,17 @@ Rescan. Never delete Download Master or its data here.
 manager-owned dirs, opkg metadata, cache; it does not remove packages in v1. If
 the DB is corrupt beyond safe repair, stop, preserve files, diagnostics/CLI.
 Remove Entware lists manager-owned paths, package count, freeable space; keeps
-`/opt/addons/data` and backups by default; requires re-auth + typed `REMOVE
-ENTWARE`; stops services and removes manager-owned firewall/DNS; refuses if
-ownership can't be proven; never claims to delete every file. Change storage
-copies verified releases/data/backups to a new ext4 disk, verifies hashes, stops,
+`data/` and backups by default; requires re-auth + typed `REMOVE ENTWARE`;
+stops services and removes manager-owned firewall/DNS; refuses if ownership
+can't be proven; never claims to delete every file. Change storage copies
+verified releases/data/backups to a new ext4 disk, verifies hashes, stops,
 switches, restarts; it does not copy shared opkg packages or external packages,
 so an adopted installation may be incomplete on the new disk. It is a job with
 rollback; on failure keep old storage and report the step.
+**External USB Application change-storage.** USB Application's change-storage
+can repoint `/opt` and create a new empty ASUS app folder. Add-ons detects the
+storage-identity change, keeps the old data, and requires Add-ons
+change-storage/adoption; it does not auto-start from the new empty folder.
 **Browser close/resume.** Setup, adoption, repair, removal, and storage changes
 are server-side jobs; closing doesn't stop them. The URL carries the job ID; on
 return the wizard opens Job detail. If the manager restarted, the job becomes
@@ -583,10 +593,11 @@ dependencies** ("Dependency"; view, remove only with reverse-dependency check),
 core** (Details, Repair), and **manager-installed raw packages** ("Unverified
 Entware package"; per-package Update/Remove; no auto-update). The external badge
 is ownership, not trust.
-**External startup is not supervised.** External packages may install
-`/opt/etc/init.d/S*` scripts that the ASUS app framework starts as root. Add-ons
-does not verify, pause, revoke, or manifest those scripts in v1. The UI labels
-them **External · not supervised**, and Pause all does not claim to stop them.
+**External startup is not supervised.** ASUS ipkg apps use
+`app_init_run.sh`; adopted Entware packages may install `/opt/etc/init.d/S*`
+scripts that `rc.unslung` or user startup scripts start as root. Add-ons does
+not verify, pause, revoke, or manifest those scripts in v1. The UI labels them
+**External · not supervised**, and Pause all does not claim to stop them.
 Curated services are manager-supervised and do not use that directory.
 **Locked by default.** Update/Remove/Auto-start disabled; excluded from Update
 all, auto-update, and dependency cleanup; files never deleted when removing a
@@ -675,17 +686,18 @@ Cards keep the same action order/names. Don't hide columns needed for a decision
 reader, long translations; badges/warnings must survive greyscale.
 
 ## 12. Localization
-**Pipeline.** Add strings to dictionary sources and let `LnxDictPrep` /
-`gendict.pl` generate installed `.dict` files; never hand-edit only the output.
-The source/reference files are `release/src/router/www/EN.dict` and the
-`dictctrl.txt`/`HdrMapping.txt` inputs under
-`release/src/router/tools/Lnx_AsusWrtDictPrep/`; `www/Makefile` runs the
-pipeline. The tree has 26 `*.dict` files: 25 locale dictionaries (`BR, CN, CZ,
-DA, DE, EN, ES, FI, FR, HU, IT, JP, KR, MS, NL, NO, PL, RO, RU, SL, SV, TH, TR,
-TW, UK`) plus generated `temp.dict`. `EN.dict` is the source/reference; keep key
-parity. Use an `Addons_` prefix; one key per sentence/short label; never
-concatenate translated fragments. Preserve `%@` placeholders exactly;
-missing/extra fails the check. No
+**Pipeline.** Add keys and translations to `release/src/router/www/EN.dict`
+and the locale `*.dict` files; `www/Makefile` runs `LnxDictPrep` or
+`gendict.pl` to generate installed dictionaries. Never hand-edit only the
+output. `dictctrl.txt` is the model-to-supported-language list and
+`HdrMapping.txt` maps language codes to display names; update those only when
+adding a model or language, not for individual strings. The tree has 26
+`*.dict` files: 25 locale dictionaries (`BR, CN, CZ, DA, DE, EN, ES, FI, FR,
+HU, IT, JP, KR, MS, NL, NO, PL, RO, RU, SL, SV, TH, TR, TW, UK`) plus generated
+`temp.dict`. `EN.dict` is the source/reference; keep key parity. Use an
+`Addons_` prefix; one key per sentence/short label; never concatenate
+translated fragments. Preserve `%@` placeholders exactly; missing/extra fails
+the check. No
 HTML in catalog content; UI chrome may use existing dictionary markup, but
 Add-ons should prefer plain text/native elements. Complex plural languages need
 plural keys, not "1 item(s)".
@@ -849,9 +861,11 @@ Install Transmission 4.0.6
 Reviewed by Merlin · Media · GPL-2.0-or-later · 3.1 MB
 What will happen
   1. Download and verify the signed add-on.
-  2. Install in /opt/addons/releases/merlin.transmission/4.0.6.
+  2. Install in the Add-ons release directory (for example
+     `/opt/addons/releases/merlin.transmission/4.0.6`).
   3. Start the service and check port 9091.
-  4. Keep existing data in /opt/addons/data/merlin.transmission/.
+  4. Keep existing data in the Add-ons data directory (for example
+     `/opt/addons/data/merlin.transmission/`).
 Permissions
   [elevated] Run a background service — dedicated user, not root.
   [elevated] Open a LAN port — TCP 9091, LAN only.
@@ -931,13 +945,15 @@ Decided defaults:
 - No live counts in the static menu tree.
 - Raw packages use a separate Entware view, not Discover.
 - UI4/wrapper is a follow-up with a full-page fallback if needed.
-- Remove Entware keeps `/opt/addons/data` and backups by default.
+- Remove Entware keeps the manager `data/` directory and backups by default.
 - Diagnostics bundle: 10 MiB or 60 seconds.
 - v1 hides the **Signed** badge; only Reviewed and Unverified are shown.
 - Icons: schema limits (64 KiB, 16-512 px); category fallback.
 - Curated services are manager-supervised and stay out of
-  `/opt/etc/init.d`; legacy external `S*` scripts keep running and are labelled
-  **External · not supervised**. Pause all does not stop them.
+  `/opt/etc/init.d`; ASUS ipkg apps keep `app_init_run.sh`, adopted Entware
+  services keep `rc.unslung`/user startup scripts, and both are labelled
+  **External · not supervised** where applicable. Pause all does not stop
+  them.
 - v1 DNS is private-zone-only; public/delegated domains are a follow-up.
 - `dns.record` consent binds name, type, value, and TTL.
 
@@ -946,7 +962,7 @@ Decided defaults:
 - [ ] No screen claims rollback for raw packages or shared opkg dependencies; destructive actions have typed confirmation or a safe alternative.
 - [ ] WAN/root actions have re-auth, persistent warning, and a consent record; deep links never auto-submit or trust query parameters.
 - [ ] Five ASP paths exist in both v1 menu trees and exclusion logic; TUF/BUSINESS/UI4/GS are absent and listed as follow-ups.
-- [ ] The manager gate runs before `.asusrouter`; curated services start only after manifest verification; legacy external `S*` services still start.
+- [ ] The storage/ownership gate runs before `.asusrouter`; curated services start only after manifest verification; ASUS ipkg apps and adopted Entware `rc.unslung` services still start.
 - [ ] Pause all copy says external/legacy services may keep running and does not claim to supervise them.
 - [ ] Manager-down and rollback-failed copy matches the capability matrix; no developer codes in primary UI.
 - [ ] Dictionary keys and permission translations have owners.

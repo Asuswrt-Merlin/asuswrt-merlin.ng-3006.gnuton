@@ -49,14 +49,21 @@ channel, release key, UI work, and test matrix.
   auto-start.
 - HTTP/CSRF validation requires source changes in `httpd.c`, not assumptions
   about prebuilt auth code.
-- The manager starts before USB mount and handles storage via a start gate
-  before `.asusrouter`, a post-mount ownership/verification pass, and a stop
-  hook before unmount.
-- Curated services stay out of the ASUS `/opt/etc/init.d` app framework; legacy
-  external `S*` scripts keep running and are not claimed as supervised.
+- The manager starts before USB mount and handles storage via a
+  storage/ownership gate before `.asusrouter`, a post-mount verification pass,
+  and a stop hook before unmount.
+- Curated services stay out of `/opt/etc/init.d`; ASUS ipkg apps keep
+  `app_init_run.sh`, adopted Entware services keep `rc.unslung`/user startup
+  scripts, and neither is claimed as supervised.
 - `app_base_link.sh` must not leave `/opt/addons`, `/opt/lib/opkg`, or
   `/opt/etc/init.d` world-writable/admin-owned; patch it or re-assert ownership
   before verification/opkg.
+- `/opt/addons` is inside the ASUS app folder and USB Application
+  change-storage can orphan it. The manager root is a phase-0 decision: sibling
+  directory on the Entware mount, or `/opt/addons` with `app_switch.sh`/
+  `app_remove.sh` preservation plus storage-identity checks.
+- A manager dnsmasq include must survive `use_custom_config()`, `run_postconf()`,
+  AP mode, and per-SDN generation, or v1 DNS is router-mode-only.
 - The 3006 default and ROG menu trees are v1; TUF/BUSINESS/UI4/GS and 3004 are
   follow-ups.
 

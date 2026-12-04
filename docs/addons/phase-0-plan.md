@@ -37,7 +37,7 @@ Phase 0 must answer one question per gate:
 | **G3 HTTP/UI integration** | Can the existing authenticated `httpd` safely carry typed JSON mutations, CSRF, status codes, menus, and read-only hooks without a shell or relying on prebuilt-object internals? |
 | **G4 Hosting, signing, and state loss** | Can indexes, artifacts, revocations, and key rotations be published and verified with an operationally credible key ceremony, including JFFS-reset replay? |
 | **G5 amtm concurrency** | Can the manager and amtm/opkg coexist without corrupting the package database or deadlocking? |
-| **G6 USB trust and start path** | Can storage be validated and add-ons verified before auto-start, without breaking legacy external services or inheriting the app framework’s permissions? |
+| **G6 USB trust and start path** | Can storage be validated and add-ons verified before auto-start, without breaking ASUS apps or adopted Entware services, or inheriting the app framework’s permissions? |
 | **G7 Firewall and DNS** | Can typed firewall/DNS objects be applied, reapplied, and rolled back without exposing the router or hijacking public names? |
 | **G8 JFFS and state durability** | Can state, journals, catalogs, logs, and icons survive power loss, corruption, and space pressure without destructive defaults? |
 
@@ -125,21 +125,24 @@ existing installations?
 5. Test ext4 new setup, ext3 adoption with warning, and rejection of
    vfat/exFAT/NTFS/read-only/network storage.
 6. Test change-storage behavior, including shared and external packages that
-   are intentionally not copied.
+   are intentionally not copied, and USB Application `app_switch.sh`
+   change-storage that repoints `/opt` and creates an empty ASUS app folder.
+   Prove storage identity mismatch detection and no data loss.
 7. Verify GPL/source-offer compliance for redistributed binaries.
 8. Record the mount and startup order:
-   `start_services` → USB mount → manager gate → `.asusrouter` →
-   `app_base_link.sh` → `app_init_run.sh` → manager storage-ready hook →
-   user `post-mount`.
-9. Test a pre-existing `post-mount` user script and a pre-existing
-   `.asusrouter`/app installation.
+   `start_services` → USB mount → storage/ownership gate → `.asusrouter` →
+   `app_base_link.sh` → ASUS `app_init_run.sh` → manager storage-ready hook →
+   user `post-mount` → Entware `rc.unslung`/lazy startup.
+9. Test a pre-existing `post-mount` user script, a pre-existing
+   `.asusrouter`/ASUS app installation, and a pre-existing Entware
+   `rc.unslung`/user startup path.
 
 **Evidence:** bootstrap artifact and signature verification log, adoption
 matrix, Download Master detection log, storage-change report, and GPL checklist.
 
 **Exit criteria:** a new install and an adopted install both reach `ready`;
-existing external packages still start; no package or data is deleted by
-adoption; the start order is proven on hardware.
+ASUS ipkg apps and adopted Entware `rc.unslung` services still start; no package
+or data is deleted by adoption; the start order is proven on hardware.
 
 **Abort/change trigger:** if adoption cannot preserve external startup behavior,
 the design must make adoption read-only or require an explicit per-script
@@ -233,13 +236,15 @@ documented; the UI does not promise safety the manager cannot enforce.
 ### G6 — USB trust and start path spike
 
 **Question:** Can storage and installed files be trusted before auto-start,
-without breaking legacy services or inheriting unsafe permissions?
+without breaking ASUS apps or adopted Entware services, or inheriting unsafe
+permissions?
 
 **Tasks:**
 
 1. Validate the mount through the real mount table; resolve the `/opt` symlink
    chain once and verify device, mount point, filesystem, ownership, and
-   writability.
+   writability. Record the storage identity (device/UUID, filesystem, mount) in
+   state and compare it at every mount.
 2. Prove `nosuid,nodev` behavior on the actual mount; do not claim protection
    that is not enforced.
 3. Prove manifest verification before `current/<id>` switch and before
@@ -247,25 +252,27 @@ without breaking legacy services or inheriting unsafe permissions?
 4. Prove rollback-target verification and backup integrity.
 5. Test setuid/setgid/capability/device-node/FIFO/symlink-escape rejection.
 6. Test the start path:
-   - manager gate before `.asusrouter`;
-   - curated services not started by `app_init_run.sh`;
-   - external amtm/Diversion services still start;
+   - storage/ownership gate before `.asusrouter`;
+   - curated services not started by `app_init_run.sh` or `rc.unslung`;
+   - ASUS ipkg apps still start via `app_init_run.sh`;
+   - adopted Entware services still start via `rc.unslung`/user scripts;
    - post-mount ownership re-assert;
    - curated services start only after verification;
    - unmount stops curated services before `stop_app()` and `umount()`.
 7. Test `app_base_link.sh` behavior: it currently recursively `chmod 777`s and
    `chown`s the Entware root to `$http_username:root` (the configured admin
    user, default `admin`) on non-fuseblk filesystems. Prove a patch or
-   re-assert that keeps `/opt/addons` root-owned and read-only to service UIDs,
-   and that protects `/opt/lib/opkg` and `/opt/etc/init.d` from world-writable
-   modes. If opkg database/lock ownership cannot be trusted, raw/shared opkg
-   operations must be refused.
+   re-assert that keeps the manager root (or `/opt/addons` if kept) root-owned
+   and read-only to service UIDs, and that protects `/opt/lib/opkg` and
+   `/opt/etc/init.d` from world-writable modes. If opkg database/lock ownership
+   cannot be trusted, raw/shared opkg operations must be refused.
 8. Test a USB yank during browse, install, service start, and rollback.
 9. Test a curated bundle that tries to install `/opt/etc/init.d/S*`; it must be
    rejected. Test a raw package that declares `S*` in its file list; it must be
-   blocked in v1. Also test a maintainer script that creates `S*` after install;
-   the design must not claim this is a hard boundary, and phase 0 decides
-   whether a post-install scan/quarantine is feasible.
+   blocked in v1 because `rc.unslung` would start it. Also test a maintainer
+   script that creates `S*` after install; the design must not claim this is a
+   hard boundary, and phase 0 decides whether a post-install scan/quarantine is
+   feasible.
 10. Review `run_app_script()`/`app_init_run.sh` argument handling. No
     browser-supplied name reaches `doSystem()` or `sh`; use argv/exec or strict
     validation where the manager touches this path.
@@ -273,11 +280,11 @@ without breaking legacy services or inheriting unsafe permissions?
 **Evidence:** a start-path sequence diagram, ownership/permission test log,
 manifest verification matrix, USB-yank report, and a patch/re-assert prototype.
 
-**Exit criteria:** no curated service starts before verification; external
-services still start; manager releases are not world-writable after mount;
-opkg database/lock ownership is verified or raw operations are refused; a
-tampered release or manifest does not execute; the unmount path stops curated
-services before the filesystem disappears.
+**Exit criteria:** no curated service starts before verification; ASUS ipkg
+apps and adopted Entware services still start; manager releases are not
+world-writable after mount; opkg database/lock ownership is verified or raw
+operations are refused; a tampered release or manifest does not execute; the
+unmount path stops curated services before the filesystem disappears.
 
 **Abort/change trigger:** if the app framework cannot be patched without
 breaking existing packages, the manager must store curated releases outside the
@@ -297,8 +304,10 @@ firewall/DNS regeneration?
 3. Prove the global `allow_wan_exposure` setting, per-add-on WAN consent, and
    the refusal path when either is missing.
 4. Prove IPv4/IPv6 behavior and the v1 primary-WAN-only scope.
-5. Add a manager-owned `conf-dir` include to generated `/etc/dnsmasq.conf`;
-   prove `dnsmasq --test`, atomic rename, reload, and rollback.
+5. Add a manager-owned `conf-dir` include after `use_custom_config()` and
+   `run_postconf()`, or to every router/AP/SDN generator; prove
+   `dnsmasq --test`, atomic rename, reload, and rollback. Test with a custom
+   `/jffs/configs/dnsmasq.conf` and `dnsmasq.postconf` present.
 6. Prove DNS private-zone policy. v1 accepts only `.lan`, `.local`, and
    `.home.arpa`; public suffixes and delegated public domains are a follow-up.
 7. Prove `dns.record` permission binding for name, type, value, and TTL, and
@@ -311,7 +320,8 @@ failure/rollback log.
 
 **Exit criteria:** no arbitrary iptables or dnsmasq text is accepted; WAN is
 denied unless every gate is satisfied; DNS names outside the v1 private zones
-are rejected; a failed apply restores the previous state.
+are rejected; the include survives custom-config/postconf/AP/SDN paths or v1 is
+explicitly router-mode-only; a failed apply restores the previous state.
 
 ### G8 — JFFS and state durability spike
 
@@ -393,6 +403,7 @@ affected documents. A decision that is not recorded is not a decision.
 | D10 | External init-script policy: legacy pass-through or explicit adoption | Manager owner | G6 | Decided: legacy pass-through; curated services stay supervised |
 | D11 | amtm lock patch or documented non-concurrency | Manager owner | G5 | Open |
 | D12 | Named overall owner, security reviewer, key custodian | Project owner | Entry | Open |
+| D13 | Manager storage root: sibling dir vs `/opt/addons` + `app_switch.sh` patch | Manager owner | G2/G6 | Open |
 
 Decided in the parent design and not reopened here: 3006 default+ROG first,
 curated+advanced raw scope, no third-party UI in the router origin, five ASP
@@ -441,15 +452,16 @@ function names are evidence for the review, not permanent references.
 | Area | Current behavior | Required phase-0 change | Gate |
 |---|---|---|---|
 | Boot order | `rc/init.c` calls `start_services()` before `start_usb()`. | Start the manager degraded during `start_services`; do not assume `/opt`. | G2, G6 |
-| Mount order | `rc/usb.c` runs `.asusrouter` before `run_custom_script("post-mount")`. `.asusrouter` calls `app_init_run.sh allpkg start`. | Add a manager gate **before** `.asusrouter`; post-mount is a second notification, not the first. | G6 |
+| Mount order | `rc/usb.c` runs `.asusrouter` before `run_custom_script("post-mount")`. `.asusrouter` calls `app_base_link.sh` and `app_init_run.sh` (ASUS ipkg apps). | Add a storage/ownership gate **before** `.asusrouter`; post-mount is a second notification; curated services are manager-started. | G6 |
 | Unmount order | `rc/usb.c` calls `stop_app()` before `run_custom_script("unmount")`. | Stop curated services before `stop_app()` and before `umount()`. | G6 |
 | App permissions | `app_base_link.sh` recursively `chmod 777` and `chown`s the Entware root to the configured admin user (default `admin`):root on non-fuseblk filesystems, including `/opt/lib/opkg` and `/opt/etc/init.d`. | Patch it to skip/protect manager and opkg paths, or re-assert ownership after mount and verify before start/opkg. | G6 |
-| App scripts | `app_init_run.sh` scans all `/opt/etc/init.d/S*` and runs them as root. | Curated services must not be registered there; raw packages with `S*` are blocked; legacy external scripts keep running. | G6 |
+| Storage root | `/opt` is a symlink to `/tmp/opt`, which points at `$mount/$apps_install_folder`; `/opt/addons` is inside the ASUS app folder. `app_switch.sh` creates a new empty app folder without copying `/opt/addons`. | Use a sibling manager root or patch `app_switch.sh`/`app_remove.sh`; store storage identity and refuse auto-start on mismatch. | G2, G6 |
+| App scripts | `app_init_run.sh` scans all `/opt/etc/init.d/S*` but only starts ASUS ipkg apps with an `Enabled` control; normal Entware/opkg services use `rc.unslung`/user startup scripts. | Curated services must not be registered there; raw packages declaring `S*` are blocked; ASUS apps and adopted Entware services keep their paths. | G2, G6 |
 | HTTP dispatch | `httpd.c` calls `handler->input` before `send_headers()`, then `handler->output`; status is sent before output. | Add a response helper that selects status before `send_headers()`; prove custom input/output. | G3 |
 | Auth | `httpd.c` calls prebuilt `auth_check`; `httpd/Makefile` links `prebuild/web_hook.o` when no source exists. | Do not modify `web_hook.o`; add source-owned CSRF/session handling. | G3 |
 | Menus | `www/Makefile` replaces `modules/menuTree.js` with the selected variant; `state.js` compares `current_url` exactly. | Add the block to `menuTree.js` and `menuTree_ROG.js`; add `addons_support`/`menu_Addons` exclusion; no new detail ASP. | G3 |
-| Dictionary | `www/Makefile` runs `LnxDictPrep` or `gendict.pl`; the tree has 25 locale dictionaries plus generated `temp.dict`. | Add keys through `release/src/router/tools/Lnx_AsusWrtDictPrep/dictctrl.txt` and `HdrMapping.txt`; do not hand-edit only the output. | G3 |
-| DNS | `rc/services.c` writes `/etc/dnsmasq.conf`, then `append_custom_config`, `use_custom_config`, and `run_postconf`; there is no manager-owned `conf-dir`. | Add a native `conf-dir` include; validate with `dnsmasq --test`; reapply after regeneration. | G7 |
+| Dictionary | `www/Makefile` runs `LnxDictPrep` or `gendict.pl`; keys/values live in `www/EN.dict` and locale `*.dict`; `dictctrl.txt`/`HdrMapping.txt` are model/language configuration. | Add keys to `EN.dict` and locale dictionaries; update `dictctrl.txt`/`HdrMapping.txt` only for model/language changes. | G3 |
+| DNS | `rc/services.c` writes `/etc/dnsmasq.conf`, then `append_custom_config`, `use_custom_config` (which can copy `/jffs/configs/dnsmasq.conf` over it), and `run_postconf`; AP and per-SDN configs are separate. | Append the manager include after custom-config/postconf and cover AP/SDN, or restrict v1 DNS to router mode; validate with `dnsmasq --test`. | G7 |
 | Firewall/NAT | `rc/firewall.c` and `rc/services.c` run app and custom firewall/NAT scripts. | Add manager hooks after the firmware rules are rebuilt; reapply idempotently. | G7 |
 | Trusted keys | `rom/Makefile` archives `rom` and `bin` into `$(INSTALLDIR)`, so `rom/rom/addons/trusted-keys/` lands under `/rom/addons/trusted-keys/`; `rom/addons/` is not the read-only path. | Ship keys under `rom/rom/addons/trusted-keys/` or an explicit install rule. | G4 |
 | amtm | `release/src/router/others/amtm` checks `nvram get ntp_ready`; no manager lock support is visible. | Patch or narrow the concurrency guarantee; test concurrent amtm/opkg. | G5 |
@@ -461,8 +473,8 @@ in the parent design, WebUI specification, and catalog schema.
 
 | ID | Finding | Severity | Required correction |
 |---|---|---|---|
-| F1 | A post-mount-only hook is too late: `.asusrouter` starts `/opt` services before `run_custom_script("post-mount")`. | High | Gate before `.asusrouter`; stop before unmount; post-mount is a second notification. |
-| F2 | Skipping unknown `/opt/etc/init.d/S*` scripts would break adopted amtm/Diversion services. | High | Gate manager-owned scripts only; curated services stay out of the ASUS app framework; legacy external scripts keep running. |
+| F1 | A post-mount-only hook is too late: `.asusrouter` runs `app_base_link.sh` and ASUS apps before `run_custom_script("post-mount")`; curated services are manager-started, while adopted Entware services use `rc.unslung`/user scripts. | High | Add a storage/ownership gate before `.asusrouter`; stop curated services before unmount; decide whether to gate or scope out the `rc.unslung`/user path. |
+| F2 | `app_init_run.sh` is the ASUS ipkg path, not the normal Entware/opkg start path; Entware services start through `rc.unslung`/user scripts. The earlier design confused them. | High | Gate/detect the actual `rc.unslung`/user path or scope it out; ASUS apps and adopted Entware services keep their paths; curated services stay supervised. |
 | F3 | `app_base_link.sh` recursively makes the entire Entware root world-writable and admin-owned on ext4, including the opkg database and init scripts. | High | Patch or re-assert ownership for `/opt/addons`, `/opt/lib/opkg`, and `/opt/etc/init.d`; verify before start/opkg or refuse raw operations. |
 | F4 | The 4 MiB JFFS block floor cannot cover old+new 4 MiB indexes plus revocation and state. | Medium | Use the 12 MiB floor and the dynamic `2 * index + 2 * revocation + 2 MiB` formula. |
 | F5 | `O_NOFOLLOW` applied to `/opt` would reject the symlink chain. | Medium | Resolve `/opt` once, then use `openat`/`O_NOFOLLOW` below the validated root. |
@@ -471,6 +483,11 @@ in the parent design, WebUI specification, and catalog schema.
 | F8 | The config schema types lack enum values, string/secret bounds, key rules, and secret storage rules. | Medium | Add type-specific validation and write-only secret handling. |
 | F9 | DNS record permissions do not bind value/TTL, and public-domain delegation has no settings key. | Medium | Bind value/TTL in the permission; make v1 private-zone-only and defer public delegation. |
 | F10 | State reset can leave manager-owned firewall/DNS rules orphaned, and cross-filesystem commit order was implicit. | Medium | Define the commit order and make reset remove or report owned rules before clearing state. |
+| F11 | A manager dnsmasq include inserted before `use_custom_config()` can be overwritten; AP and per-SDN configs are separate generators. | Medium/High | Append after custom-config/postconf and cover AP/SDN, or restrict v1 DNS to router mode. |
+| F12 | The dictionary instruction pointed at `dictctrl.txt`/`HdrMapping.txt`, which are model/language configuration, not key sources. | Medium | Add keys to `www/EN.dict` and locale dictionaries; update the config files only for model/language changes. |
+| F13 | The complete catalog example used `config_schema.restart`, but §6.2 did not define it while unknown fields are rejected. | Medium | Define `required`/`restart` as common config fields. |
+| F14 | The `addon_id` and `version` regexes did not enforce the stated length/label bounds. | Low/Medium | Add explicit post-regex length and label checks. |
+| F15 | `/opt/addons` is inside the ASUS app folder; USB Application `app_switch.sh` change-storage can create a new empty folder and orphan manager data. | High | Use a sibling manager root or patch `app_switch.sh`/`app_remove.sh`; store storage identity and refuse auto-start on mismatch. |
 
 ## 10. Test harness and hardware
 

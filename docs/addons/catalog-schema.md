@@ -283,7 +283,7 @@ A failure at steps 1–6 leaves the previous index and serial untouched.
 | `firewall` | object | no | Typed firewall operations; see §9. |
 | `dns` | object | no | Typed DNS operations; see §10. |
 | `hooks` | object | no | Signed lifecycle hooks; see §6.3. |
-| `backup_paths` | array | no | Absolute paths under the data root, max 16. |
+| `backup_paths` | array | no | Logical paths under the manager data root, max 16. |
 | `update_policy` | string | yes | `manual`, `security`, or `auto`. |
 | `breaking` | boolean | yes | Blocks automatic update. |
 | `manual_update` | boolean | yes | Forces user action even under `auto`. |
@@ -316,13 +316,14 @@ numeric UID** in the range 10000–59999, not a shared account; the supervisor
 creates/resolves it and chowns the declared data paths. `root` requires the
 permission. `type: "init"` always requires the `root` permission and two-person
 review because `S*` scripts run as root, even if `user` says `addon`. Curated
-bundles MUST NOT install `/opt/etc/init.d/S*`; those scripts belong to the
-legacy ASUS app framework and are outside manager supervision. Raw packages
-that declare `/opt/etc/init.d/S*` in their file list are blocked in v1, but a
-maintainer script can still create one; raw mode never claims a hard boundary. `service.user` and `service.autostart` must equal
-the `service.background` permission's `run_as` and `autostart`; a mismatch
-rejects the index. Health is `process`, `tcp`, or `http` (localhost, 5 s, no
-redirects). Restart policy is `always`, `on-failure`, or `never`. Bounds:
+bundles MUST NOT install `/opt/etc/init.d/S*`; those scripts are started by
+Entware `rc.unslung`/user startup scripts or the ASUS app framework and are
+outside manager supervision. Raw packages that declare
+`/opt/etc/init.d/S*` in their file list are blocked in v1, but a maintainer
+script can still create one; raw mode never claims a hard boundary.
+`service.user` and `service.autostart` must equal the `service.background`
+permission's `run_as` and `autostart`; a mismatch rejects the index. Health is
+`process`, `tcp`, or `http` (localhost, 5 s, no redirects). Restart policy is `always`, `on-failure`, or `never`. Bounds:
 `args` ≤64 entries, each ≤1024 bytes; `env` values ≤1024 bytes; `max_retries`
 0–10; `backoff_ms` 100–60000; `health.timeout_ms` 100–30000. `exec` must be a
 regular executable file listed in the bundle manifest.
@@ -338,7 +339,10 @@ regular executable file listed in the bundle manifest.
 `type` is `bool`, `int`, `port`, `string`, `enum`, `path`, or `secret`.
 `key` matches `^[a-z][a-z0-9_]{0,63}$` and is unique per add-on.
 `label_i18n` matches `^addons_[a-z0-9_]{1,64}$` and is resolved through
-firmware `.dict`; a missing key falls back to a generic field label.
+firmware `.dict`; a missing key falls back to a generic field label. Common
+fields are `required` (boolean, default `false`) and `restart` (boolean,
+default `false`; restart the service after the value changes). `default` is
+optional but must match the field type when present.
 
 | `type` | Type-specific fields | Rule |
 |---|---|---|
@@ -346,9 +350,9 @@ firmware `.dict`; a missing key falls back to a generic field label.
 | `int` | `default`, `min`, `max` | Integers; `min` ≤ `default` ≤ `max`. |
 | `port` | `default`, `min`, `max` | 1–65535; defaults to 1–65535 if omitted. |
 | `string` | `default`, `max_len` | `max_len` 1–4096; no control characters or tabs. |
-| `enum` | `default`, `values` | 1–64 unique non-empty strings, each ≤64 chars. |
+| `enum` | `default`, `values` | 1–64 unique non-empty strings, each ≤64 chars; `default` must be in `values`. |
 | `path` | `default`, `scope`, `writable` | Relative, one component under the data root; absolute paths and `..` are rejected. |
-| `secret` | `required`, `max_len` | Write-only; `max_len` 1–4096; no `default`. |
+| `secret` | `max_len` | Write-only; `max_len` 1–4096; no `default`. |
 
 `default` must match the field type. Secrets are never returned to the browser
 (`configured: true|false` only), never written to manager state or audit, and
@@ -462,11 +466,12 @@ Permissions are typed objects, not strings. Common fields plus `params`; the
   enforced bind restriction: the firmware firewall accepts LAN input. Only
   manager-owned WAN/firewall/DNS rules are enforced. The UI must distinguish
   enforced from declared permissions.
-- `storage.write` persistent data paths are under
-  `/opt/addons/data/<id>/`. Small configuration may live under
-  `/jffs/addons/<id>/` with a 256 KiB per-add-on quota; bulk data is rejected
-  from JFFS. `estimate_bytes` is 0–2^40 for USB paths and at most 262144 for
-  JFFS paths.
+- `storage.write` persistent data paths are logical `data/<id>/` under the
+  manager root; the root is resolved at runtime (current proposal
+  `<mount>/.merlin-addons/`; `/opt/addons` may be a compatibility symlink).
+  Small configuration may live under `/jffs/addons/<id>/` with a 256 KiB
+  per-add-on quota; bulk data is rejected from JFFS. `estimate_bytes` is 0–2^40
+  for USB paths and at most 262144 for JFFS paths.
 - `usb` requires an external mount on a POSIX filesystem (`ext4` or `ext3`);
   vfat/exFAT/NTFS are rejected for managed add-ons because they cannot
   preserve ownership, permissions, and symlinks safely. The manager checks
@@ -562,9 +567,12 @@ override `.dict` entries.
   domain with different upstreams is a conflict. Overlapping suffix domains
   from different add-ons conflict unless the same add-on owns both.
 - The manager writes only `/jffs/addons/.manager/dnsmasq.d/<id>.conf`. The
-  firmware currently has no manager-owned `conf-dir`; the design requires a
-  native include added to generated `/etc/dnsmasq.conf` in `rc/services.c`.
-  The manager never rewrites the main `dnsmasq.conf`.
+  firmware has no manager-owned `conf-dir`. The main generator may overwrite a
+  pre-custom-config include via `use_custom_config()` and `run_postconf()`;
+  append the include after those steps or add it to every generator path.
+  `gen_apmode_dnsmasq()` and per-SDN configs are separate. v1 either supports
+  all generator paths or restricts manager DNS to router mode. The manager
+  never rewrites the main `dnsmasq.conf`.
 - Apply is transactional: render to staging, run
   `dnsmasq --test --conf-file=<staged full config>`, atomically rename into
   place, trigger the firmware DNS reload, verify dnsmasq and local resolution.
@@ -787,6 +795,19 @@ packages, separate from add-on ids. `version` is permissive for Entware
 revisions but rejects spaces, slashes, and shell metacharacters. `config_key`
 and `env_key` are unique per object.
 
+The regexes are necessary but not sufficient. After matching, enforce:
+
+- `addon_id`: total length ≤64; 2–3 dot-separated labels; each label 1–32
+  characters and starts/ends alphanumeric.
+- `version`: total length ≤40.
+- `package_name`: total length ≤64.
+- `firmware`: each numeric component and suffix respect the stated bounds.
+- `key_id`, `locale`, `i18n_key`, `config_key`, and `env_key`: total length
+  within their field limits.
+
+A validator that trims, normalizes, or repairs an identifier instead of
+rejecting it is non-conformant.
+
 Additional cross-document rules:
 
 - A `stable` index rejects `community` and `unverified` add-ons.
@@ -803,9 +824,15 @@ Additional cross-document rules:
   `bundle_dir` plus `files`, while `shared-opkg` adds `url` plus signature/key
   for verified/community and optional `script_paths`. Mixing the two shapes
   rejects.
+- Config entries allow `key`, `type`, `label_i18n`, `required`, `restart`, and
+  the type-specific fields in §6.2; any other field rejects.
 - `script_paths` paths are relative, normalized, unique, and under `/opt`;
   they do not grant permission to overwrite manager state or another add-on's
   data.
+- `storage.write` and `backup_paths` are logical paths under the manager data
+  root; normalize them, reject absolute paths and `..`, and resolve them only
+  after the storage root is validated. A storage-identity change invalidates
+  the resolved path until re-adoption.
 
 | Item | Limit |
 |---|---|
@@ -907,7 +934,7 @@ illustrative, not real. Transmission is `GPL-2.0-or-later`, matching upstream.
             {"id": "service.background", "risk": "medium", "consent": "install", "i18n": "addons_perm_service_background", "purpose": "Runs the BitTorrent client as a background service.", "params": {"service": "transmission", "run_as": "addon", "autostart": true}},
             {"id": "network.open_port", "risk": "medium", "consent": "install", "i18n": "addons_perm_open_lan_port", "purpose": "Web interface and RPC on the LAN.", "params": {"protocol": "tcp", "port": 9091, "scope": "lan"}},
             {"id": "network.open_port", "risk": "high", "consent": "step_up", "i18n": "addons_perm_open_wan_port", "purpose": "Incoming BitTorrent peer connections.", "params": {"protocol": "udp", "port": 51413, "scope": "wan"}},
-            {"id": "storage.write", "risk": "medium", "consent": "install", "i18n": "addons_perm_storage_write", "purpose": "Stores downloads and configuration on USB storage.", "params": {"path": "/opt/addons/data/merlin.transmission", "persistent": true, "estimate_bytes": 1073741824}},
+            {"id": "storage.write", "risk": "medium", "consent": "install", "i18n": "addons_perm_storage_write", "purpose": "Stores downloads and configuration on USB storage.", "params": {"path": "data/merlin.transmission", "persistent": true, "estimate_bytes": 1073741824}},
             {"id": "usb", "risk": "medium", "consent": "install", "i18n": "addons_perm_usb", "purpose": "Requires a mounted USB filesystem.", "params": {"min_free_mb": 512, "filesystems": ["ext4", "ext3"]}},
             {"id": "dns.record", "risk": "high", "consent": "step_up", "i18n": "addons_perm_dns_record", "purpose": "Publishes transmission.lan on the LAN.", "params": {"name": "transmission.lan", "type": "A", "value": "{{router.lan_ip}}", "ttl": 300}}
           ],
@@ -916,7 +943,7 @@ illustrative, not real. Transmission is `GPL-2.0-or-later`, matching upstream.
           "firewall": {"wan_exposure": true, "rules": [{"op": "open_lan_port", "protocol": "tcp", "port": 9091, "family": "ipv4", "purpose": "Web UI"}, {"op": "open_wan_port", "protocol": "udp", "port": 51413, "family": "ipv4", "purpose": "BitTorrent peer traffic", "consent": "step_up"}, {"op": "join_chain", "chain": "ADDONS_INPUT"}]},
           "dns": {"ownership": ["transmission.lan"], "records": [{"op": "host_record", "name": "transmission.lan", "type": "A", "value": "{{router.lan_ip}}", "ttl": 300}], "forwarders": []},
           "hooks": {"post_install": {"path": "hooks/post-install.sh", "timeout": 60}, "pre_start": {"path": "hooks/pre-start.sh", "timeout": 30}},
-          "backup_paths": ["/opt/addons/data/merlin.transmission/config"],
+          "backup_paths": ["data/merlin.transmission/config"],
           "update_policy": "security", "breaking": false, "manual_update": false, "security": false,
           "changelog": "First curated release. Runs Transmission 4.0.6 with a LAN-only web interface and an opt-in WAN peer port.",
           "locales": {"de": {"changelog": "Erste kuratierte Version. Transmission 4.0.6 mit Webinterface nur im LAN und optionalem WAN-Peer-Port."}}
