@@ -1197,8 +1197,24 @@ json_t *am_api_updates(am_ctx *ctx, am_error *err)
             json_t *olddeps = oldver ? json_object_get(oldver, "dependencies") :
                                        json_object_get(doc, "dependencies");
             if (item) {
+                char phash[65];
+                int64_t psize = am_json_int_default(best, "size", 0);
+                int64_t csize = am_json_int_default(doc, "size", 0);
+                json_t *perms = json_object_get(best, "permissions");
+                am_error perr;
+                if (!perms)
+                    perms = json_array();
+                am_error_clear(&perr);
+                if (am_json_sha256_hex(perms, phash, &perr) == 0)
+                    json_object_set_new(item, "permissions_hash",
+                                        json_string(phash));
+                json_object_set_new(item, "manifest_hash",
+                                    json_string(am_json_str(best, "sha256") ?
+                                                am_json_str(best, "sha256") : ""));
                 permission_delta(oldperms, json_object_get(best, "permissions"), item);
                 dependency_delta(olddeps, json_object_get(best, "dependencies"), item);
+                json_object_set_new(item, "disk_delta",
+                                    json_integer(psize - csize));
                 json_array_append_new(updates, item);
             }
         }
