@@ -354,8 +354,9 @@ int am_revocations_refresh(am_ctx *ctx, const char *line, const char *channel,
     return 0;
 }
 
-int am_revocation_check(am_ctx *ctx, const char *id, const char *version,
-                        char *why, size_t whylen, am_error *err)
+int am_revocation_check_for(am_ctx *ctx, const char *id, const char *version,
+                            am_revocation_context context, char *why,
+                            size_t whylen, am_error *err)
 {
     json_t *feed = am_revocations_load(ctx, ctx->line, ctx->settings.channel,
                                        err);
@@ -380,7 +381,8 @@ int am_revocation_check(am_ctx *ctx, const char *id, const char *version,
         versions = json_object_get(r, "versions");
         for (j = 0; json_is_array(versions) && j < json_array_size(versions); j++) {
             const char *v = json_string_value(json_array_get(versions, j));
-            if (v && (!strcmp(v, "*") || !strcmp(v, version))) {
+            if (v && (!strcmp(v, "*") ||
+                      (version && !strcmp(v, version)))) {
                 hit = 1;
                 break;
             }
@@ -388,15 +390,43 @@ int am_revocation_check(am_ctx *ctx, const char *id, const char *version,
         if (hit) {
             const char *sev = am_json_str(r, "severity");
             const char *act = am_json_str(r, "action");
+            int block;
+            if (!act || !*act)
+                act = "stop_and_block"; /* fail closed on malformed entries */
+            if (context == AM_REVOCATION_INSTALL)
+                block = !strcmp(act, "block_install") ||
+                        !strcmp(act, "stop_and_block");
+            else if (context == AM_REVOCATION_UPDATE)
+                block = strcmp(act, "warn") != 0;
+            else if (context == AM_REVOCATION_START)
+                block = !strcmp(act, "stop_and_block");
+            else
+                block = strcmp(act, "warn") != 0;
             if (why)
                 snprintf(why, whylen, "%s (%s/%s)", id, sev ? sev : "?",
-                         act ? act : "?");
+                         act);
+            if (block) {
+                am_error_set(err, E_REVOKED,
+                             "Version %s of %s is revoked for %s",
+                             version ? version : "(none)", id,
+                             context == AM_REVOCATION_UPDATE ? "update" :
+                             context == AM_REVOCATION_START ? "start" :
+                             context == AM_REVOCATION_INSTALL ? "install" :
+                             "use");
+                json_decref(feed);
+                return -1;
+            }
             json_decref(feed);
-            am_error_set(err, E_REVOKED, "Version %s of %s is revoked",
-                         version, id);
-            return -1;
+            return 0;
         }
     }
     json_decref(feed);
     return 0;
+}
+
+int am_revocation_check(am_ctx *ctx, const char *id, const char *version,
+                        char *why, size_t whylen, am_error *err)
+{
+    return am_revocation_check_for(ctx, id, version, AM_REVOCATION_FLAG,
+                                   why, whylen, err);
 }

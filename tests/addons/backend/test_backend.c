@@ -1144,6 +1144,28 @@ static json_t *build_revocation(const char *version, long long serial,
     return doc;
 }
 
+static void store_revocation(const char *version, long long serial,
+                              const char *severity, const char *action,
+                              const char *ts, const char *exp)
+{
+    json_t *doc, *out = NULL;
+    am_error err;
+    char *dump;
+
+    doc = build_revocation(version, serial, severity, action, ts, exp);
+    CHECK(doc != NULL);
+    dump = doc ? json_dumps(doc, JSON_COMPACT) : NULL;
+    am_error_clear(&err);
+    CHECK(dump && am_revocations_verify_bytes(&g_ctx, "3006", "stable", dump,
+                                              strlen(dump), &out, &err) == 0);
+    free(dump);
+    if (out) {
+        CHECK(am_revocations_store(&g_ctx, out, &err) == 0);
+        json_decref(out);
+    }
+    json_decref(doc);
+}
+
 static void test_revocation(void)
 {
     char ts[32], exp[32];
@@ -1174,6 +1196,48 @@ static void test_revocation(void)
     am_error_clear(&err);
     CHECK(am_revocation_check(&g_ctx, "test.addon", "1.0.0", NULL, 0, &err) == 0);
     json_decref(doc);
+
+    store_revocation("8.8.8", 2, "low", "warn", ts, exp);
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "8.8.8",
+                                  AM_REVOCATION_INSTALL, NULL, 0, &err) == 0);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "8.8.8",
+                                  AM_REVOCATION_UPDATE, NULL, 0, &err) == 0);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "8.8.8",
+                                  AM_REVOCATION_START, NULL, 0, &err) == 0);
+    CHECK(am_revocation_check(&g_ctx, "test.addon", "8.8.8", NULL, 0, &err) == 0);
+
+    store_revocation("7.7.7", 3, "high", "block_update", ts, exp);
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "7.7.7",
+                                  AM_REVOCATION_INSTALL, NULL, 0, &err) == 0);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "7.7.7",
+                                  AM_REVOCATION_UPDATE, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "7.7.7",
+                                  AM_REVOCATION_START, NULL, 0, &err) == 0);
+    CHECK(am_revocation_check(&g_ctx, "test.addon", "7.7.7", NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+
+    store_revocation("6.6.6", 4, "critical", "block_install", ts, exp);
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "6.6.6",
+                                  AM_REVOCATION_INSTALL, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "6.6.6",
+                                  AM_REVOCATION_UPDATE, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "6.6.6",
+                                  AM_REVOCATION_START, NULL, 0, &err) == 0);
+
+    store_revocation("5.5.5", 5, "critical", "stop_and_block", ts, exp);
+    am_error_clear(&err);
+    CHECK(am_revocation_check_for(&g_ctx, "test.addon", "5.5.5",
+                                  AM_REVOCATION_START, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
 }
 
 static void test_key_roles(void)

@@ -420,8 +420,10 @@ static int lifecycle_install_common(am_ctx *ctx, json_t *job, int is_update,
     }
     {
         char revwhy[256];
-        if (am_revocation_check(ctx, id, am_json_str(ver, "version"),
-                                revwhy, sizeof(revwhy), err) != 0)
+        if (am_revocation_check_for(ctx, id, am_json_str(ver, "version"),
+                                    is_update ? AM_REVOCATION_UPDATE :
+                                                AM_REVOCATION_INSTALL,
+                                    revwhy, sizeof(revwhy), err) != 0)
             goto done;
     }
     if (!am_version_compatible(ctx, ver, why, sizeof(why))) {
@@ -771,7 +773,8 @@ int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
         am_error_set(err, E_NOT_FOUND, "No rollback target is recorded");
         return -1;
     }
-    if (am_revocation_check(ctx, id, previous, NULL, 0, err) != 0) {
+    if (am_revocation_check_for(ctx, id, previous, AM_REVOCATION_INSTALL,
+                                NULL, 0, err) != 0) {
         json_decref(installed);
         return -1;
     }
@@ -1185,7 +1188,9 @@ json_t *am_api_updates(am_ctx *ctx, am_error *err)
             {
                 am_error rev;
                 am_error_clear(&rev);
-                if (am_revocation_check(ctx, id, vv, NULL, 0, &rev) != 0 &&
+                if (am_revocation_check_for(ctx, id, vv,
+                                            AM_REVOCATION_UPDATE, NULL, 0,
+                                            &rev) != 0 &&
                     !strcmp(rev.code, E_REVOKED))
                     continue;
             }

@@ -312,6 +312,16 @@ json_t *am_revocations_load(am_ctx *ctx, const char *line, const char *channel,
                             am_error *err);
 int am_revocations_refresh(am_ctx *ctx, const char *line, const char *channel,
                            am_error *err);
+typedef enum {
+    AM_REVOCATION_FLAG = 0,
+    AM_REVOCATION_INSTALL,
+    AM_REVOCATION_UPDATE,
+    AM_REVOCATION_START
+} am_revocation_context;
+
+int am_revocation_check_for(am_ctx *ctx, const char *id, const char *version,
+                            am_revocation_context context, char *why,
+                            size_t whylen, am_error *err);
 int am_revocation_check(am_ctx *ctx, const char *id, const char *version,
                         char *why, size_t whylen, am_error *err);
 

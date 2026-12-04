@@ -637,8 +637,8 @@ int am_service_start(am_ctx *ctx, const char *id, int from_autostart, am_error *
     {
         am_error rev;
         am_error_clear(&rev);
-        if (am_revocation_check(ctx, id, am_json_str(installed, "version"),
-                                NULL, 0, &rev) != 0 &&
+        if (am_revocation_check_for(ctx, id, am_json_str(installed, "version"),
+                                    AM_REVOCATION_START, NULL, 0, &rev) != 0 &&
             !strcmp(rev.code, E_REVOKED)) {
             json_decref(installed);
             am_error_set(err, E_REVOKED, "Add-on version is revoked");
