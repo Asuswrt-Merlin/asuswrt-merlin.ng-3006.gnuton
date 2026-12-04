@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implementation in progress. Replaces the phase-0 “no code” gate for this branch only. |
+| **Status** | V1 implemented on this branch. Host/ASan, Python, cross-language, WebUI, contract, and rc tests pass; GitHub Actions image builds pass for all five default/ROG targets. Hardware-only gaps are listed in §8. |
 | **Branch** | `feat/addons-software-center` |
 | **Design** | [Secure Software Center](secure-software-center.md) |
 | **Wire contract** | [API contract](api-contract.md) |
