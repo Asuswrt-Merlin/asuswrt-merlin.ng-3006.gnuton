@@ -68,6 +68,46 @@ struct mime_handler {
 
 extern struct mime_handler mime_handlers[];
 
+#ifdef RTCONFIG_ADDONS
+/*
+ * Source-owned Add-ons request context. The daemon/CLI contract is in
+ * docs/addons/api-contract.md. httpd only captures headers here; all package
+ * mutations go through the root-only Unix socket.
+ */
+struct addons_http_context {
+    char method[8];
+    char content_type[128];
+    char origin[256];
+    char host[128];
+    char sec_fetch_site[32];
+    char csrf[128];
+    char cookie[4096];
+    int is_https;
+    int content_length;
+    int response_status;
+};
+extern struct addons_http_context addons_http;
+void addons_http_reset(void);
+void addons_http_apply_status(int *status, char *title, size_t titlelen);
+int addons_http_response_status(void);
+int addons_http_get_preload(const char *file);
+void do_addons_cgi_input(char *path, FILE *stream, int len, char *boundary);
+void do_addons_cgi_output(char *path, FILE *stream);
+void do_addons_icon_input(char *path, FILE *stream, int len, char *boundary);
+void do_addons_icon_output(char *path, FILE *stream);
+void do_addons_log_input(char *path, FILE *stream, int len, char *boundary);
+void do_addons_log_output(char *path, FILE *stream);
+int ej_addons_state(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_catalog(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_installed(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_updates(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_job(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_settings(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_entware(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_raw(int eid, FILE *wp, int argc, char **argv);
+int ej_addons_detail(int eid, FILE *wp, int argc, char **argv);
+#endif
+
 struct log_pass_url_list {
         char *pattern;
         char *mime_type;

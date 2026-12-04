@@ -1265,6 +1265,9 @@ handle_request(void)
 	boundary = cookies = referer = useragent = NULL;
 	host_name[0] = '\0';
 	bzero( line, sizeof line );
+#ifdef RTCONFIG_ADDONS
+	addons_http_reset();
+#endif
 
 	/* Parse the first line of the request. */
 	if (fgets(line, sizeof(line), conn_fp) == NULL)
@@ -1284,6 +1287,10 @@ handle_request(void)
 		send_error( 400, "Bad Request", (char*) 0, "Can't parse request." );
 		return;
 	}
+#ifdef RTCONFIG_ADDONS
+	snprintf(addons_http.method, sizeof(addons_http.method), "%s", method);
+	addons_http.is_https = do_ssl;
+#endif
 	cur = protocol + strlen(protocol) + 1;
 
 #ifdef TRANSLATE_ON_FLY
@@ -1373,6 +1380,16 @@ handle_request(void)
 			cp += strspn( cp, " \t" );
 			cookies = cp;
 			strlcpy(cookies_buf, cookies, sizeof(cookies_buf));
+#ifdef RTCONFIG_ADDONS
+			{
+				char *e = strpbrk(cookies, "\r\n");
+				size_t n = e ? (size_t)(e - cookies) : strlen(cookies);
+				if (n >= sizeof(addons_http.cookie))
+					n = sizeof(addons_http.cookie) - 1;
+				memcpy(addons_http.cookie, cookies, n);
+				addons_http.cookie[n] = '\0';
+			}
+#endif
 			cur = cp + strlen(cp) + 1;
 		}
 		else if ( strncasecmp( cur, "Referer:", 8 ) == 0 )
@@ -1392,6 +1409,16 @@ handle_request(void)
 			cp = &cur[5];
 			cp += strspn( cp, " \t" );
 			sethost(cp);
+#ifdef RTCONFIG_ADDONS
+			{
+				char *e = strpbrk(cp, "\r\n");
+				size_t n = e ? (size_t)(e - cp) : strlen(cp);
+				if (n >= sizeof(addons_http.host))
+					n = sizeof(addons_http.host) - 1;
+				memcpy(addons_http.host, cp, n);
+				addons_http.host[n] = '\0';
+			}
+#endif
 			cur = cp + strlen(cp) + 1;
 #ifdef RTCONFIG_FINDASUS
 			snprintf(prouduct_id, sizeof(prouduct_id), "%s",get_productid());
@@ -1405,7 +1432,7 @@ handle_request(void)
 				isDeviceDiscovery = 0;
 #endif
 		}
-		else if (strncasecmp( cur, "Content-Length:", 15 ) == 0) {
+		else if ( strncasecmp( cur, "Content-Length:", 15 ) == 0) {
 			cp = &cur[15];
 			cp += strspn( cp, " \t" );
 			cl = strtoul( cp, NULL, 0 );
@@ -1414,6 +1441,56 @@ handle_request(void)
 				return;
 			}
 		}
+#ifdef RTCONFIG_ADDONS
+		else if ( strncasecmp( cur, "Content-Type:", 13 ) == 0) {
+			char *e;
+			size_t n;
+			cp = &cur[13];
+			cp += strspn( cp, " \t" );
+			e = strpbrk(cp, "\r\n");
+			n = e ? (size_t)(e - cp) : strlen(cp);
+			if (n >= sizeof(addons_http.content_type))
+				n = sizeof(addons_http.content_type) - 1;
+			memcpy(addons_http.content_type, cp, n);
+			addons_http.content_type[n] = '\0';
+		}
+		else if ( strncasecmp( cur, "Origin:", 7 ) == 0) {
+			char *e;
+			size_t n;
+			cp = &cur[7];
+			cp += strspn( cp, " \t" );
+			e = strpbrk(cp, "\r\n");
+			n = e ? (size_t)(e - cp) : strlen(cp);
+			if (n >= sizeof(addons_http.origin))
+				n = sizeof(addons_http.origin) - 1;
+			memcpy(addons_http.origin, cp, n);
+			addons_http.origin[n] = '\0';
+		}
+		else if ( strncasecmp( cur, "Sec-Fetch-Site:", 15 ) == 0) {
+			char *e;
+			size_t n;
+			cp = &cur[15];
+			cp += strspn( cp, " \t" );
+			e = strpbrk(cp, "\r\n");
+			n = e ? (size_t)(e - cp) : strlen(cp);
+			if (n >= sizeof(addons_http.sec_fetch_site))
+				n = sizeof(addons_http.sec_fetch_site) - 1;
+			memcpy(addons_http.sec_fetch_site, cp, n);
+			addons_http.sec_fetch_site[n] = '\0';
+		}
+		else if ( strncasecmp( cur, "X-Addons-CSRF:", 14 ) == 0) {
+			char *e;
+			size_t n;
+			cp = &cur[14];
+			cp += strspn( cp, " \t" );
+			e = strpbrk(cp, "\r\n");
+			n = e ? (size_t)(e - cp) : strlen(cp);
+			if (n >= sizeof(addons_http.csrf))
+				n = sizeof(addons_http.csrf) - 1;
+			memcpy(addons_http.csrf, cp, n);
+			addons_http.csrf[n] = '\0';
+		}
+#endif
 		else if (strncasecmp( cur, "Transfer-Encoding:", 18 ) == 0) {
 			cp = &cur[18];
 			cp += strspn( cp, " \t" );
@@ -1811,8 +1888,21 @@ handle_request(void)
             int status = 200;
             char final_header[512] = {0}, title[64] = {0};
 
+#ifdef RTCONFIG_ADDONS
+			/*
+			 * GET normally reaches output without input. Run the narrow
+			 * Add-ons GET validation/load before headers so 404/405/413
+			 * are real statuses and icon/log bodies are not empty.
+			 */
+			if (!strcasecmp(method, "get") && handler->input &&
+			    addons_http_get_preload(file))
+				handler->input(file, conn_fp, cl, boundary);
+#endif
             status = append_etag_header(file, handler->extra_header, if_none_match, title, sizeof(title), final_header, sizeof(final_header));
 
+#ifdef RTCONFIG_ADDONS
+			addons_http_apply_status(&status, title, sizeof(title));
+#endif
 			if (nvram_match("x_Setting", "0") &&
 				(strcmp(url, "QIS_default.cgi") == 0 || strcmp(url, "page_default.cgi") == 0 ||
 				!strcmp(websGetVar(file, "x_Setting", ""), "1"))) {

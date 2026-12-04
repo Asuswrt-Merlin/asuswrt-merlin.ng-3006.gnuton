@@ -199,11 +199,37 @@ endif
 
 OBJS += $(if $(wildcard web_hook.c), web_hook.o, prebuild/web_hook.o)
 
+ifeq ($(RTCONFIG_ADDONS),y)
+OBJS += web_addons.o
+CFLAGS += -I$(TOP)/addon-manager -I$(TOP)/jansson-2.7/src
+ifeq ($(RTCONFIG_OPENSSL11),y)
+CFLAGS += -I$(TOP)/openssl-1.1/include
+else ifeq ($(RTCONFIG_OPENSSL35),y)
+CFLAGS += -I$(TOP)/openssl-3.5/include
+else ifeq ($(RTCONFIG_OPENSSL10),y)
+CFLAGS += -I$(TOP)/openssl-1.0/include
+else
+CFLAGS += -I$(TOP)/openssl/include
+endif
+endif
+
 ifeq ($(RTCONFIG_BCM_AFC),y)
 OBJS += $(if $(wildcard asus_afc.c), asus_afc.o, prebuild/asus_afc.o)
 endif
 
 LIBS = -L$(TOP_PLATFORM)/nvram${BCMEX}$(EX7) -lnvram -L$(TOP)/shared -lshared
+ifeq ($(RTCONFIG_ADDONS),y)
+LIBS += -L$(TOP)/addon-manager -laddonsclient -L$(TOP)/jansson-2.7/src/.libs -ljansson
+ifeq ($(RTCONFIG_OPENSSL11),y)
+LIBS += -L$(TOP)/openssl-1.1 -lcrypto
+else ifeq ($(RTCONFIG_OPENSSL35),y)
+LIBS += -L$(TOP)/openssl-3.5 -lcrypto
+else ifeq ($(RTCONFIG_OPENSSL10),y)
+LIBS += -L$(TOP)/openssl-1.0 -lcrypto
+else
+LIBS += -L$(TOP)/openssl -lcrypto
+endif
+endif
 ifeq ($(RTCONFIG_BCM_502L07P2),y)
 LIBS += -L$(TOP_PLATFORM)/ethctl_lib -lethctl
 endif

@@ -1147,6 +1147,7 @@ obj-y += rc
 obj-y += rom
 obj-y += others
 obj-y += libpasswd
+obj-$(RTCONFIG_ADDONS) += addon-manager
 obj-y += httpd json-c libwebapi
 obj-$(RTCONFIG_BCM_AFC) += libcbor-0.11 libjwt jansson-2.7
 obj-$(RTCONFIG_CALC_NVRAM) += calc_nvram
@@ -3433,7 +3434,19 @@ infosvr: shared $(if $(BCM_502L07P2),ethctl_lib) nvram${BCMEX}$(EX7)
 infosvr-install:
 	$(MAKE) -C infosvr INSTALLDIR=$(INSTALLDIR)/infosvr install
 
-httpd: shared $(if $(BCM_502L07P2),ethctl_lib) nvram$(BCMEX)$(EX7) rc libdisk $(if $(RTCONFIG_HTTPS),mssl) $(if $(RTCONFIG_BWDPI),bwdpi_source) json-c $(if $(RTCONFIG_CFGSYNC), $(CFGSYNC_PKG)) libpasswd libwebapi $(if $(RTCONFIG_DNSQUERY_INTERCEPT), dnsqd) $(if $(RTCONFIG_BCM_AFC), libcbor-0.11 libjwt)
+ifeq ($(RTCONFIG_ADDONS),y)
+addon-manager: jansson-2.7 zlib $(OPENSSL)
+	@$(SEP)
+	$(MAKE) -C addon-manager
+
+addon-manager-install: addon-manager
+	$(MAKE) -C addon-manager INSTALLDIR=$(INSTALLDIR)/addon-manager install
+
+addon-manager-clean:
+	$(MAKE) -C addon-manager clean
+endif
+
+httpd: shared $(if $(BCM_502L07P2),ethctl_lib) nvram$(BCMEX)$(EX7) rc libdisk $(if $(RTCONFIG_HTTPS),mssl) $(if $(RTCONFIG_BWDPI),bwdpi_source) json-c $(if $(RTCONFIG_CFGSYNC), $(CFGSYNC_PKG)) libpasswd libwebapi $(if $(RTCONFIG_DNSQUERY_INTERCEPT), dnsqd) $(if $(RTCONFIG_BCM_AFC), libcbor-0.11 libjwt) $(if $(filter y,$(RTCONFIG_ADDONS)),addon-manager)
 	@$(SEP)
 ifeq ($(HND_ROUTER),y)
 ifeq ($(HND_ROUTER_AX),y)

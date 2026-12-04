@@ -45,7 +45,7 @@ the manager is unavailable, or when the model/build is gated.
 ### `addons_installed`
 
 ```json
-{"addons":[{"id":"merlin.transmission","name":"Transmission","version":"4.0.6","state":"running","autostart":true,"size":3251200,"trust":"verified","external":false,"managed":true}],"packages":[{"name":"nano","version":"8.2-1","external":true,"managed":false,"state":"not_installed"}]}
+{"addons":[{"id":"merlin.transmission","name":"Transmission","version":"4.0.6","state":"running","autostart":true,"size":3251200,"trust":"verified","external":false,"managed":true}],"packages":[{"name":"nano","version":"8.2-1","state":"installed","installed_size":430080,"size":430080,"source":"entware","external":true,"managed":false,"ipk_sha256":"","blocked":false,"blocked_reason":"","init_scripts":false}]}
 ```
 
 ### `addons_updates`
@@ -69,7 +69,7 @@ the manager is unavailable, or when the model/build is gated.
 ### `addons_raw`
 
 ```json
-{"packages":[{"name":"nano","version":"8.2-1","state":"installed","installed_size":430080,"size":430080,"source":"Entware","external":true,"managed":false,"ipk_sha256":"","blocked":false,"blocked_reason":"","init_scripts":false}]}
+{"packages":[{"name":"nano","version":"8.2-1","state":"installed","installed_size":430080,"size":430080,"source":"entware","external":true,"managed":false,"ipk_sha256":"","blocked":false,"blocked_reason":"","init_scripts":false}]}
 ```
 
 ### `addons_detail`
@@ -86,9 +86,17 @@ the full signed add-on and version metadata for detail/consent.
 
 ### `addons_entware`
 
+`entware.status` returns:
+
 ```json
 {"installed":true,"version":"...","package_count":42,"storage_candidates":[{"path":"/tmp/mnt/sda1","device":"/dev/sda1","filesystem":"ext4","eligible":true,"free_bytes":123}],"download_master":{"conflict":false,"indicators":[]}}
 ```
+
+`entware.adopt` returns `{"state":"adopted","adopted":true,"opkg_status":"..."}`;
+`entware.repair` returns `{"state":"ready","repaired":true,"staging_removed":N}`;
+`entware.remove` returns `{"state":"not_managed","packages_preserved":true}`.
+`entware.bootstrap` verifies a staged signed payload and returns a
+hardware-gate error for `/opt` activation.
 
 ## 2. Mutation endpoint
 

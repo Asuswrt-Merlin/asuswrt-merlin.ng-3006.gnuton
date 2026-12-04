@@ -20952,6 +20952,19 @@ char cache_long_object[] =
 "Cache-Control: max-age=31536000"
 ;
 
+#ifdef RTCONFIG_ADDONS
+static char addons_no_store[] =
+"Cache-Control: no-store\r\n"
+"Pragma: no-cache\r\n"
+"Expires: 0"
+;
+static char addons_icon_cache[] =
+"Cache-Control: public, max-age=31536000, immutable\r\n"
+"X-Content-Type-Options: nosniff\r\n"
+"Content-Security-Policy: default-src 'none'"
+;
+#endif
+
 static char syslog_txt[] =
 "Content-Disposition: attachment;\r\n"
 "filename=syslog.txt"
@@ -28647,6 +28660,11 @@ struct mime_handler mime_handlers[] =
 	{ "applyapp.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_apply_cgi, do_auth },
 	{ "wl_apply.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_wl_apply_cgi, do_auth },
 	{ "appGet.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_appGet_cgi, do_auth },
+#ifdef RTCONFIG_ADDONS
+	{ "addons.cgi", "application/json", addons_no_store, do_addons_cgi_input, do_addons_cgi_output, do_auth },
+	{ "addons_icon.cgi*", "image/png", addons_icon_cache, do_addons_icon_input, do_addons_icon_output, do_auth },
+	{ "addons_log.cgi*", "text/plain", addons_no_store, do_addons_log_input, do_addons_log_output, do_auth },
+#endif
 	{ "upgrade.cgi*", "text/html", no_cache_IE7, do_upgrade_post, do_upgrade_cgi, do_auth},
 	{ "upload.cgi*", "text/html", no_cache_IE7, do_upload_post, do_upload_cgi, do_auth },
 	{ "set_ASUS_EULA.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_ASUS_EULA_cgi, do_auth },
@@ -42431,6 +42449,17 @@ static int ej_get_ark_app_list(int eid, webs_t wp, int argc, char **argv)
 #endif
 
 struct ej_handler ej_handlers[] = {
+#ifdef RTCONFIG_ADDONS
+	{ "addons_state", ej_addons_state},
+	{ "addons_catalog", ej_addons_catalog},
+	{ "addons_installed", ej_addons_installed},
+	{ "addons_updates", ej_addons_updates},
+	{ "addons_job", ej_addons_job},
+	{ "addons_settings", ej_addons_settings},
+	{ "addons_entware", ej_addons_entware},
+	{ "addons_raw", ej_addons_raw},
+	{ "addons_detail", ej_addons_detail},
+#endif
 	{ "nvram_get", ej_nvram_get},
 	{ "wl_nvram_get", ej_wl_nvram_get},
 	{ "nvram_default_get", ej_nvram_default_get},
