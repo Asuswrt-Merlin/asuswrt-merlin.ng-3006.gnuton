@@ -71,8 +71,12 @@ static int run_curl(am_ctx *ctx, const char *url, const char *tmp, size_t max,
     char *argv[24];
     int argc = 0;
 
-    if (!curl || !*curl)
-        curl = "/usr/bin/curl";
+    if (!curl || !*curl) {
+        if (access("/usr/sbin/curl", X_OK) == 0)
+            curl = "/usr/sbin/curl";
+        else
+            curl = "/usr/bin/curl";
+    }
     if (access(curl, X_OK) != 0) {
         am_error_set(err, E_UNSUPPORTED,
                      "No HTTPS downloader is available (%s); stage the file locally",

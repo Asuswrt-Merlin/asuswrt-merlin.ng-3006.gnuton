@@ -107,6 +107,14 @@ int am_ctx_init(am_ctx *ctx, const char *state_root, const char *storage_root,
                    host_test ? "/etc/dnsmasq.conf" : "/etc/dnsmasq.conf");
     snprintf(ctx->settings.dns_include_dir, sizeof(ctx->settings.dns_include_dir),
              "%s/dnsmasq.d", ctx->state_root);
+    /*
+     * Safe v1 default. Deployments can narrow or replace this through the
+     * environment; an explicitly empty value is not treated as "allow any".
+     */
+    if (!getenv("ADDON_MANAGER_ALLOWED_HOSTS"))
+        setenv("ADDON_MANAGER_ALLOWED_HOSTS",
+               "catalog.asuswrt-merlin.net,github.com,objects.githubusercontent.com,raw.githubusercontent.com",
+               1);
     return 0;
 }
 
