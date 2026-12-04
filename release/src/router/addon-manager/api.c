@@ -882,11 +882,15 @@ int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
     token = am_json_str(request, "reauth_token");
     step_up = token && *token;
     am_job_update(ctx, jobid, "running", "applying", 0.6, 0, NULL, NULL, NULL);
-    am_service_stop(ctx, id, err);
-    am_firewall_remove(ctx, id, err);
     am_error_clear(err);
-    am_dns_remove(ctx, id, err);
+    if (am_service_stop(ctx, id, err) != 0)
+        goto rollback_fail;
     am_error_clear(err);
+    if (am_firewall_remove(ctx, id, err) != 0)
+        goto rollback_fail;
+    am_error_clear(err);
+    if (am_dns_remove(ctx, id, err) != 0)
+        goto rollback_fail;
     if (switch_current(ctx, id, previous, err) != 0) {
         json_decref(target);
         json_decref(manifest);
@@ -945,6 +949,14 @@ int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
     json_decref(manifest);
     json_decref(installed);
     return 0;
+
+rollback_fail:
+    if (err && !err->set)
+        am_error_set(err, E_SERVICE_FAILED, "Rollback cleanup failed");
+    json_decref(target);
+    json_decref(manifest);
+    json_decref(installed);
+    return -1;
 }
 
 static json_t *job_to_contract(json_t *job, am_ctx *ctx)
