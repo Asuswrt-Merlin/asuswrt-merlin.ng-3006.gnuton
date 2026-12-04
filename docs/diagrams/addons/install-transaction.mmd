@@ -1,0 +1,54 @@
+stateDiagram-v2
+    [*] --> Queued
+    Queued --> Resolving
+    Resolving --> Downloading
+    Downloading --> Verifying
+    Verifying --> Preflight
+    Preflight --> Snapshot
+    Snapshot --> Applying
+    Applying --> Configuring
+    Configuring --> Starting
+    Starting --> HealthCheck
+    HealthCheck --> Committed
+    Committed --> [*]
+
+    Queued --> Cancelling: cancel
+    Resolving --> Cancelling: cancel
+    Downloading --> Cancelling: cancel
+    Verifying --> Cancelling: cancel
+    Preflight --> Cancelling: cancel
+    Cancelling --> Cancelled
+    Cancelled --> [*]
+
+    Resolving --> Failed
+    Downloading --> Failed
+    Verifying --> Failed
+    Preflight --> Failed
+    Snapshot --> Failed
+    Applying --> Failed
+    Configuring --> Failed
+    Starting --> Failed
+    HealthCheck --> Failed
+
+    Failed --> RollingBack: curated bundle
+    Failed --> ManualRecovery: raw/shared opkg
+    Committed --> RollingBack: manual rollback
+    RollingBack --> RolledBack
+    RollingBack --> RollbackFailed
+    RolledBack --> [*]
+    RollbackFailed --> [*]
+    ManualRecovery --> [*]
+
+    Snapshot --> Interrupted: crash/power loss
+    Applying --> Interrupted: crash/power loss
+    Configuring --> Interrupted: crash/power loss
+    Starting --> Interrupted: crash/power loss
+    HealthCheck --> Interrupted: crash/power loss
+    Interrupted --> ManualRecovery
+
+    note right of Failed
+        Curated bundles may roll back files and declared config.
+        Raw Entware and shared opkg changes may require manual
+        recovery. Lifecycle-hook side effects outside declared
+        paths are not rolled back.
+    end note

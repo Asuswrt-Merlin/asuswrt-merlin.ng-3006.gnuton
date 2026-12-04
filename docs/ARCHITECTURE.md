@@ -25,6 +25,14 @@ A detailed RC `start_*` service catalog and orchestration overview is available 
 
 A component-level catalog for `release/src/router` (purpose, connections, NVRAM keys/prefixes, IPC/bus mechanisms, and domain diagrams) is available in [router-components.md](router-components.md).
 
+## Add-ons and Entware
+
+The proposed Secure Software Center design for signed add-ons and Entware
+management is available in [addons/secure-software-center.md](addons/secure-software-center.md).
+It covers the WebUI, local `addon-manager`, signing model, package lifecycle,
+and the 3004 backport path. Detailed screen and schema specifications are
+linked from [addons/README.md](addons/README.md).
+
 ## 1) System Architecture
 
 This graph shows the major firmware applications/subsystems and their purposes. Edges are labeled with the primary interaction or data flow.
