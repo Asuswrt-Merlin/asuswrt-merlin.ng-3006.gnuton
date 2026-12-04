@@ -354,6 +354,21 @@ int am_revocations_refresh(am_ctx *ctx, const char *line, const char *channel,
     return 0;
 }
 
+static int revocation_action_rank(const char *action)
+{
+    if (!action || !*action)
+        return 3; /* fail closed on malformed entries */
+    if (!strcmp(action, "warn"))
+        return 0;
+    if (!strcmp(action, "block_update"))
+        return 1;
+    if (!strcmp(action, "block_install"))
+        return 2;
+    if (!strcmp(action, "stop_and_block"))
+        return 3;
+    return 3;
+}
+
 int am_revocation_check_for(am_ctx *ctx, const char *id, const char *version,
                             am_revocation_context context, char *why,
                             size_t whylen, am_error *err)
@@ -362,6 +377,10 @@ int am_revocation_check_for(am_ctx *ctx, const char *id, const char *version,
                                        err);
     json_t *revs;
     size_t i;
+    int matched = 0;
+    int strongest = -1;
+    const char *strongest_sev = NULL;
+    const char *strongest_act = NULL;
 
     if (!feed) {
         if (err && err->set)
@@ -390,38 +409,39 @@ int am_revocation_check_for(am_ctx *ctx, const char *id, const char *version,
         if (hit) {
             const char *sev = am_json_str(r, "severity");
             const char *act = am_json_str(r, "action");
-            int block;
-            if (!act || !*act)
-                act = "stop_and_block"; /* fail closed on malformed entries */
-            if (context == AM_REVOCATION_INSTALL)
-                block = !strcmp(act, "block_install") ||
-                        !strcmp(act, "stop_and_block");
-            else if (context == AM_REVOCATION_UPDATE)
-                block = strcmp(act, "warn") != 0;
-            else if (context == AM_REVOCATION_START)
-                block = !strcmp(act, "stop_and_block");
-            else
-                block = strcmp(act, "warn") != 0;
-            if (why)
-                snprintf(why, whylen, "%s (%s/%s)", id, sev ? sev : "?",
-                         act);
-            if (block) {
-                am_error_set(err, E_REVOKED,
-                             "Version %s of %s is revoked for %s",
-                             version ? version : "(none)", id,
-                             context == AM_REVOCATION_UPDATE ? "update" :
-                             context == AM_REVOCATION_START ? "start" :
-                             context == AM_REVOCATION_INSTALL ? "install" :
-                             "use");
-                json_decref(feed);
-                return -1;
+            int rank = revocation_action_rank(act);
+            matched = 1;
+            if (rank > strongest) {
+                strongest = rank;
+                strongest_sev = sev;
+                strongest_act = act && *act ? act : "stop_and_block";
             }
-            json_decref(feed);
-            return 0;
         }
     }
     json_decref(feed);
-    return 0;
+    if (!matched) {
+        am_error_clear(err);
+        return 0;
+    }
+    if (why)
+        snprintf(why, whylen, "%s (%s/%s)", id,
+                 strongest_sev ? strongest_sev : "?",
+                 strongest_act ? strongest_act : "?");
+    /*
+     * New installs of any listed version are blocked regardless of action.
+     * Updates of any listed version are blocked too; action only controls
+     * whether an already-installed service may keep running.
+     */
+    if (context == AM_REVOCATION_START && strongest < 3) {
+        am_error_clear(err);
+        return 0;
+    }
+    am_error_set(err, E_REVOKED, "Version %s of %s is revoked for %s",
+                 version ? version : "(none)", id,
+                 context == AM_REVOCATION_UPDATE ? "update" :
+                 context == AM_REVOCATION_START ? "start" :
+                 context == AM_REVOCATION_INSTALL ? "install" : "use");
+    return -1;
 }
 
 int am_revocation_check(am_ctx *ctx, const char *id, const char *version,

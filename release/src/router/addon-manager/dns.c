@@ -185,6 +185,9 @@ int am_dns_apply(am_ctx *ctx, const char *id, json_t *dns, am_error *err)
     char why[AM_MAX_PATH + 128];
     char staging[AM_MAX_PATH], final[AM_MAX_PATH];
     FILE *fp;
+    char *oldbuf = NULL;
+    size_t oldlen = 0;
+    int had_old = 0;
     int rc = -1;
 
     if (!json_is_object(dns) || !am_json_has_only(dns, dns_keys)) {
@@ -320,17 +323,27 @@ int am_dns_apply(am_ctx *ctx, const char *id, json_t *dns, am_error *err)
     fp = NULL;
     if (test_config(ctx, staging, err) != 0)
         goto fail;
+    if (am_read_file(final, &oldbuf, &oldlen, 1024 * 1024) == 0) {
+        had_old = 1;
+    } else if (errno != ENOENT) {
+        am_error_set(err, E_DNS_APPLY, "Cannot read the existing DNS include");
+        goto fail;
+    }
     if (rename(staging, final) != 0) {
         am_error_set(err, E_DNS_APPLY, "Cannot install DNS include");
         goto fail;
     }
     am_fsync_dir(ctx->settings.dns_include_dir);
     if (!ctx->host_test && !ctx->settings.dry_run && reload_dnsmasq() != 0) {
-        unlink(final);
+        if (had_old)
+            am_write_file_atomic(final, oldbuf, oldlen, 0644);
+        else
+            unlink(final);
         am_error_set(err, E_DNS_APPLY, "dnsmasq reload failed");
         goto fail;
     }
     am_audit(ctx, "dns.apply", json_pack("{s:s,s:s}", "id", id, "file", final));
+    free(oldbuf);
     return 0;
 
 done:
@@ -338,6 +351,7 @@ done:
         fclose(fp);
 fail:
     unlink(staging);
+    free(oldbuf);
     rc = -1;
     if (err && !err->set)
         am_error_set(err, E_DNS_APPLY, "DNS apply failed");
@@ -347,11 +361,27 @@ fail:
 int am_dns_remove(am_ctx *ctx, const char *id, am_error *err)
 {
     char final[AM_MAX_PATH];
+    char *oldbuf = NULL;
+    size_t oldlen = 0;
     snprintf(final, sizeof(final), "%s/%s.conf", ctx->settings.dns_include_dir, id);
-    if (unlink(final) != 0 && errno != ENOENT) {
+    if (am_read_file(final, &oldbuf, &oldlen, 1024 * 1024) != 0) {
+        if (errno == ENOENT)
+            return 0;
+        am_error_set(err, E_DNS_APPLY, "Cannot read DNS include");
+        return -1;
+    }
+    if (unlink(final) != 0) {
+        free(oldbuf);
         am_error_set(err, E_DNS_APPLY, "Cannot remove DNS include");
         return -1;
     }
+    if (!ctx->host_test && !ctx->settings.dry_run && reload_dnsmasq() != 0) {
+        am_write_file_atomic(final, oldbuf, oldlen, 0644);
+        free(oldbuf);
+        am_error_set(err, E_DNS_APPLY, "dnsmasq reload failed after DNS removal");
+        return -1;
+    }
+    free(oldbuf);
     am_audit(ctx, "dns.remove", json_pack("{s:s,s:s}", "id", id, "file", final));
     return 0;
 }

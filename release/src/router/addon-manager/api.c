@@ -293,6 +293,53 @@ static json_t *installed_from_version(am_ctx *ctx, json_t *addon, json_t *ver,
     return doc;
 }
 
+static char *installed_snapshot_path(am_ctx *ctx, const char *id,
+                                    const char *version)
+{
+    char path[AM_MAX_PATH];
+    if (!am_valid_addon_id(id) || !am_valid_version(version))
+        return NULL;
+    snprintf(path, sizeof(path), "%s/manifests/%s-%s.installed.json",
+             ctx->state_root, id, version);
+    return strdup(path);
+}
+
+static int installed_snapshot_save(am_ctx *ctx, const char *id,
+                                   const char *version, json_t *doc,
+                                   am_error *err)
+{
+    char *path = installed_snapshot_path(ctx, id, version);
+    char dir[AM_MAX_PATH];
+    int rc;
+    if (!path) {
+        am_error_set(err, E_INVALID, "Invalid installed snapshot identity");
+        return -1;
+    }
+    snprintf(dir, sizeof(dir), "%s/manifests", ctx->state_root);
+    if (am_mkdir_p(dir, 0700) != 0) {
+        free(path);
+        am_error_set(err, E_IO, "Cannot create the installed snapshot directory");
+        return -1;
+    }
+    rc = am_state_checked_write(path, doc, 0600, err);
+    free(path);
+    return rc;
+}
+
+static json_t *installed_snapshot_load(am_ctx *ctx, const char *id,
+                                       const char *version, am_error *err)
+{
+    char *path = installed_snapshot_path(ctx, id, version);
+    json_t *doc;
+    if (!path) {
+        am_error_set(err, E_INVALID, "Invalid installed snapshot identity");
+        return NULL;
+    }
+    doc = am_state_checked_read(path, err);
+    free(path);
+    return doc;
+}
+
 static int run_named_hook(am_ctx *ctx, const char *root, json_t *hooks,
                           const char *name, uid_t uid, am_error *err)
 {
@@ -320,6 +367,8 @@ static int rollback_install(am_ctx *ctx, json_t *job, const char *id,
 {
     am_error err;
     const char *old_version = old ? am_json_str(old, "version") : NULL;
+    const char *old_state = old ? am_json_str(old, "state") : NULL;
+    int was_running = old_state && !strcmp(old_state, "running");
     am_error_clear(&err);
     am_service_stop(ctx, id, &err);
     am_firewall_remove(ctx, id, &err);
@@ -328,9 +377,12 @@ static int rollback_install(am_ctx *ctx, json_t *job, const char *id,
     if (old && old_version) {
         am_error_clear(&err);
         switch_current(ctx, id, old_version, &err);
-        json_object_set_new(old, "state", json_string("running"));
+        json_object_set_new(old, "state",
+                            json_string(was_running ? "running" :
+                                        (old_state ? old_state : "installed")));
         am_installed_save(ctx, id, old, &err);
-        am_service_start(ctx, id, 0, &err);
+        if (was_running)
+            am_service_start(ctx, id, 0, &err);
     } else {
         char link[AM_MAX_PATH];
         snprintf(link, sizeof(link), "%s/current/%s", ctx->storage_root, id);
@@ -439,6 +491,10 @@ static int lifecycle_install_common(am_ctx *ctx, json_t *job, int is_update,
     old = am_installed_load(ctx, id, err);
     if (old) {
         old_for_rollback = json_deep_copy(old);
+        if (old_for_rollback &&
+            installed_snapshot_save(ctx, id, am_json_str(old, "version"),
+                                    old, err) != 0)
+            goto done;
     } else {
         am_error_clear(err);
         if (is_update) {
@@ -583,6 +639,9 @@ static int lifecycle_install_common(am_ctx *ctx, json_t *job, int is_update,
     }
     json_object_set_new(installed, "state", json_string(started ? "running" : "installed"));
     if (am_installed_save(ctx, id, installed, err) != 0)
+        goto done;
+    if (installed_snapshot_save(ctx, id, am_json_str(ver, "version"),
+                                installed, err) != 0)
         goto done;
     am_job_update(ctx, jobid, "committed", "committed", 1.0, 0, NULL, NULL, NULL);
     am_audit(ctx, is_update ? "addon.update" : "addon.install",
@@ -751,7 +810,13 @@ int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
     json_t *request = json_object_get(job, "request");
     const char *id = am_json_str(request, "id");
     json_t *installed;
+    json_t *target = NULL;
     const char *previous;
+    const char *target_state;
+    char saved_state[32];
+    const char *token;
+    int was_running;
+    int step_up;
     char release[AM_MAX_PATH];
     char *manifest_path = NULL;
     json_t *manifest = NULL;
@@ -793,40 +858,90 @@ int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
         am_error_set(err, E_NOT_FOUND, "Rollback manifest is unavailable");
         return -1;
     }
+    target = installed_snapshot_load(ctx, id, previous, err);
+    if (!target) {
+        json_decref(manifest);
+        json_decref(installed);
+        if (err && !err->set)
+            am_error_set(err, E_NOT_FOUND,
+                         "Rollback metadata is unavailable for this version");
+        return -1;
+    }
     am_job_update(ctx, jobid, "running", "verifying", 0.3, 0, NULL, NULL, NULL);
     if (am_manifest_verify(release, manifest, err) != 0) {
+        json_decref(target);
         json_decref(manifest);
         json_decref(installed);
         am_error_set(err, E_HASH, "Rollback target failed verification");
         return -1;
     }
+    target_state = am_json_str(target, "state");
+    snprintf(saved_state, sizeof(saved_state), "%s",
+             target_state ? target_state : "installed");
+    was_running = !strcmp(saved_state, "running");
+    token = am_json_str(request, "reauth_token");
+    step_up = token && *token;
     am_job_update(ctx, jobid, "running", "applying", 0.6, 0, NULL, NULL, NULL);
     am_service_stop(ctx, id, err);
+    am_firewall_remove(ctx, id, err);
+    am_error_clear(err);
+    am_dns_remove(ctx, id, err);
     am_error_clear(err);
     if (switch_current(ctx, id, previous, err) != 0) {
+        json_decref(target);
         json_decref(manifest);
         json_decref(installed);
         return -1;
     }
-    json_object_set_new(installed, "version", json_string(previous));
-    json_object_set_new(installed, "state", json_string("installed"));
-    if (am_manifest_write(ctx, id, manifest, err) != 0) {
+    json_object_set_new(target, "version", json_string(previous));
+    json_object_set_new(target, "state", json_string("installed"));
+    if (am_manifest_write(ctx, id, manifest, err) != 0 ||
+        am_installed_save(ctx, id, target, err) != 0) {
+        json_decref(target);
         json_decref(manifest);
         json_decref(installed);
         return -1;
     }
-    if (am_installed_save(ctx, id, installed, err) != 0) {
+    {
+        json_t *fw = json_object_get(target, "firewall");
+        json_t *dns = json_object_get(target, "dns");
+        if (fw && am_firewall_apply(ctx, id, fw, step_up, err) != 0) {
+            json_decref(target);
+            json_decref(manifest);
+            json_decref(installed);
+            return -1;
+        }
+        if (dns && am_dns_apply(ctx, id, dns, err) != 0) {
+            am_firewall_remove(ctx, id, NULL);
+            json_decref(target);
+            json_decref(manifest);
+            json_decref(installed);
+            return -1;
+        }
+    }
+    if (was_running) {
+        if (am_service_start(ctx, id, 0, err) != 0) {
+            json_object_set_new(target, "state", json_string("stopped"));
+            am_installed_save(ctx, id, target, NULL);
+            json_decref(target);
+            json_decref(manifest);
+            json_decref(installed);
+            return -1;
+        }
+        json_object_set_new(target, "state", json_string("running"));
+    } else {
+        json_object_set_new(target, "state", json_string(saved_state));
+    }
+    if (am_installed_save(ctx, id, target, err) != 0) {
+        json_decref(target);
         json_decref(manifest);
         json_decref(installed);
         return -1;
     }
-    if (am_json_bool_default(installed, "autostart", 0))
-        am_service_start(ctx, id, 0, err);
-    json_object_set_new(installed, "state", json_string("running"));
-    am_installed_save(ctx, id, installed, NULL);
     am_job_update(ctx, jobid, "committed", "committed", 1.0, 0, NULL, NULL, NULL);
     am_audit(ctx, "addon.rollback", json_pack("{s:s,s:s}", "id", id,
                                               "version", previous));
+    json_decref(target);
     json_decref(manifest);
     json_decref(installed);
     return 0;

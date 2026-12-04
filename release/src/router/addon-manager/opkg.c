@@ -491,7 +491,7 @@ int am_ipk_file_list(am_ctx *ctx, const char *ipk, json_t **files, am_error *err
                          "PAX/GNU extended tar headers are not supported in .ipk inspection");
             return -1;
         }
-        if (type == '0' || type == '\0') {
+        if (type == '0' || type == '\0' || type == '1' || type == '2') {
             json_array_append_new(arr, json_string(path));
         }
         if (gzseek(gz, (z_off_t)((size + 511) & ~511ULL), SEEK_CUR) < 0)
@@ -501,6 +501,39 @@ int am_ipk_file_list(am_ctx *ctx, const char *ipk, json_t **files, am_error *err
     unlink(tmp);
     *files = arr;
     (void)st;
+    return 0;
+}
+
+static int ipk_path_has_init_script(const char *path, int *is_init)
+{
+    char tmp[AM_MAX_PATH];
+    char *parts[64];
+    char *p, *save = NULL;
+    int n = 0;
+
+    if (is_init)
+        *is_init = 0;
+    if (!path || !*path || path[0] == '/' || strlen(path) >= sizeof(tmp))
+        return -1;
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    p = strtok_r(tmp, "/", &save);
+    while (p) {
+        if (!strcmp(p, ".")) {
+            /* Normalize away "." components. */
+        } else if (!strcmp(p, "..")) {
+            if (n == 0)
+                return -1;
+            n--;
+        } else {
+            if (n >= (int)(sizeof(parts) / sizeof(parts[0])))
+                return -1;
+            parts[n++] = p;
+        }
+        p = strtok_r(NULL, "/", &save);
+    }
+    if (n >= 4 && !strcmp(parts[0], "opt") && !strcmp(parts[1], "etc") &&
+        !strcmp(parts[2], "init.d") && parts[3][0] == 'S' && is_init)
+        *is_init = 1;
     return 0;
 }
 
@@ -514,9 +547,13 @@ int am_ipk_has_init_scripts(am_ctx *ctx, const char *ipk, am_error *err)
         return -1;
     for (i = 0; i < json_array_size(files); i++) {
         const char *f = json_string_value(json_array_get(files, i));
-        if (f && (strstr(f, "/opt/etc/init.d/S") ||
-                  !strncmp(f, "opt/etc/init.d/S", 16) ||
-                  !strncmp(f, "./opt/etc/init.d/S", 18)))
+        int is_init = 0;
+        if (ipk_path_has_init_script(f, &is_init) != 0) {
+            json_decref(files);
+            am_error_set(err, E_INVALID, "Raw .ipk contains an unsafe path");
+            return -1;
+        }
+        if (is_init)
             found = 1;
     }
     json_decref(files);

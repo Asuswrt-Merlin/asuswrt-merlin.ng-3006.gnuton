@@ -153,6 +153,14 @@ HTTP status mapping:
 
 ### 2.1 Field conventions
 
+- `install`/`update` consent must include non-empty `permissions_hash` and
+  `manifest_hash` from the signed catalog detail response; the manager rejects
+  empty, stale, or mismatched values. High-risk/step-up versions also require
+  typed `ALLOW` and reauth.
+- Revocation actions are policy, not hints: every listed version is blocked
+  for install, update, and rollback; `warn` allows an already-installed service
+  to keep running, while `stop_and_block` blocks start/restart as well.
+  Multiple matching entries use the strongest action.
 - `settings.set`: `{"op":"settings.set","settings":{...},"reauth_token":"..."}`.
   `allow_wan_exposure:true` requires a valid reauth token; advanced mode enable
   also requires reauth.

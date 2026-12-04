@@ -1200,17 +1200,24 @@ static void test_revocation(void)
     store_revocation("8.8.8", 2, "low", "warn", ts, exp);
     am_error_clear(&err);
     CHECK(am_revocation_check_for(&g_ctx, "test.addon", "8.8.8",
-                                  AM_REVOCATION_INSTALL, NULL, 0, &err) == 0);
+                                  AM_REVOCATION_INSTALL, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+    am_error_clear(&err);
     CHECK(am_revocation_check_for(&g_ctx, "test.addon", "8.8.8",
-                                  AM_REVOCATION_UPDATE, NULL, 0, &err) == 0);
+                                  AM_REVOCATION_UPDATE, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+    am_error_clear(&err);
     CHECK(am_revocation_check_for(&g_ctx, "test.addon", "8.8.8",
                                   AM_REVOCATION_START, NULL, 0, &err) == 0);
-    CHECK(am_revocation_check(&g_ctx, "test.addon", "8.8.8", NULL, 0, &err) == 0);
+    CHECK(am_revocation_check(&g_ctx, "test.addon", "8.8.8", NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
 
     store_revocation("7.7.7", 3, "high", "block_update", ts, exp);
     am_error_clear(&err);
     CHECK(am_revocation_check_for(&g_ctx, "test.addon", "7.7.7",
-                                  AM_REVOCATION_INSTALL, NULL, 0, &err) == 0);
+                                  AM_REVOCATION_INSTALL, NULL, 0, &err) != 0);
+    CHECK(!strcmp(err.code, E_REVOKED));
+    am_error_clear(&err);
     CHECK(am_revocation_check_for(&g_ctx, "test.addon", "7.7.7",
                                   AM_REVOCATION_UPDATE, NULL, 0, &err) != 0);
     CHECK(!strcmp(err.code, E_REVOKED));
@@ -1298,7 +1305,14 @@ static int make_ipk(const char *path, int forbidden)
     gz = gzopen(tar, "wb");
     if (!gz)
         return -1;
-    if (forbidden)
+    if (forbidden == 2)
+        tar_add(gz, "opt//etc/init.d/S99evil", 0755, "#!/bin/sh\n", '0', NULL);
+    else if (forbidden == 3)
+        tar_add(gz, "opt/etc/init.d/./S99evil", 0755, "#!/bin/sh\n", '0', NULL);
+    else if (forbidden == 4)
+        tar_add(gz, "opt/etc/init.d/S99evil", 0777, NULL, '2',
+                "/opt/lib/libnano.so");
+    else if (forbidden)
         tar_add(gz, "opt/etc/init.d/S99evil", 0755, "#!/bin/sh\n", '0', NULL);
     else
         tar_add(gz, "opt/lib/libnano.so", 0644, "nano", '0', NULL);
@@ -1382,7 +1396,9 @@ static void test_settings_reauth(void)
 
 static void test_raw_external(void)
 {
-    char good[AM_MAX_PATH], bad[AM_MAX_PATH], sha[65], statuspath[AM_MAX_PATH];
+    char good[AM_MAX_PATH], bad[AM_MAX_PATH], bypass[AM_MAX_PATH];
+    char dotpath[AM_MAX_PATH], linkpath[AM_MAX_PATH], sha[65];
+    char statuspath[AM_MAX_PATH];
     char infodir[AM_MAX_PATH], infolist[AM_MAX_PATH];
     unsigned char raw[32];
     am_error err;
@@ -1390,10 +1406,22 @@ static void test_raw_external(void)
 
     join(good, sizeof(good), g_root, "raw-good.ipk");
     join(bad, sizeof(bad), g_root, "raw-bad.ipk");
+    join(bypass, sizeof(bypass), g_root, "raw-bypass.ipk");
+    join(dotpath, sizeof(dotpath), g_root, "raw-dotpath.ipk");
+    join(linkpath, sizeof(linkpath), g_root, "raw-linkpath.ipk");
     snprintf(g_ctx.settings.opkg_lock, sizeof(g_ctx.settings.opkg_lock),
              "%s/opkg.lock", g_root);
     CHECK(make_ipk(good, 0) == 0);
     CHECK(make_ipk(bad, 1) == 0);
+    CHECK(make_ipk(bypass, 2) == 0);
+    CHECK(make_ipk(dotpath, 3) == 0);
+    CHECK(make_ipk(linkpath, 4) == 0);
+    am_error_clear(&err);
+    CHECK(am_ipk_has_init_scripts(&g_ctx, bypass, &err) == 1);
+    am_error_clear(&err);
+    CHECK(am_ipk_has_init_scripts(&g_ctx, dotpath, &err) == 1);
+    am_error_clear(&err);
+    CHECK(am_ipk_has_init_scripts(&g_ctx, linkpath, &err) == 1);
     am_sha256_file(good, raw, NULL, &err);
     am_sha256_hex(raw, sha);
     {

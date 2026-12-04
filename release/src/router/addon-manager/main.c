@@ -70,6 +70,73 @@ static int stage_file(am_ctx *ctx, const char *src, const char *dst, mode_t mode
     return 0;
 }
 
+static int attach_consent_hashes(am_ctx *ctx, json_t *request, am_error *err)
+{
+    json_t *consent = json_object_get(request, "consent");
+    const char *id = am_json_str(request, "id");
+    const char *version = am_json_str(request, "version");
+    json_t *query;
+    json_t *response;
+    json_t *data;
+    json_t *error;
+    const char *ph;
+    const char *mh;
+    am_error local;
+
+    if (json_is_object(consent) &&
+        am_json_str(consent, "permissions_hash") &&
+        am_json_str(consent, "manifest_hash"))
+        return 0;
+    if (!id || !*id) {
+        am_error_set(err, E_INVALID, "Install consent needs an add-on id");
+        return -1;
+    }
+    query = json_pack("{s:s,s:s}", "op", "catalog.get", "id", id);
+    if (!query) {
+        am_error_set(err, E_IO, "Out of memory");
+        return -1;
+    }
+    if (version && *version)
+        json_object_set_new(query, "version", json_string(version));
+    am_error_clear(&local);
+    response = am_client_request(ctx->socket_path, query, &local);
+    json_decref(query);
+    if (!response) {
+        am_error_set(err, local.set ? local.code : E_UNAVAILABLE, "%s",
+                     local.set ? local.message : "Cannot read catalog consent");
+        return -1;
+    }
+    if (!am_json_bool_default(response, "ok", 0)) {
+        error = json_object_get(response, "error");
+        am_error_set(err, am_json_str(error, "code") ? am_json_str(error, "code") : E_INVALID,
+                     "%s", am_json_str(error, "message") ?
+                           am_json_str(error, "message") : "Catalog consent lookup failed");
+        json_decref(response);
+        return -1;
+    }
+    data = json_object_get(response, "data");
+    ph = am_json_str(data, "permissions_hash");
+    mh = am_json_str(data, "manifest_hash");
+    if (!ph || !*ph || !mh || !*mh) {
+        json_decref(response);
+        am_error_set(err, E_INVALID, "Catalog version has no consent hashes");
+        return -1;
+    }
+    if (!json_is_object(consent)) {
+        consent = json_object();
+        if (!consent) {
+            json_decref(response);
+            am_error_set(err, E_IO, "Out of memory");
+            return -1;
+        }
+        json_object_set_new(request, "consent", consent);
+    }
+    json_object_set_new(consent, "permissions_hash", json_string(ph));
+    json_object_set_new(consent, "manifest_hash", json_string(mh));
+    json_decref(response);
+    return 0;
+}
+
 static int run_cli(am_ctx *ctx, int argc, char **argv)
 {
     const char *op = NULL;
@@ -316,6 +383,15 @@ static int run_cli(am_ctx *ctx, int argc, char **argv)
         json_object_set_new(request, "settings", settings);
     }
 
+    if (!json_arg && (!strcmp(op, "install") || !strcmp(op, "update"))) {
+        if (attach_consent_hashes(ctx, request, &err) != 0) {
+            fprintf(stderr, "addon-manager: %s: %s\n",
+                    err.set ? err.code : E_UNAVAILABLE,
+                    err.set ? err.message : "Cannot prepare install consent");
+            json_decref(request);
+            return 1;
+        }
+    }
     response = am_client_request(ctx->socket_path, request, &err);
     json_decref(request);
     if (!response) {

@@ -235,13 +235,15 @@ GT-BE98/RT-BE58U-class device with a disposable ext4 USB drive.
 The v1 vertical slice is implemented on `feat/addons-software-center`:
 
 - signed catalog validation/signing tooling and C verification;
-- addon-manager daemon/CLI with state, journal, recovery, manifests, curated
+- addon-manager daemon/CLI with state, journal, recovery, manifests,
+  per-version installed snapshots for metadata-correct rollback, curated
   install/update/remove/rollback, raw Entware mode, external management,
   pause/resume, reset, diagnostics, and reauth;
 - root-only Unix socket and guarded HTTP adapter;
 - native five-tab WebUI for default and ROG;
-- storage/ownership gate, post-mount/stop hooks, firewall/NAT reapply, and DNS
-  include ordering;
+- storage/ownership gate, post-mount/stop hooks, firewall/NAT reapply, DNS
+  include ordering, ownership enforcement and reload, and revocation action
+  policy with rollback blocking;
 - host, ASan, cross-language catalog, static WebUI, contract, and rc tests
   (237 Python tests plus the C host/ASan suite).
 
