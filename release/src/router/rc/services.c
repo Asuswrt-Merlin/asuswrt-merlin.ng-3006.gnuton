@@ -13501,8 +13501,9 @@ start_services(void)
 	if (access(ADDON_MANAGER_BIN, X_OK) == 0 &&
 	    system("pidof addon-managerd >/dev/null 2>&1") != 0) {
 		char cmd[PATH_MAX];
-		snprintf(cmd, sizeof(cmd), "%sd --daemon >/dev/null 2>&1 &",
-			 ADDON_MANAGER_BIN);
+		snprintf(cmd, sizeof(cmd),
+			 "ADDON_MANAGER_MODEL='%s' %sd --daemon >/dev/null 2>&1 &",
+			 nvram_safe_get("productid"), ADDON_MANAGER_BIN);
 		if (system(cmd) != 0)
 			logmessage("addons", "failed to start addon-managerd");
 	}

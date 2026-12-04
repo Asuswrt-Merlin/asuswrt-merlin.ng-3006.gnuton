@@ -154,7 +154,36 @@ static int consent_ok(am_ctx *ctx, json_t *request, json_t *ver, am_error *err)
     json_t *consent = json_object_get(request, "consent");
     const char *token = am_json_str(request, "reauth_token");
     if (json_is_object(consent) && json_is_true(json_object_get(consent, "accepted"))) {
+        const char *ph = am_json_str(consent, "permissions_hash");
+        const char *mh = am_json_str(consent, "manifest_hash");
+        const char *typed = am_json_str(consent, "typed");
+        if (ph && *ph) {
+            char expected[65];
+            json_t *perms = json_object_get(ver, "permissions");
+            if (!perms)
+                perms = json_array();
+            if (am_json_sha256_hex(perms, expected, err) != 0)
+                return 0;
+            if (strcmp(ph, expected)) {
+                am_error_set(err, E_PERMISSION,
+                             "Permissions changed since review; reload consent");
+                return 0;
+            }
+        }
+        if (mh && *mh) {
+            const char *sha = am_json_str(ver, "sha256");
+            if (!sha || strcmp(mh, sha)) {
+                am_error_set(err, E_PERMISSION,
+                             "Artifact changed since review; reload consent");
+                return 0;
+            }
+        }
         if (needs_step_up(ver)) {
+            if (!typed || strcmp(typed, "ALLOW")) {
+                am_error_set(err, E_PERMISSION,
+                             "High-risk install requires typed ALLOW consent");
+                return 0;
+            }
             if (!token || am_reauth_verify(ctx, token, "addons", err) != 0)
                 return 0;
         }
@@ -311,6 +340,22 @@ static int rollback_install(am_ctx *ctx, json_t *job, const char *id,
     return 0;
 }
 
+static int job_is_cancelled(am_ctx *ctx, const char *jobid)
+{
+    am_error err;
+    json_t *job;
+    const char *state;
+    int cancelled = 0;
+    am_error_clear(&err);
+    job = am_job_load(ctx, jobid, &err);
+    if (!job)
+        return 0;
+    state = am_json_str(job, "state");
+    cancelled = state && !strcmp(state, "cancelled");
+    json_decref(job);
+    return cancelled;
+}
+
 static int lifecycle_install_common(am_ctx *ctx, json_t *job, int is_update,
                                     am_error *err)
 {
@@ -444,6 +489,10 @@ static int lifecycle_install_common(am_ctx *ctx, json_t *job, int is_update,
         am_error_set(err, E_CONFLICT, "Release directory already exists");
         goto done;
     }
+    if (job_is_cancelled(ctx, jobid)) {
+        am_error_set(err, E_INTERRUPTED, "Job cancelled before apply");
+        goto done;
+    }
     manifest = am_manifest_build(staging, id, am_json_str(ver, "version"), err);
     if (!manifest)
         goto done;
@@ -483,6 +532,10 @@ static int lifecycle_install_common(am_ctx *ctx, json_t *job, int is_update,
             json_object_set_new(installed, "previous_version", json_string(pv));
         if (ps)
             json_object_set_new(installed, "previous_state", json_string(ps));
+    }
+    if (job_is_cancelled(ctx, jobid)) {
+        am_error_set(err, E_INTERRUPTED, "Job cancelled before commit");
+        goto done;
     }
     if (switch_current(ctx, id, am_json_str(ver, "version"), err) != 0)
         goto done;
@@ -629,10 +682,14 @@ int am_lifecycle_remove(am_ctx *ctx, json_t *job, am_error *err)
         am_error_clear(err);
     }
     am_service_stop(ctx, id, err);
-    am_error_clear(err);
+    if (err && err->set)
+        goto cleanup_failed;
     am_firewall_remove(ctx, id, err);
-    am_error_clear(err);
+    if (err && err->set)
+        goto cleanup_failed;
     am_dns_remove(ctx, id, err);
+    if (err && err->set)
+        goto cleanup_failed;
     am_error_clear(err);
     snprintf(link, sizeof(link), "%s/current/%s", ctx->storage_root, id);
     unlink(link);
@@ -664,6 +721,16 @@ int am_lifecycle_remove(am_ctx *ctx, json_t *job, am_error *err)
     am_audit(ctx, "addon.remove", json_pack("{s:s,s:b,s:b}", "id", id,
                                             "keep_data", !purge, "purged", purge));
     return 0;
+
+cleanup_failed:
+    if (!err || !err->set)
+        am_error_set(err, E_IO, "Service/firewall/DNS cleanup failed");
+    json_object_set_new(installed, "state", json_string("cleanup_failed"));
+    am_installed_save(ctx, id, installed, NULL);
+    am_job_update(ctx, jobid, "failed", "cleanup_failed", 1.0, 0,
+                  err->code, err->message, NULL);
+    json_decref(installed);
+    return -1;
 }
 
 int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
@@ -1101,6 +1168,13 @@ json_t *am_api_updates(am_ctx *ctx, am_error *err)
                 continue;
             if (!am_version_compatible(ctx, v, NULL, 0))
                 continue;
+            {
+                am_error rev;
+                am_error_clear(&rev);
+                if (am_revocation_check(ctx, id, vv, NULL, 0, &rev) != 0 &&
+                    !strcmp(rev.code, E_REVOKED))
+                    continue;
+            }
             if (!best || strcmp(vv, am_json_str(best, "version")) > 0)
                 best = v;
         }
@@ -1211,7 +1285,18 @@ static int storage_identity_ok(am_ctx *ctx, char *why, size_t whylen)
 static json_t *gate_result(am_ctx *ctx, json_t *request)
 {
     char why[256];
-    int ready = am_storage_mount_ready(ctx, why, sizeof(why));
+    const char *mount = am_json_str(request, "mount");
+    struct stat mst;
+    int ready;
+    /*
+     * First boot: the manager root may not exist yet.  Create it only after
+     * the announced mount is a real directory; request_mount_ok below still
+     * verifies that the root resolves under that mount.
+     */
+    if (!am_path_exists(ctx->storage_root) && mount && *mount &&
+        stat(mount, &mst) == 0 && S_ISDIR(mst.st_mode))
+        am_mkdir_p(ctx->storage_root, 0755);
+    ready = am_storage_mount_ready(ctx, why, sizeof(why));
     if (ready && !request_mount_ok(ctx, request, why, sizeof(why)))
         ready = 0;
     json_t *out = json_pack("{s:b,s:s,s:s}", "allow", ready ? 1 : 0,
@@ -2029,8 +2114,21 @@ static json_t *raw_install(am_ctx *ctx, json_t *request, int update,
     }
     {
         struct stat st;
+        unsigned char digest[32];
+        char actual[65];
         if (stat(p, &st) != 0)
             memset(&st, 0, sizeof(st));
+        if (am_sha256_file(p, digest, NULL, err) != 0) {
+            free(p);
+            return NULL;
+        }
+        am_sha256_hex(digest, actual);
+        if (strcmp(actual, sha)) {
+            free(p);
+            am_error_set(err, E_HASH,
+                         "Raw .ipk SHA-256 does not match the requested hash");
+            return NULL;
+        }
         if (am_opkg_install_local(ctx, p, err) != 0) {
             free(p);
             return NULL;
@@ -2425,11 +2523,14 @@ json_t *am_api_execute(am_ctx *ctx, json_t *request, am_error *err)
         return json_pack("{s:o}", "settings", am_settings_doc(ctx));
     if (!strcmp(op, "settings.set")) {
         json_t *settings = json_object_get(request, "settings");
+        am_settings saved = ctx->settings;
         int safe = am_json_bool_default(settings, "safe_mode", -1);
         if (safe < 0)
             safe = am_json_bool_default(request, "safe_mode", -1);
-        if (am_settings_set(ctx, request, err) != 0)
+        if (am_settings_set(ctx, request, err) != 0) {
+            ctx->settings = saved;
             return NULL;
+        }
         if (safe == 1)
             pause_all(ctx, err);
         else if (safe == 0)
@@ -2468,12 +2569,14 @@ json_t *am_api_execute(am_ctx *ctx, json_t *request, am_error *err)
         return entware_operation(ctx, op, request, err);
     if (!strcmp(op, "advanced.enable") || !strcmp(op, "advanced.disable")) {
         json_t *tmp;
+        am_settings saved = ctx->settings;
         if (!strcmp(op, "advanced.enable") &&
             reauth_required(ctx, request, "addons", err) != 0)
             return NULL;
         tmp = json_pack("{s:b}", "advanced",
                         !strcmp(op, "advanced.enable"));
         if (am_settings_set(ctx, tmp, err) != 0) {
+            ctx->settings = saved;
             json_decref(tmp);
             return NULL;
         }

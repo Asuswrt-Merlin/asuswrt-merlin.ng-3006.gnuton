@@ -48,21 +48,80 @@ static char *archived_manifest_path(am_ctx *ctx, const char *id, const char *ver
     return strdup(path);
 }
 
+static pid_t read_pidfile(am_ctx *ctx, const char *id);
+static int process_alive(pid_t pid);
+
 int am_service_write_pidfile(am_ctx *ctx, const char *id, pid_t pid, am_error *err)
 {
     char *path = pid_path(ctx, id);
-    char buf[32];
+    char buf[64];
+    unsigned long long start = 0;
     int rc;
+    char statpath[64];
+    FILE *fp;
     if (!path) {
         am_error_set(err, E_INVALID, "Invalid add-on id");
         return -1;
     }
-    snprintf(buf, sizeof(buf), "%ld\n", (long)pid);
+    snprintf(statpath, sizeof(statpath), "/proc/%ld/stat", (long)pid);
+    fp = fopen(statpath, "r");
+    if (fp) {
+        char line[1024];
+        if (fgets(line, sizeof(line), fp)) {
+            char *p = strrchr(line, ')');
+            if (p) {
+                char *tok, *save = NULL;
+                int field = 3;
+                p++;
+                tok = strtok_r(p, " ", &save);
+                while (tok) {
+                    if (field == 22) {
+                        start = strtoull(tok, NULL, 10);
+                        break;
+                    }
+                    field++;
+                    tok = strtok_r(NULL, " ", &save);
+                }
+            }
+        }
+        fclose(fp);
+    }
+    snprintf(buf, sizeof(buf), "%ld %llu\n", (long)pid, start);
     rc = am_write_file_atomic(path, buf, strlen(buf), 0644);
     free(path);
     if (rc != 0)
         am_error_set(err, E_IO, "Cannot write service PID file");
     return rc;
+}
+
+static unsigned long long proc_starttime(pid_t pid)
+{
+    char path[64], line[1024];
+    FILE *fp;
+    unsigned long long start = 0;
+    snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
+    fp = fopen(path, "r");
+    if (!fp)
+        return 0;
+    if (fgets(line, sizeof(line), fp)) {
+        char *p = strrchr(line, ')');
+        if (p) {
+            char *tok, *save = NULL;
+            int field = 3;
+            p++;
+            tok = strtok_r(p, " ", &save);
+            while (tok) {
+                if (field == 22) {
+                    start = strtoull(tok, NULL, 10);
+                    break;
+                }
+                field++;
+                tok = strtok_r(NULL, " ", &save);
+            }
+        }
+    }
+    fclose(fp);
+    return start;
 }
 
 static pid_t read_pidfile(am_ctx *ctx, const char *id)
@@ -71,10 +130,17 @@ static pid_t read_pidfile(am_ctx *ctx, const char *id)
     char *buf = NULL;
     size_t len = 0;
     pid_t pid = 0;
+    unsigned long long stored = 0;
+    long pid_long = 0;
     if (!path)
         return 0;
     if (am_read_file(path, &buf, &len, 64) == 0) {
-        pid = (pid_t)strtol(buf, NULL, 10);
+        if (sscanf(buf, "%ld %llu", &pid_long, &stored) >= 1 && pid_long > 0) {
+            pid = (pid_t)pid_long;
+            if (!process_alive(pid) || !stored ||
+                stored != proc_starttime(pid))
+                pid = 0;
+        }
         free(buf);
     }
     free(path);
@@ -204,6 +270,38 @@ static int uid_for_id(const char *id)
     return 10000 + (int)(v % 50000);
 }
 
+static int chown_tree(const char *path, uid_t uid, gid_t gid)
+{
+    struct stat st;
+    DIR *dir;
+    struct dirent *de;
+
+    if (lstat(path, &st) != 0)
+        return -1;
+    if (S_ISLNK(st.st_mode)) {
+        lchown(path, uid, gid);
+        return 0;
+    }
+    if (chown(path, uid, gid) != 0)
+        return -1;
+    if (!S_ISDIR(st.st_mode))
+        return 0;
+    dir = opendir(path);
+    if (!dir)
+        return -1;
+    while ((de = readdir(dir)) != NULL) {
+        char child[AM_MAX_PATH];
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
+            continue;
+        if (snprintf(child, sizeof(child), "%s/%s", path, de->d_name) >=
+            (int)sizeof(child))
+            continue;
+        chown_tree(child, uid, gid);
+    }
+    closedir(dir);
+    return 0;
+}
+
 static int spawn_service(am_ctx *ctx, json_t *installed, int *pidout,
                          am_error *err)
 {
@@ -240,6 +338,15 @@ static int spawn_service(am_ctx *ctx, json_t *installed, int *pidout,
     snprintf(config, sizeof(config), "%s/config", data);
     am_mkdir_p(data, 0750);
     am_mkdir_p(config, 0750);
+    if (!strcmp(user, "addon")) {
+        uid = uid_for_id(id);
+        if (chown_tree(data, (uid_t)uid, (gid_t)uid) != 0) {
+            free(release);
+            am_error_set(err, E_PERMISSION,
+                         "Cannot give the service ownership of its data directory");
+            return -1;
+        }
+    }
     if (strstr(exec_rel, "{{")) {
         free(release);
         am_error_set(err, E_INVALID, "Service exec may not contain placeholders");
@@ -526,6 +633,17 @@ int am_service_start(am_ctx *ctx, const char *id, int from_autostart, am_error *
         json_decref(installed);
         am_error_set(err, E_PERMISSION, "Add-on needs review before start");
         return -1;
+    }
+    {
+        am_error rev;
+        am_error_clear(&rev);
+        if (am_revocation_check(ctx, id, am_json_str(installed, "version"),
+                                NULL, 0, &rev) != 0 &&
+            !strcmp(rev.code, E_REVOKED)) {
+            json_decref(installed);
+            am_error_set(err, E_REVOKED, "Add-on version is revoked");
+            return -1;
+        }
     }
     existing = read_pidfile(ctx, id);
     if (process_alive(existing)) {

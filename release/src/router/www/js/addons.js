@@ -2283,8 +2283,8 @@ var DICT = {
 		addon.source = addonRaw.source || versionRaw.source || addon.source || "";
 		addon.license = addonRaw.license || versionRaw.license || addon.license || "";
 		addon.requires_step_up = versionRaw.requires_step_up === true || consentNeedsStepUp(addon.permissions);
-		addon.permissions_hash = String(versionRaw.permissions_hash || addonRaw.permissions_hash || addon.permissions_hash || "");
-		addon.manifest_hash = String(versionRaw.manifest_hash || addonRaw.manifest_hash || addon.manifest_hash || "");
+		addon.permissions_hash = String(raw.permissions_hash || versionRaw.permissions_hash || addonRaw.permissions_hash || addon.permissions_hash || "");
+		addon.manifest_hash = String(raw.manifest_hash || versionRaw.manifest_hash || addonRaw.manifest_hash || addon.manifest_hash || "");
 		addon.compatible = raw.compatible !== false && versionRaw.compatible !== false && addonRaw.compatible !== false;
 		addon.revoked = raw.revoked === true || versionRaw.revoked === true || addonRaw.revoked === true;
 		addon.installed = raw.installed === true || addonRaw.installed === true;
@@ -2453,7 +2453,8 @@ var DICT = {
 			},
 			candidates: (Array.isArray(candidates) ? candidates : []).map(normalizeEntwareCandidate),
 			downloadmaster: dm === true,
-			indicators: Array.isArray(indicators) ? indicators : []
+			indicators: Array.isArray(indicators) ? indicators : [],
+			bootstrap: raw.bootstrap && typeof raw.bootstrap === "object" ? raw.bootstrap : {}
 		};
 	}
 
@@ -5159,15 +5160,11 @@ var DICT = {
 							announce(t("Addons_Typed_Mismatch", "The confirmation phrase didn't match."));
 							return;
 						}
-						doReauth(password.value, function () {
+						doReauth(password.value, function (token) {
 							password.value = "";
-							/*
-							 * api-contract.md does not define consent/reauth_token for
-							 * settings.set, and the v1 adapter rejects extra fields.
-							 * The typed ALLOW and password confirmation stay local.
-							 */
 							submitOperation("settings.set", {
-								settings: { allow_wan_exposure: true }
+								settings: { allow_wan_exposure: true },
+								reauth_token: token
 							}, { onSuccess: function () { loadPage(true); } });
 						}, function (error) {
 							password.value = "";
@@ -5487,7 +5484,7 @@ var DICT = {
 		} else if (safeStep === "verify") {
 			append(wrap, section(t("Addons_Verify_Bootstrap", "Verify bootstrap"), [
 				paragraph(t("Addons_Verify_Bootstrap_Text", "The manager verifies the signed bootstrap, architecture, size, and free space before writing. It never pipes a remote installer to a shell.")),
-				paragraph(t("Addons_Bootstrap_No_Metadata", "This build's API contract doesn't expose bootstrap metadata to the browser, so the manager performs the verification server-side."), "addons-muted")
+				paragraph(ew.bootstrap && ew.bootstrap.staged ? t("Addons_Bootstrap_Staged", "A signed bootstrap is staged; the manager verifies it server-side.") : t("Addons_Bootstrap_No_Metadata", "No signed bootstrap is staged in this build; the manager may download it from its configured source or return a precise error."), "addons-muted")
 			]));
 			var gate = canMutate();
 			append(wrap, buttonRow([

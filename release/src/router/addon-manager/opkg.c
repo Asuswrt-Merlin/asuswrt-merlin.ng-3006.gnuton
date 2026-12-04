@@ -482,6 +482,15 @@ int am_ipk_file_list(am_ctx *ctx, const char *ipk, json_t **files, am_error *err
         snprintf(path, sizeof(path), "%.100s", hdr);
         type = hdr[156];
         size = strtoull(hdr + 124, NULL, 8);
+        if (hdr[345] != '\0' || type == 'x' || type == 'g' ||
+            type == 'L' || type == 'K') {
+            json_decref(arr);
+            gzclose(gz);
+            unlink(tmp);
+            am_error_set(err, E_UNSUPPORTED,
+                         "PAX/GNU extended tar headers are not supported in .ipk inspection");
+            return -1;
+        }
         if (type == '0' || type == '\0') {
             json_array_append_new(arr, json_string(path));
         }

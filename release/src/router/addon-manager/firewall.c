@@ -100,23 +100,28 @@ static int run_rule(am_ctx *ctx, const char *binary, char *const argv[],
     return 0;
 }
 
-static int rule_exists(am_ctx *ctx, const char *bin, char *const argv[],
+static int rule_exists(am_ctx *ctx, const char *bin, const char *table,
+                       const char *chain, const char *target,
                        int *exists, am_error *err)
 {
     pid_t pid;
     int status;
-    char *check[24];
-    int i, argc = 0;
+    char *check[12];
+    int argc = 0;
 
     *exists = 0;
     if (ctx->settings.dry_run)
         return 0;
-    /* argv is [bin, "-w", "-A", chain, ...]; probe with -C instead. */
     check[argc++] = (char *)bin;
+    if (table && *table) {
+        check[argc++] = "-t";
+        check[argc++] = (char *)table;
+    }
     check[argc++] = "-w";
     check[argc++] = "-C";
-    for (i = 3; argv[i] && argc < 22; i++)
-        check[argc++] = argv[i];
+    check[argc++] = (char *)chain;
+    check[argc++] = "-j";
+    check[argc++] = (char *)target;
     check[argc] = NULL;
     pid = fork();
     if (pid < 0) {
@@ -145,15 +150,20 @@ static int append_argv(char **argv, int *argc, const char *s)
     return 0;
 }
 
-static int ensure_chain(am_ctx *ctx, const char *bin, const char *chain,
-                        am_error *err)
+static int ensure_chain(am_ctx *ctx, const char *bin, const char *table,
+                        const char *chain, am_error *err)
 {
-    char *argv[6];
-    argv[0] = (char *)bin;
-    argv[1] = "-w";
-    argv[2] = "-N";
-    argv[3] = (char *)chain;
-    argv[4] = NULL;
+    char *argv[8];
+    int argc = 0;
+    argv[argc++] = (char *)bin;
+    if (table && *table) {
+        argv[argc++] = "-t";
+        argv[argc++] = (char *)table;
+    }
+    argv[argc++] = "-w";
+    argv[argc++] = "-N";
+    argv[argc++] = (char *)chain;
+    argv[argc] = NULL;
     if (run_rule(ctx, bin, argv, err) != 0) {
         if (err && !strcmp(err->code, E_PERMISSION)) {
             am_error_clear(err);
@@ -164,24 +174,53 @@ static int ensure_chain(am_ctx *ctx, const char *bin, const char *chain,
     return 0;
 }
 
-static int jump_chain(am_ctx *ctx, const char *bin, const char *from,
-                      const char *chain, am_error *err)
+static int jump_chain(am_ctx *ctx, const char *bin, const char *table,
+                      const char *from, const char *chain, am_error *err)
 {
-    char *argv[8];
+    char *argv[12];
     int exists = 0;
+    int argc = 0;
 
-    argv[0] = (char *)bin;
-    argv[1] = "-w";
-    argv[2] = "-C";
-    argv[3] = (char *)from;
-    argv[4] = "-j";
-    argv[5] = (char *)chain;
-    argv[6] = NULL;
-    if (rule_exists(ctx, bin, argv, &exists, err) != 0)
+    if (rule_exists(ctx, bin, table, from, chain, &exists, err) != 0)
         return -1;
     if (exists)
         return 0;
-    argv[2] = "-A";
+    argv[argc++] = (char *)bin;
+    if (table && *table) {
+        argv[argc++] = "-t";
+        argv[argc++] = (char *)table;
+    }
+    argv[argc++] = "-w";
+    argv[argc++] = "-A";
+    argv[argc++] = (char *)from;
+    argv[argc++] = "-j";
+    argv[argc++] = (char *)chain;
+    argv[argc] = NULL;
+    return run_rule(ctx, bin, argv, err);
+}
+
+static int delete_jump(am_ctx *ctx, const char *bin, const char *table,
+                       const char *from, const char *chain, am_error *err)
+{
+    char *argv[12];
+    int exists = 0;
+    int argc = 0;
+
+    if (rule_exists(ctx, bin, table, from, chain, &exists, err) != 0)
+        return -1;
+    if (!exists)
+        return 0;
+    argv[argc++] = (char *)bin;
+    if (table && *table) {
+        argv[argc++] = "-t";
+        argv[argc++] = (char *)table;
+    }
+    argv[argc++] = "-w";
+    argv[argc++] = "-D";
+    argv[argc++] = (char *)from;
+    argv[argc++] = "-j";
+    argv[argc++] = (char *)chain;
+    argv[argc] = NULL;
     return run_rule(ctx, bin, argv, err);
 }
 
@@ -263,27 +302,40 @@ static int apply_one(am_ctx *ctx, const char *chain, json_t *rule,
             return -1;
         }
     }
-    bins[nbins++] = ctx->settings.iptables_bin;
-    if (!strcmp(family, "ipv6") || !strcmp(family, "both"))
+    if (!strcmp(family, "ipv6")) {
         bins[nbins++] = ctx->settings.ip6tables_bin;
-    if (!strcmp(family, "ipv6"))
-        bins[0] = ctx->settings.ip6tables_bin;
+    } else if (!strcmp(family, "ipv4")) {
+        bins[nbins++] = ctx->settings.iptables_bin;
+    } else {
+        bins[nbins++] = ctx->settings.iptables_bin;
+        bins[nbins++] = ctx->settings.ip6tables_bin;
+    }
     for (b = 0; b < nbins; b++) {
         char *argv[24];
         int argc = 0;
+        const char *table = !strcmp(op, "forward_port") ? "nat" : NULL;
         const char *from = !strcmp(op, "forward_port") ? "ADDONS_FORWARD" :
                                                           "ADDONS_INPUT";
-        if (!strcmp(family, "both") && b == 0)
-            from = !strcmp(op, "forward_port") ? "ADDONS_FORWARD" : "ADDONS_INPUT";
-        if (ensure_chain(ctx, bins[b], chain, err) != 0) {
+        if (ensure_chain(ctx, bins[b], NULL, "ADDONS_INPUT", err) != 0 ||
+            jump_chain(ctx, bins[b], NULL, "INPUT", "ADDONS_INPUT", err) != 0 ||
+            ensure_chain(ctx, bins[b], "nat", "ADDONS_FORWARD", err) != 0 ||
+            jump_chain(ctx, bins[b], "nat", "PREROUTING", "ADDONS_FORWARD", err) != 0) {
             rc = -1;
             break;
         }
-        if (jump_chain(ctx, bins[b], from, chain, err) != 0) {
+        if (ensure_chain(ctx, bins[b], table, chain, err) != 0) {
+            rc = -1;
+            break;
+        }
+        if (jump_chain(ctx, bins[b], table, from, chain, err) != 0) {
             rc = -1;
             break;
         }
         argv[argc++] = (char *)bins[b];
+        if (table && *table) {
+            argv[argc++] = "-t";
+            argv[argc++] = (char *)table;
+        }
         argv[argc++] = "-w";
         argv[argc++] = "-A";
         argv[argc++] = (char *)chain;
@@ -294,19 +346,11 @@ static int apply_one(am_ctx *ctx, const char *chain, json_t *rule,
             snprintf(lanbuf, sizeof(lanbuf), "%d", lan_port);
             append_argv(argv, &argc, "--dport");
             append_argv(argv, &argc, wanbuf);
-            if (!strcmp(op, "forward_port"))
-                append_argv(argv, &argc, "-j");
+            append_argv(argv, &argc, "-j");
             append_argv(argv, &argc, "DNAT");
             snprintf(dest, sizeof(dest), "%s:%s", host, lanbuf);
             append_argv(argv, &argc, "--to-destination");
             append_argv(argv, &argc, dest);
-            if (!ctx->settings.dry_run) {
-                /* NAT chain lives in the nat table on iptables. */
-                memmove(&argv[2], &argv[1], sizeof(argv[0]) * (size_t)(argc - 2));
-                argv[1] = "-t";
-                argv[2] = "nat";
-                argc++;
-            }
         } else {
             snprintf(portbuf, sizeof(portbuf), "%d", port);
             append_argv(argv, &argc, "--dport");
@@ -363,22 +407,42 @@ int am_firewall_apply(am_ctx *ctx, const char *id, json_t *firewall,
 int am_firewall_remove(am_ctx *ctx, const char *id, am_error *err)
 {
     char chain[32];
-    char *argv[8];
+    char *argv[10];
     const char *bins[2] = { ctx->settings.iptables_bin, ctx->settings.ip6tables_bin };
-    int b;
+    const char *tables[2] = { NULL, "nat" };
+    int b, t;
 
     chain_name(id, chain);
     for (b = 0; b < 2; b++) {
-        argv[0] = (char *)bins[b];
-        argv[1] = "-w";
-        argv[2] = "-F";
-        argv[3] = chain;
-        argv[4] = NULL;
-        if (run_rule(ctx, bins[b], argv, err) != 0)
+        for (t = 0; t < 2; t++) {
+            const char *table = tables[t];
+            const char *from = table ? "ADDONS_FORWARD" : "ADDONS_INPUT";
             am_error_clear(err);
-        argv[2] = "-X";
-        if (run_rule(ctx, bins[b], argv, err) != 0)
-            am_error_clear(err);
+            if (delete_jump(ctx, bins[b], table, from, chain, err) != 0)
+                return -1;
+            {
+                int argc = 0;
+                argv[argc++] = (char *)bins[b];
+                if (table) {
+                    argv[argc++] = "-t";
+                    argv[argc++] = (char *)table;
+                }
+                argv[argc++] = "-w";
+                argv[argc++] = "-F";
+                argv[argc++] = chain;
+                argv[argc] = NULL;
+                if (run_rule(ctx, bins[b], argv, err) != 0) {
+                    /* The chain may not exist in this table/family. */
+                    am_error_clear(err);
+                    continue;
+                }
+                argv[argc - 2] = "-X";
+                if (run_rule(ctx, bins[b], argv, err) != 0) {
+                    am_error_clear(err);
+                    continue;
+                }
+            }
+        }
     }
     am_audit(ctx, "firewall.remove", json_pack("{s:s,s:s}", "id", id, "chain", chain));
     return 0;

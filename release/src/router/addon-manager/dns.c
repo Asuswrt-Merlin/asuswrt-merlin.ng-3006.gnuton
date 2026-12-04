@@ -130,6 +130,45 @@ static int test_config(am_ctx *ctx, const char *path, am_error *err)
     return 0;
 }
 
+static int covered_by_ownership(const char *name, json_t *ownership)
+{
+    size_t i;
+    size_t namelen;
+    if (!name)
+        return 0;
+    namelen = strlen(name);
+    for (i = 0; json_is_array(ownership) && i < json_array_size(ownership); i++) {
+        const char *zone = json_string_value(json_array_get(ownership, i));
+        size_t n;
+        if (!zone || !*zone)
+            continue;
+        if (!strcasecmp(name, zone))
+            return 1;
+        n = strlen(zone);
+        if (namelen > n + 1 && name[namelen - n - 1] == '.' &&
+            !strcasecmp(name + namelen - n, zone))
+            return 1;
+    }
+    return 0;
+}
+
+static int reload_dnsmasq(void)
+{
+    pid_t pid = fork();
+    int status;
+    if (pid < 0)
+        return -1;
+    if (pid == 0) {
+        execlp("killall", "killall", "-HUP", "dnsmasq", (char *)NULL);
+        _exit(127);
+    }
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR)
+            return -1;
+    }
+    return (WIFEXITED(status) && WEXITSTATUS(status) == 0) ? 0 : -1;
+}
+
 int am_dns_apply(am_ctx *ctx, const char *id, json_t *dns, am_error *err)
 {
     static const char *const dns_keys[] = {
@@ -200,6 +239,11 @@ int am_dns_apply(am_ctx *ctx, const char *id, json_t *dns, am_error *err)
             am_error_set(err, E_INVALID, "DNS record name is outside private zones");
             goto done;
         }
+        if (!covered_by_ownership(name, ownership)) {
+            am_error_set(err, E_DNS_APPLY,
+                         "DNS record name is not covered by declared ownership");
+            goto done;
+        }
         if (ttl < 60 || ttl > 86400) {
             am_error_set(err, E_INVALID, "DNS TTL is out of range");
             goto done;
@@ -239,6 +283,11 @@ int am_dns_apply(am_ctx *ctx, const char *id, json_t *dns, am_error *err)
             am_error_set(err, E_INVALID, "DNS forwarder domain is invalid");
             goto done;
         }
+        if (!covered_by_ownership(domain, ownership)) {
+            am_error_set(err, E_DNS_APPLY,
+                         "DNS forwarder domain is not covered by declared ownership");
+            goto done;
+        }
         ups = json_object_get(f, "upstreams");
         if (!json_is_array(ups) || json_array_size(ups) < 1 ||
             json_array_size(ups) > 4) {
@@ -276,6 +325,11 @@ int am_dns_apply(am_ctx *ctx, const char *id, json_t *dns, am_error *err)
         goto fail;
     }
     am_fsync_dir(ctx->settings.dns_include_dir);
+    if (!ctx->host_test && !ctx->settings.dry_run && reload_dnsmasq() != 0) {
+        unlink(final);
+        am_error_set(err, E_DNS_APPLY, "dnsmasq reload failed");
+        goto fail;
+    }
     am_audit(ctx, "dns.apply", json_pack("{s:s,s:s}", "id", id, "file", final));
     return 0;
 

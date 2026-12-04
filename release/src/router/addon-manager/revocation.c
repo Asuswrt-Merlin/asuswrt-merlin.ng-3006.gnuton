@@ -312,10 +312,25 @@ int am_revocations_refresh(am_ctx *ctx, const char *line, const char *channel,
     snprintf(path, sizeof(path), "%s/incoming/%s-%s-revocations.json",
              ctx->state_root, line, channel);
     if (am_read_file(path, &buf, &len, 1024 * 1024) != 0) {
-        if (errno == ENOENT)
+        const char *url = getenv("ADDON_MANAGER_REVOCATIONS_URL");
+        if (errno == ENOENT && url && *url) {
+            am_error derr;
+            am_error_clear(&derr);
+            if (am_http_get_to_file(ctx, url, path, 1024 * 1024, &derr) != 0) {
+                am_error_set(err, derr.set ? derr.code : E_IO, "%s",
+                             derr.set ? derr.message : "Revocation download failed");
+                return -1;
+            }
+            if (am_read_file(path, &buf, &len, 1024 * 1024) != 0) {
+                am_error_set(err, E_IO, "Cannot read downloaded revocation feed");
+                return -1;
+            }
+        } else if (errno == ENOENT) {
             return 0; /* revocation refresh is optional */
-        am_error_set(err, E_IO, "Cannot read staged revocation feed");
-        return -1;
+        } else {
+            am_error_set(err, E_IO, "Cannot read staged revocation feed");
+            return -1;
+        }
     }
     if (am_revocations_verify_bytes(ctx, line, channel, buf, len, &doc, err) != 0) {
         free(buf);
