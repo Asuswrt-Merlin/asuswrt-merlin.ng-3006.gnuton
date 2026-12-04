@@ -1999,6 +1999,13 @@ config RTCONFIG_NOTIFICATION_CENTER
 	bool "Notification Center"
 	default y
 
+config RTCONFIG_ADDONS
+	bool "Add-ons Software Center"
+	default n
+	help
+	  Build the native Add-ons manager, CGI adapter, and WebUI.
+	  The runtime addons_enable switch and model allowlist still gate it.
+
 config RTCONFIG_PROTECTION_SERVER
 	bool "Security Protection Mechanism"
 	default y
