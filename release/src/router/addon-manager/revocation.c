@@ -313,6 +313,13 @@ int am_revocations_refresh(am_ctx *ctx, const char *line, const char *channel,
              ctx->state_root, line, channel);
     if (am_read_file(path, &buf, &len, 1024 * 1024) != 0) {
         const char *url = getenv("ADDON_MANAGER_REVOCATIONS_URL");
+        char default_url[256];
+        if ((!url || !*url) && !ctx->host_test) {
+            snprintf(default_url, sizeof(default_url),
+                     "https://catalog.asuswrt-merlin.net/addons/%s/%s/revocations.json",
+                     line, channel);
+            url = default_url;
+        }
         if (errno == ENOENT && url && *url) {
             am_error derr;
             am_error_clear(&derr);

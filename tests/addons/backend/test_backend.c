@@ -398,11 +398,22 @@ static int install_from_index(const char *version, const char *path,
         if (am_copy_file(artifact_file, dst, 0600) != 0)
             return -1;
     }
-    req = json_pack("{s:s,s:s,s:s,s:s,s:{s:b,s:s}}",
-                    "op", update ? "update" : "install",
-                    "id", "test.addon", "version", version,
-                    "idempotency_key", update ? "idem-update" : "idem-install",
-                    "consent", "accepted", 1, "typed", "ALLOW");
+    {
+        char phash[65];
+        json_t *empty = json_array();
+        am_error_clear(&err);
+        if (!empty || am_json_sha256_hex(empty, phash, &err) != 0) {
+            if (empty) json_decref(empty);
+            return -1;
+        }
+        json_decref(empty);
+        req = json_pack("{s:s,s:s,s:s,s:s,s:{s:b,s:s,s:s,s:s}}",
+                        "op", update ? "update" : "install",
+                        "id", "test.addon", "version", version,
+                        "idempotency_key", update ? "idem-update" : "idem-install",
+                        "consent", "accepted", 1, "typed", "ALLOW",
+                        "permissions_hash", phash, "manifest_hash", sha);
+    }
     if (!req)
         return -1;
     job = am_job_create(&g_ctx, update ? "update" : "install", req, &err);

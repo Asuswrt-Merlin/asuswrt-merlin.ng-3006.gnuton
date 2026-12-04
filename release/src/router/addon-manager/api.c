@@ -157,20 +157,32 @@ static int consent_ok(am_ctx *ctx, json_t *request, json_t *ver, am_error *err)
         const char *ph = am_json_str(consent, "permissions_hash");
         const char *mh = am_json_str(consent, "manifest_hash");
         const char *typed = am_json_str(consent, "typed");
-        if (ph && *ph) {
-            char expected[65];
-            json_t *perms = json_object_get(ver, "permissions");
-            if (!perms)
-                perms = json_array();
-            if (am_json_sha256_hex(perms, expected, err) != 0)
-                return 0;
-            if (strcmp(ph, expected)) {
-                am_error_set(err, E_PERMISSION,
-                             "Permissions changed since review; reload consent");
-                return 0;
-            }
+        char expected[65];
+        json_t *perms;
+        json_t *empty_perms = NULL;
+        if (!ph || !*ph || !mh || !*mh) {
+            am_error_set(err, E_PERMISSION,
+                         "Consent must include permissions_hash and manifest_hash");
+            return 0;
         }
-        if (mh && *mh) {
+        perms = json_object_get(ver, "permissions");
+        if (!perms) {
+            empty_perms = json_array();
+            perms = empty_perms;
+        }
+        if (am_json_sha256_hex(perms, expected, err) != 0) {
+            if (empty_perms)
+                json_decref(empty_perms);
+            return 0;
+        }
+        if (empty_perms)
+            json_decref(empty_perms);
+        if (strcmp(ph, expected)) {
+            am_error_set(err, E_PERMISSION,
+                         "Permissions changed since review; reload consent");
+            return 0;
+        }
+        {
             const char *sha = am_json_str(ver, "sha256");
             if (!sha || strcmp(mh, sha)) {
                 am_error_set(err, E_PERMISSION,
@@ -189,8 +201,6 @@ static int consent_ok(am_ctx *ctx, json_t *request, json_t *ver, am_error *err)
         }
         return 1;
     }
-    if (!consent && !needs_step_up(ver) && !json_object_get(ver, "permissions"))
-        return 1;
     am_error_set(err, E_PERMISSION, "Install consent is required");
     return 0;
 }
@@ -759,6 +769,10 @@ int am_lifecycle_rollback(am_ctx *ctx, json_t *job, am_error *err)
     if (!previous || !am_valid_version(previous)) {
         json_decref(installed);
         am_error_set(err, E_NOT_FOUND, "No rollback target is recorded");
+        return -1;
+    }
+    if (am_revocation_check(ctx, id, previous, NULL, 0, err) != 0) {
+        json_decref(installed);
         return -1;
     }
     snprintf(release, sizeof(release), "%s/releases/%s/%s", ctx->storage_root,
@@ -1384,6 +1398,12 @@ static json_t *storage_ready_operation(am_ctx *ctx, json_t *request, am_error *e
         !request_mount_ok(ctx, request, why, sizeof(why)) ||
         !storage_identity_ok(ctx, why, sizeof(why))) {
         am_error_set(err, E_STORAGE_OFFLINE, "%s", why);
+        json_decref(started);
+        json_decref(failed);
+        return NULL;
+    }
+    if (am_state_ensure(ctx) != 0) {
+        am_error_set(err, E_STORAGE, "Cannot initialize manager storage");
         json_decref(started);
         json_decref(failed);
         return NULL;

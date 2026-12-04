@@ -242,7 +242,8 @@ The v1 vertical slice is implemented on `feat/addons-software-center`:
 - native five-tab WebUI for default and ROG;
 - storage/ownership gate, post-mount/stop hooks, firewall/NAT reapply, and DNS
   include ordering;
-- host, ASan, cross-language catalog, static WebUI, contract, and rc tests.
+- host, ASan, cross-language catalog, static WebUI, contract, and rc tests
+  (237 Python tests plus the C host/ASan suite).
 
 Still hardware-only or intentionally gated:
 
