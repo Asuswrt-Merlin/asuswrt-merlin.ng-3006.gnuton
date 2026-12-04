@@ -188,6 +188,7 @@ and in `release/src/router/addon-manager/addon_manager.h`.
 ### M6 — Integration and tests
 
 - Host unit tests for all non-hardware logic.
+- Cross-language catalog test: Python-signed index must verify in the C daemon.
 - Static WebUI tests.
 - Shell integration tests with a fake opkg/service.
 - Router test checklist and a dry-run install script.

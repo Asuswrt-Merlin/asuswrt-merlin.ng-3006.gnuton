@@ -69,19 +69,25 @@ the manager is unavailable, or when the model/build is gated.
 ### `addons_raw`
 
 ```json
-{"packages":[{"name":"nano","version":"8.2-1","size":430080,"external":true,"managed":false,"state":"installed","blocked":false,"init_scripts":false}]}
+{"packages":[{"name":"nano","version":"8.2-1","state":"installed","installed_size":430080,"size":430080,"source":"Entware","external":true,"managed":false,"ipk_sha256":"","blocked":false,"blocked_reason":"","init_scripts":false}]}
 ```
 
 ### `addons_detail`
 
 ```json
-{"addon":{"id":"merlin.transmission","version":"4.0.6"},"config_schema":[],"config":{},"logs":"...","revocation":null,"dependents":[]}
+{"installed":{"id":"merlin.transmission","version":"4.0.6"},"version_metadata":{},"config_schema":[],"config":{},"log":"...","revocation":[],"dependents":[]}
 ```
+
+### `addons_catalog(id)`
+
+With no id, returns the summary list. With an add-on id, returns
+`{"id":"merlin.transmission","stale":false,"addon":{...},"version":{...}}` with
+the full signed add-on and version metadata for detail/consent.
 
 ### `addons_entware`
 
 ```json
-{"entware":{"state":"ready","version":"...","packages":42},"storage":{"root":"/tmp/mnt/sda1/.merlin-addons","free_bytes":123},"candidates":[{"device":"/dev/sda1","mount":"/tmp/mnt/sda1","fs":"ext4","free_bytes":123,"eligible":true,"reason":""}],"downloadmaster":false}
+{"installed":true,"version":"...","package_count":42,"storage_candidates":[{"path":"/tmp/mnt/sda1","device":"/dev/sda1","filesystem":"ext4","eligible":true,"free_bytes":123}],"download_master":{"conflict":false,"indicators":[]}}
 ```
 
 ## 2. Mutation endpoint
@@ -142,7 +148,7 @@ HTTP status mapping:
 - `job.cancel`: `{"op":"job.cancel","id":"job-1"}`.
 - `diagnostics.export`: returns `{"path":"...","format":"tar.gz"}`; the
   authenticated `addons_log.cgi` serves it.
-- `reauth`: returns `{"token":"...","expires_in":300,"scope":"addons"}`.
+- `reauth`: returns `{"token":"...","reauth_token":"...","expires_in":300}`.
 - Storage state `offline` is treated as `missing` by the UI; both mean the
   manager root is not available.
 - Job state `committed` is treated as `succeeded` by the UI; both are terminal
@@ -150,11 +156,20 @@ HTTP status mapping:
 - Raw operations use `name` for the Entware package, not `id`.
 - `remove` accepts `purge:true` plus typed `DELETE` and reauth; the default
   keeps the data root.
-- `pause_all`/`resume_all` stop/start curated services and remove/reapply
-  manager-owned firewall/DNS rules.
-- `state.reset` requires typed `RESET` plus reauth, preserves packages/data,
-  and removes or reports manager-owned rules before clearing state.
-- `external.manage`/`external.unmanage` require typed `MANAGE` plus reauth.
+- `pause_all` returns `{"paused":true,"addons":N}`; `resume_all` returns
+  `{"resumed":true,"addons":N}`. They stop/start curated services and
+  remove/reapply manager-owned firewall/DNS rules.
+- `state.reset` requires typed `RESET` plus reauth, returns
+  `{"reset":true,"packages_preserved":true,"data_preserved":true}`, and
+  removes or reports manager-owned rules before clearing state.
+- `external.manage`/`external.unmanage` require `name`, typed `MANAGE`, and
+  reauth; they return `{"state":"managed|unmanaged","name":"...","files_modified":false}`.
+- `raw.install`/`raw.update` require `name`, `ipk_sha256`, idempotency key,
+  typed `RAW`, and reauth; `raw.remove` uses the same consent. They return
+  `{"state":"installed|removed","name":"...","rollback":false}`.
+- `updates.list` items include `permission_deltas:{added,removed}`,
+  `permissions_changed`, `dependency_changes:{added,removed,changed}`, and
+  `disk_delta`.
 
 ## 3. Legacy `/opt/etc/init.d` boundary
 
