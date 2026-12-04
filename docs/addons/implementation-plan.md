@@ -5,6 +5,7 @@
 | **Status** | Implementation in progress. Replaces the phase-0 “no code” gate for this branch only. |
 | **Branch** | `feat/addons-software-center` |
 | **Design** | [Secure Software Center](secure-software-center.md) |
+| **Wire contract** | [API contract](api-contract.md) |
 | **Phase-0 plan** | [phase-0-plan.md](phase-0-plan.md) |
 | **Last updated** | 2026-12-04 |
 

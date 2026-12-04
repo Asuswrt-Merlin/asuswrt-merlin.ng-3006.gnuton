@@ -9422,6 +9422,9 @@ leave:
 	file_unlock(lock);
 
 	run_custom_script("firewall-start", 0, wan_if, NULL);
+#ifdef RTCONFIG_ADDONS
+	addon_manager_firewall_reapply("firewall-start");
+#endif
 
 	return 0;
 }

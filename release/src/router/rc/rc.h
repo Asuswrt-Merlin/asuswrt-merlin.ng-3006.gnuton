@@ -2877,6 +2877,24 @@ extern int start_wdg_monitor(void);
 #endif
 extern int get_apps_name(const char *string);
 extern int run_app_script(const char *pkg_name, const char *pkg_action);
+#ifdef RTCONFIG_ADDONS
+/*
+ * Add-on manager integration.  The manager accepts one JSON request object
+ * (same envelope as the Unix-socket API).  The CLI is preferred when it can
+ * forward that request; otherwise the rc hook uses the root-owned Unix
+ * socket.  A gate reply of allow=false, or CLI status 2, is an explicit deny.
+ * A missing manager, connection failure, or timeout must not block legacy
+ * boot: callers continue in degraded mode.
+ */
+#define ADDON_MANAGER_BIN		"/usr/sbin/addon-manager"
+#define ADDON_MANAGER_SOCKET		"/var/run/addon-manager.sock"
+#define ADDON_MANAGER_DNS_DIR		"/jffs/addons/.manager/dnsmasq.d"
+extern int addon_manager_gate(const char *mount, const char *device);
+extern void addon_manager_storage_ready(const char *mount, const char *device);
+extern void addon_manager_storage_stop(const char *mount, const char *device);
+extern void addon_manager_firewall_reapply(const char *trigger);
+extern void addon_manager_dns_include(const char *path);
+#endif /* RTCONFIG_ADDONS */
 extern void set_hostname(void);
 extern int _start_telnetd(int force);
 extern int start_telnetd(void);

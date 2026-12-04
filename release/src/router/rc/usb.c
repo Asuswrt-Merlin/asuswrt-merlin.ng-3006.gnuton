@@ -2197,6 +2197,9 @@ int mount_partition(char *dev_name, int host_num, char *dsc_name, char *pt_name,
 #if defined(RTCONFIG_USB_MODEM) || defined(RTCONFIG_APP_PREINSTALLED) || defined(RTCONFIG_APP_NETINSTALLED)
 	char command[PATH_MAX];
 #endif
+#ifdef RTCONFIG_ADDONS
+	int addons_gate_allowed = 1;
+#endif
 
 	if (probe_fs(dev_name, &type, the_label, uuid) < 0) {
 		usb_dbg("Can't get any filesystem information.\n");
@@ -2351,6 +2354,18 @@ _dprintf("usb_path: 4. don't set %s.\n", tmp);
 				snprintf(command, PATH_MAX, "ln -sf %s/%s /tmp/opt", mountpoint, apps_folder);
 				system(command);
 
+#ifdef RTCONFIG_ADDONS
+				/*
+				 * Validate storage and let the manager re-assert ownership
+				 * before .asusrouter runs app_base_link.sh/app_init_run.sh.
+				 */
+				addons_gate_allowed = addon_manager_gate(mountpoint, dev_name);
+#endif
+#ifdef RTCONFIG_ADDONS
+				if (!addons_gate_allowed) {
+					logmessage("addons", "storage/ownership gate denied; skipping .asusrouter for %s", mountpoint);
+				} else
+#endif
 				if(strcmp(nvram_safe_get("stop_runapp"), "1")){
 					memset(buff1, 0, 64);
 					snprintf(buff1, sizeof(buff1), "APPS_DEV=%s", dev_name+5);
@@ -2404,6 +2419,16 @@ _dprintf("usb_path: 4. don't set %s.\n", tmp);
 		// if (nvram_get_int("usb_automount"))
 			// run_nvscript("script_usbmount", mountpoint, 3);
 
+#ifdef RTCONFIG_ADDONS
+		/*
+		 * The manager is notified after .asusrouter and before user
+		 * post-mount scripts.  It re-asserts ownership, verifies manifests
+		 * and starts curated services; legacy startup continues if the
+		 * manager is unavailable.
+		 */
+		if (addons_gate_allowed)
+			addon_manager_storage_ready(mountpoint, dev_name);
+#endif
 		run_custom_script("post-mount", 120, mountpoint, NULL);
 
 #if defined(RTCONFIG_CLOUDSYNC)
@@ -5939,6 +5964,10 @@ int stop_app(void)
 	if(strlen(nvram_safe_get("apps_dev")) <= 0 || strlen(nvram_safe_get("apps_mounted_path")) <= 0)
 		return -1;
 
+#ifdef RTCONFIG_ADDONS
+	/* Stop curated services before the storage disappears. */
+	addon_manager_storage_stop(nvram_safe_get("apps_mounted_path"), nvram_safe_get("apps_dev"));
+#endif
 	system("/usr/sbin/app_stop.sh");
 	sync();
 

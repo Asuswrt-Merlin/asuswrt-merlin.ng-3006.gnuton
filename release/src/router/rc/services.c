@@ -42,6 +42,11 @@
 #include <sys/utsname.h>
 #include <sys/param.h>
 #include <net/ethernet.h>
+#ifdef RTCONFIG_ADDONS
+#include <sys/wait.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#endif
 #ifdef RTCONFIG_TOR
 #include <pwd.h>
 #endif
@@ -235,6 +240,418 @@ void stop_haveged(void);
 #endif
 
 #define logs(s) syslog(LOG_NOTICE, s)
+
+#ifdef RTCONFIG_ADDONS
+static void
+addon_manager_json_escape(const char *src, char *dst, size_t dstlen)
+{
+	unsigned char c;
+	size_t j = 0;
+
+	if (!dstlen)
+		return;
+
+	if (!src)
+		src = "";
+
+	while ((c = (unsigned char)*src++) != '\0') {
+		if (j + 7 >= dstlen)
+			break;
+
+		switch (c) {
+		case '"':
+		case '\\':
+			dst[j++] = '\\';
+			dst[j++] = c;
+			break;
+		case '\n':
+			dst[j++] = '\\';
+			dst[j++] = 'n';
+			break;
+		case '\r':
+			dst[j++] = '\\';
+			dst[j++] = 'r';
+			break;
+		case '\t':
+			dst[j++] = '\\';
+			dst[j++] = 't';
+			break;
+		default:
+			if (c < 0x20) {
+				snprintf(dst + j, dstlen - j, "\\u%04x", c);
+				j += 6;
+			} else {
+				dst[j++] = c;
+			}
+			break;
+		}
+	}
+	dst[j] = '\0';
+}
+
+/*
+ * Run one manager CLI request.  JSON goes in argv, never through a shell.
+ * Returns the CLI exit status, -2 when the manager is not installed, or -3
+ * when the call failed or timed out.
+ */
+static int
+addon_manager_run_cli(const char *op, const char *request, int timeout,
+		      char *reply, size_t reply_len)
+{
+	int fds[2] = { -1, -1 };
+	int status = 0;
+	pid_t pid;
+	ssize_t n;
+	size_t used = 0;
+	char discard[256];
+
+	if (reply && reply_len)
+		reply[0] = '\0';
+
+	if (access(ADDON_MANAGER_BIN, X_OK) != 0) {
+		_dprintf("addons: %s is unavailable: %s\n", ADDON_MANAGER_BIN, strerror(errno));
+		return -2;
+	}
+
+	if (reply && reply_len && pipe(fds) != 0) {
+		_dprintf("addons: cannot create manager response pipe: %s\n", strerror(errno));
+		return -3;
+	}
+
+	pid = fork();
+	if (pid < 0) {
+		_dprintf("addons: cannot fork manager client: %s\n", strerror(errno));
+		if (fds[0] >= 0) {
+			close(fds[0]);
+			close(fds[1]);
+		}
+		return -3;
+	}
+
+	if (pid == 0) {
+		char *argv[] = { (char *)ADDON_MANAGER_BIN, (char *)op, (char *)request, NULL };
+		int nullfd;
+
+		if (fds[1] >= 0) {
+			close(fds[0]);
+			if (dup2(fds[1], STDOUT_FILENO) < 0)
+				_exit(127);
+			close(fds[1]);
+		}
+
+		nullfd = open("/dev/null", O_WRONLY);
+		if (nullfd >= 0) {
+			if (fds[1] < 0)
+				dup2(nullfd, STDOUT_FILENO);
+			dup2(nullfd, STDERR_FILENO);
+			close(nullfd);
+		}
+
+		alarm(timeout > 0 ? timeout : 10);
+		execv(argv[0], argv);
+		_exit(127);
+	}
+
+	if (fds[1] >= 0)
+		close(fds[1]);
+
+	if (fds[0] >= 0) {
+		while ((n = read(fds[0], discard, sizeof(discard))) > 0) {
+			if (used < reply_len - 1) {
+				size_t copy = n;
+
+				if (copy > reply_len - 1 - used)
+					copy = reply_len - 1 - used;
+				memcpy(reply + used, discard, copy);
+				used += copy;
+			}
+		}
+		reply[used] = '\0';
+		close(fds[0]);
+	}
+
+	while (waitpid(pid, &status, 0) < 0) {
+		if (errno != EINTR)
+			return -3;
+	}
+
+	if (WIFEXITED(status))
+		return WEXITSTATUS(status);
+
+	return -3;
+}
+
+/*
+ * Fallback for CLI versions that cannot forward an arbitrary JSON request.
+ * The manager socket is root-owned and the normal request envelope applies.
+ * Returns 0 for ok, 1 for a manager error reply, -2 when the socket is
+ * unavailable, or -3 for a transport failure.
+ */
+static int
+addon_manager_run_socket(const char *request, int timeout,
+			 char *reply, size_t reply_len)
+{
+	struct sockaddr_un addr;
+	struct timeval tv;
+	char buf[2048];
+	size_t used = 0, off = 0, len;
+	ssize_t n;
+	int fd;
+
+	if (reply && reply_len)
+		reply[0] = '\0';
+
+	fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	if (fd < 0)
+		return -3;
+
+	tv.tv_sec = timeout > 0 ? timeout : 10;
+	tv.tv_usec = 0;
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+	memset(&addr, 0, sizeof(addr));
+	addr.sun_family = AF_UNIX;
+	snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", ADDON_MANAGER_SOCKET);
+	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		close(fd);
+		return -2;
+	}
+
+	len = strlen(request);
+	while (off < len) {
+		n = write(fd, request + off, len - off);
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			close(fd);
+			return -3;
+		}
+		off += (size_t)n;
+	}
+	if (write(fd, "\n", 1) != 1) {
+		close(fd);
+		return -3;
+	}
+	shutdown(fd, SHUT_WR);
+
+	while (used < sizeof(buf) - 1) {
+		n = read(fd, buf + used, sizeof(buf) - 1 - used);
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			close(fd);
+			return -3;
+		}
+		if (n == 0)
+			break;
+		used += n;
+		if (memchr(buf, '\n', used))
+			break;
+	}
+	close(fd);
+
+	if (!used)
+		return -3;
+	buf[used] = '\0';
+
+	if (reply && reply_len) {
+		size_t copy = used;
+
+		if (copy > reply_len - 1)
+			copy = reply_len - 1;
+		memcpy(reply, buf, copy);
+		reply[copy] = '\0';
+	}
+
+	if (strstr(buf, "\"ok\":false") || strstr(buf, "\"ok\": false"))
+		return 1;
+	return 0;
+}
+
+static int
+addon_manager_run(const char *op, const char *request, int timeout,
+		  char *reply, size_t reply_len)
+{
+	int ret = addon_manager_run_cli(op, request, timeout, reply, reply_len);
+
+	/*
+	 * Current CLI versions reject an unknown extra JSON argument (status 2)
+	 * and older/missing binaries cannot be executed or may time out.  In
+	 * those cases the socket carries the same request.  A real CLI deny
+	 * prints a response, so it is not retried.
+	 */
+	if ((ret == 2 || ret == -2 || ret == -3 || ret == 127) &&
+	    (!reply || !reply[0])) {
+		int sock_ret = addon_manager_run_socket(request, timeout, reply, reply_len);
+
+		if (sock_ret != -2)
+			return sock_ret;
+	}
+
+	return ret;
+}
+
+static int
+addon_manager_reply_allows(const char *reply)
+{
+	if (!reply || !*reply)
+		return -1;
+
+	if (strstr(reply, "\"allow\":false") || strstr(reply, "\"allow\": false") ||
+	    strstr(reply, "\"allowed\":false") || strstr(reply, "\"allowed\": false") ||
+	    strstr(reply, "\"decision\":\"deny\"") || strstr(reply, "\"decision\": \"deny\""))
+		return 0;
+
+	if (strstr(reply, "\"allow\":true") || strstr(reply, "\"allow\": true") ||
+	    strstr(reply, "\"allowed\":true") || strstr(reply, "\"allowed\": true") ||
+	    strstr(reply, "\"decision\":\"allow\"") || strstr(reply, "\"decision\": \"allow\""))
+		return 1;
+
+	return -1;
+}
+
+static int
+addon_manager_request(const char *op, const char *mount, const char *device,
+		      const char *trigger, int timeout, char *reply,
+		      size_t reply_len)
+{
+	char req[PATH_MAX * 2 + 1024];
+	char field[PATH_MAX * 2 + 64];
+	char json_mount[PATH_MAX * 2];
+	char json_device[512];
+	char json_trigger[64];
+
+	addon_manager_json_escape(mount, json_mount, sizeof(json_mount));
+	addon_manager_json_escape(device, json_device, sizeof(json_device));
+	addon_manager_json_escape(trigger, json_trigger, sizeof(json_trigger));
+
+	snprintf(req, sizeof(req), "{\"op\":\"%s\",\"request_id\":\"rc-%s\"", op, op);
+	if (json_mount[0]) {
+		snprintf(field, sizeof(field), ",\"mount\":\"%s\"", json_mount);
+		strlcat(req, field, sizeof(req));
+	}
+	if (json_device[0]) {
+		snprintf(field, sizeof(field), ",\"device\":\"%s\"", json_device);
+		strlcat(req, field, sizeof(req));
+	}
+	if (json_trigger[0]) {
+		snprintf(field, sizeof(field), ",\"trigger\":\"%s\"", json_trigger);
+		strlcat(req, field, sizeof(req));
+	}
+	strlcat(req, "}", sizeof(req));
+
+	return addon_manager_run(op, req, timeout, reply, reply_len);
+}
+
+int
+addon_manager_gate(const char *mount, const char *device)
+{
+	char reply[2048];
+	int ret;
+	int allow;
+
+	ret = addon_manager_request("gate", mount, device, NULL, 10, reply, sizeof(reply));
+	if (ret == -2 || ret == 127) {
+		logmessage("addons", "manager unavailable; continuing legacy startup for %s",
+			   mount ? mount : "");
+		return 1;
+	}
+
+	allow = addon_manager_reply_allows(reply);
+	if (allow == 0 || (ret == 2 && reply[0])) {
+		logmessage("addons", "storage/ownership gate denied %s (%s)",
+			   mount ? mount : "", device ? device : "");
+		return 0;
+	}
+	if (allow == 1 || ret == 0)
+		return 1;
+
+	logmessage("addons", "manager gate unavailable or failed (%d); continuing legacy startup", ret);
+	return 1;
+}
+
+void
+addon_manager_storage_ready(const char *mount, const char *device)
+{
+	int ret = addon_manager_request("storage-ready", mount, device, NULL, 30, NULL, 0);
+
+	if (ret != 0 && ret != -2)
+		logmessage("addons", "storage-ready notification failed (%d) for %s",
+			   ret, mount ? mount : "");
+}
+
+void
+addon_manager_storage_stop(const char *mount, const char *device)
+{
+	int ret = addon_manager_request("storage-stop", mount, device, NULL, 15, NULL, 0);
+
+	if (ret != 0 && ret != -2)
+		logmessage("addons", "storage-stop notification failed (%d) for %s",
+			   ret, mount ? mount : "");
+}
+
+void
+addon_manager_firewall_reapply(const char *trigger)
+{
+	int ret = addon_manager_request("firewall-reapply", NULL, NULL, trigger, 15, NULL, 0);
+
+	if (ret != 0 && ret != -2)
+		_dprintf("addons: firewall reapply (%s) failed: %d\n",
+			 trigger ? trigger : "", ret);
+}
+
+/*
+ * Append the manager-owned dnsmasq fragment directory after any custom config
+ * or postconf processing.  Do not create the directory here: dnsmasq refuses
+ * to start when a conf-dir is missing, and the manager owns that path.
+ */
+void
+addon_manager_dns_include(const char *path)
+{
+	FILE *fp;
+	char line[256];
+	int found = 0;
+
+	if (!path || access(ADDON_MANAGER_DNS_DIR, F_OK) != 0)
+		return;
+
+	if ((fp = fopen(path, "r")) != NULL) {
+		while (fgets(line, sizeof(line), fp)) {
+			if (strstr(line, "conf-dir=" ADDON_MANAGER_DNS_DIR)) {
+				found = 1;
+				break;
+			}
+		}
+		fclose(fp);
+	}
+	if (found)
+		return;
+
+	if ((fp = fopen(path, "a")) == NULL) {
+		_dprintf("addons: cannot append DNS include to %s: %s\n", path, strerror(errno));
+		return;
+	}
+	fprintf(fp, "\n# addon-manager: manager-owned DNS fragments\n"
+		    "conf-dir=" ADDON_MANAGER_DNS_DIR ",*.conf\n");
+	fclose(fp);
+}
+
+#ifdef RTCONFIG_MULTILAN_CFG
+static void
+addon_manager_dns_sdn_unsupported(int sdn_idx)
+{
+	static int warned = 0;
+
+	if (warned || access(ADDON_MANAGER_DNS_DIR, F_OK) != 0)
+		return;
+
+	logmessage("addons", "manager DNS is router/AP-only; per-SDN dnsmasq %d has no manager include",
+		   sdn_idx);
+	warned = 1;
+}
+#endif
+#endif /* RTCONFIG_ADDONS */
 
 #if defined(RTCONFIG_JFFS2) || defined(RTCONFIG_JFFSV1) || defined(RTCONFIG_BRCM_NAND_JFFS2)
 int jffs2_fail;
@@ -1595,6 +2012,9 @@ void gen_apmode_dnsmasq(void)
  	fprintf(fp,"no-dhcp-interface=%s\n",nvram_safe_get("lan_ifname"));
 
 	fclose(fp);
+#ifdef RTCONFIG_ADDONS
+	addon_manager_dns_include("/etc/dnsmasq.conf");
+#endif
 	chmod("/etc/dnsmasq.conf", 0644);
 #ifdef RTCONFIG_MULTILAN_CFG
 	stop_dnsmasq(ALL_SDN);
@@ -1651,6 +2071,9 @@ void start_dnsmasq(void)
 	if(sdn_idx != ALL_SDN && sdn_idx != LAN_IN_SDN_IDX)	//handle one sdn
 	{
 		handle_sdn_feature(sdn_idx, SDN_FEATURE_DNSMASQ, RC_SERVICE_STOP | RC_SERVICE_START);
+#ifdef RTCONFIG_ADDONS
+		addon_manager_dns_sdn_unsupported(sdn_idx);
+#endif
 		return;
 	}
 	else
@@ -1719,6 +2142,9 @@ void start_dnsmasq(void)
 				fprintf(fp, "cache-size=1500\n"
 					    "no-negcache\n");
 				fclose(fp);
+#ifdef RTCONFIG_ADDONS
+				addon_manager_dns_include("/etc/dnsmasq.conf");
+#endif
 			}
 			else
 				perror("/etc/dnsmasq.conf");
@@ -2346,6 +2772,9 @@ void start_dnsmasq(void)
 
 	use_custom_config("dnsmasq.conf","/etc/dnsmasq.conf");
 	run_postconf("dnsmasq","/etc/dnsmasq.conf");
+#ifdef RTCONFIG_ADDONS
+	addon_manager_dns_include("/etc/dnsmasq.conf");
+#endif
 	chmod("/etc/dnsmasq.conf", 0644);
 
 	/* Create resolv.conf with empty nameserver list */
@@ -2368,6 +2797,9 @@ void start_dnsmasq(void)
 	{
 		//activate all other sdn network
 		handle_sdn_feature(sdn_idx, SDN_FEATURE_DNSMASQ, RC_SERVICE_START);
+#ifdef RTCONFIG_ADDONS
+		addon_manager_dns_sdn_unsupported(sdn_idx);
+#endif
 	}
 #endif
 	TRACE_PT("end\n");
@@ -5643,6 +6075,9 @@ stop_ddns(void)
 		int evalRet = eval("iptables-restore", "/tmp/filter_rules");
 		rule_apply_checking("services", __LINE__, "/tmp/filter_rules", evalRet);
 		run_custom_script("firewall-start", 0, get_wan_ifname(wan_primary_ifunit()), NULL);
+#ifdef RTCONFIG_ADDONS
+		addon_manager_firewall_reapply("firewall-start");
+#endif
 		nvram_unset("ddns_tunbkrnet");
 	}
 #ifdef RTCONFIG_OPENVPN
@@ -23615,6 +24050,9 @@ _dprintf("nat_rule: the nat rule file was not ready. wait %d seconds...\n", retr
 	setup_udp_timeout(TRUE);
 
 	run_custom_script("nat-start", 0, NULL, NULL);
+#ifdef RTCONFIG_ADDONS
+	addon_manager_firewall_reapply("nat-start");
+#endif
 
 	return NAT_STATE_NORMAL;
 }

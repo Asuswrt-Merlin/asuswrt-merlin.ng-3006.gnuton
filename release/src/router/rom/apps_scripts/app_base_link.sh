@@ -28,6 +28,30 @@ APPS_DEV=`nvram get apps_dev`
 APPS_MOUNTED_PATH=`nvram get apps_mounted_path`
 APPS_INSTALL_FOLDER=`nvram get apps_install_folder`
 APPS_INSTALL_PATH=$APPS_MOUNTED_PATH/$APPS_INSTALL_FOLDER
+
+# Do not let the ASUS app permission fix recurse into manager-owned paths
+# (/opt/addons or /opt/.merlin-addons) or the opkg database/init scripts
+# (/opt/lib/opkg, /opt/etc/init.d).  Other Entware and ASUS app paths keep
+# the existing world-writable/admin-owned behavior.
+apps_fix_permissions() {
+	apps_path="$1"
+	apps_user="$2"
+	apps_group="${3:-root}"
+
+	find "$apps_path" \
+		\( -path "$apps_path/addons" \
+		-o -path "$apps_path/.merlin-addons" \
+		-o -path "$apps_path/lib/opkg" \
+		-o -path "$apps_path/etc/init.d" \) -prune -o \
+		-exec chmod 777 {} \;
+	find "$apps_path" \
+		\( -path "$apps_path/addons" \
+		-o -path "$apps_path/.merlin-addons" \
+		-o -path "$apps_path/lib/opkg" \
+		-o -path "$apps_path/etc/init.d" \) -prune -o \
+		-exec chown "$apps_user":"$apps_group" {} \;
+}
+
 #2016.7.1 sherry new oleg arm{
 apps_new_arm=`nvram get apps_new_arm` 
 if [ $apps_new_arm -eq 1 ]; then
@@ -65,15 +89,12 @@ APP_FS_TYPE=`mount | grep $APPS_MOUNTED_PATH | sed -e "s,.*on.* type \([^ ]*\) (
 
 APPS_MOUNTED_TYPE=`mount |grep "/dev/$APPS_DEV on " |awk '{print $5}'`
 if [ "$APPS_MOUNTED_TYPE" != "vfat" ] && [ "$APPS_MOUNTED_TYPE" != "tfat" ]; then
-	if [ "$APP_FS_TYPE" != "fuseblk" ] ; then
-		chmod -R 777 $APPS_INSTALL_PATH
-	fi
 	user_account=`nvram get http_username`
 	if [ -z "$user_account" ]; then
 		user_account="admin"
 	fi
 	if [ "$APP_FS_TYPE" != "fuseblk" ] ; then
-		chown -R "$user_account":root $APPS_INSTALL_PATH
+		apps_fix_permissions "$APPS_INSTALL_PATH" "$user_account"
 	fi
 		rm -rf $APP_LINK_DIR
 		ln -sf $APPS_INSTALL_PATH $APP_LINK_DIR

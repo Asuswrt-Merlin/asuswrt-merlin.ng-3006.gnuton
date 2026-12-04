@@ -4,7 +4,15 @@
 
 APPS_PATH=/opt
 APPS_RUN_DIR=$APPS_PATH/etc/init.d
+ADDON_MANAGER_MARKER_DIR=$APPS_RUN_DIR/.addon-manager
 APPS_MOUNTED_PATH=`nvram get apps_mounted_path`
+
+# Optional defense-in-depth marker.  Only scripts explicitly marked by the
+# add-on manager are skipped on start/firewall-start; unmarked ASUS ipkg and
+# Entware scripts (including rc.unslung) keep their existing behavior.
+is_manager_marked() {
+	[ -n "$1" ] && [ -e "$ADDON_MANAGER_MARKER_DIR/`basename "$1"`" ]
+}
 APP_FS_TYPE=`mount | grep $APPS_MOUNTED_PATH | sed -e "s,.*on.* type \([^ ]*\) (.*$,\1,"`
 memsize=`grep MemTotal /proc/meminfo | sed -e "s,MemTotal:[^0-9]*\([0-9][0-9]*\) .*,\1,"`
 RT_MODEL=`nvram get model`
@@ -53,6 +61,11 @@ for f in $APPS_RUN_DIR/S*; do
 	s=$f
 	tmp_apps_name=`get_apps_name $f`
 	if [ "$1" != "allpkg" ] && [ "$1" != "$tmp_apps_name" ]; then
+		continue
+	fi
+
+	if [ "$2" != "stop" ] && is_manager_marked "$f"; then
+		echo "Skip addon-manager owned script: $f"
 		continue
 	fi
 
