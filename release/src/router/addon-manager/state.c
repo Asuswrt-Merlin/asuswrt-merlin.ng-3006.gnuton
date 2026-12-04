@@ -468,16 +468,11 @@ json_t *am_installed_list(am_ctx *ctx)
     return arr;
 }
 
-int am_storage_ready(am_ctx *ctx, char *why, size_t whylen)
+int am_storage_mount_ready(am_ctx *ctx, char *why, size_t whylen)
 {
     struct stat st;
     const char *root = ctx->storage_root;
 
-    if (ctx->settings.safe_mode) {
-        if (why)
-            snprintf(why, whylen, "safe mode is enabled");
-        return 0;
-    }
     if (stat(root, &st) != 0 || !S_ISDIR(st.st_mode)) {
         if (why)
             snprintf(why, whylen, "storage root is unavailable");
@@ -505,6 +500,23 @@ int am_storage_ready(am_ctx *ctx, char *why, size_t whylen)
             snprintf(why, whylen, "storage root is not writable");
         return 0;
     }
+    if (why)
+        snprintf(why, whylen, "ready");
+    return 1;
+}
+
+int am_storage_ready(am_ctx *ctx, char *why, size_t whylen)
+{
+    struct stat st;
+    if (ctx->settings.safe_mode) {
+        if (why)
+            snprintf(why, whylen, "safe mode is enabled");
+        return 0;
+    }
+    if (!am_storage_mount_ready(ctx, why, whylen))
+        return 0;
+    if (stat(ctx->storage_root, &st) != 0)
+        return 0;
     /*
      * Storage identity is durable but not a trust root. If state says the
      * mount changed, fail closed and require the Add-ons change-storage /

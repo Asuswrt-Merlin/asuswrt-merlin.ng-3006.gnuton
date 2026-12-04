@@ -1211,7 +1211,7 @@ static int storage_identity_ok(am_ctx *ctx, char *why, size_t whylen)
 static json_t *gate_result(am_ctx *ctx, json_t *request)
 {
     char why[256];
-    int ready = am_storage_ready(ctx, why, sizeof(why));
+    int ready = am_storage_mount_ready(ctx, why, sizeof(why));
     if (ready && !request_mount_ok(ctx, request, why, sizeof(why)))
         ready = 0;
     json_t *out = json_pack("{s:b,s:s,s:s}", "allow", ready ? 1 : 0,

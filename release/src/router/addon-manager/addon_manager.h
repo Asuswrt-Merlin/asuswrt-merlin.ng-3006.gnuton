@@ -176,6 +176,7 @@ json_t *am_installed_load(am_ctx *ctx, const char *id, am_error *err);
 int am_installed_save(am_ctx *ctx, const char *id, json_t *doc, am_error *err);
 int am_installed_remove(am_ctx *ctx, const char *id, am_error *err);
 json_t *am_installed_list(am_ctx *ctx);
+int am_storage_mount_ready(am_ctx *ctx, char *why, size_t whylen);
 int am_storage_ready(am_ctx *ctx, char *why, size_t whylen);
 
 /* index.c */
