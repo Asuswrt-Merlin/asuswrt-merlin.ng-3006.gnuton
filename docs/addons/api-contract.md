@@ -58,7 +58,8 @@ the manager is unavailable, or when the model/build is gated.
 
 `job` has `id`, `operation`, `addon_id`, `addon_name`, `version`, `state`,
 `step`, `progress`, `cancel_safe`, `error`, `started`, `updated`, `requester`.
-`log` is a sanitized tail (max 50 lines).
+`log` is a sanitized tail (max 50 lines). The response also includes `queue`
+and `history` arrays for Activity.
 
 ### `addons_settings`
 
@@ -81,15 +82,15 @@ the manager is unavailable, or when the model/build is gated.
 ### `addons_catalog(id)`
 
 With no id, returns the summary list. With an add-on id, returns
-`{"id":"merlin.transmission","stale":false,"addon":{...},"version":{...}}` with
-the full signed add-on and version metadata for detail/consent.
+`{"id":"merlin.transmission","stale":false,"installed":true,"installed_version":"4.0.6","compatible":true,"revoked":false,"addon":{...},"version":{...}}`
+with the full signed add-on and version metadata for detail/consent.
 
 ### `addons_entware`
 
 `entware.status` returns:
 
 ```json
-{"installed":true,"version":"...","package_count":42,"storage_candidates":[{"path":"/tmp/mnt/sda1","device":"/dev/sda1","filesystem":"ext4","eligible":true,"free_bytes":123}],"download_master":{"conflict":false,"indicators":[]}}
+{"installed":true,"version":"...","package_count":42,"storage_candidates":[{"path":"/tmp/mnt/sda1","device":"/dev/sda1","filesystem":"ext4","eligible":true,"free_bytes":123}],"download_master":{"conflict":false,"indicators":[]},"bootstrap":{"staged":false,"path":"/jffs/addons/.manager/incoming/entware-bootstrap.tar.gz","metadata":false}}
 ```
 
 `entware.adopt` returns `{"state":"adopted","adopted":true,"opkg_status":"..."}`;
@@ -153,9 +154,11 @@ HTTP status mapping:
 ### 2.1 Field conventions
 
 - `settings.set`: `{"op":"settings.set","settings":{...},"reauth_token":"..."}`.
+  `allow_wan_exposure:true` requires a valid reauth token; advanced mode enable
+  also requires reauth.
 - `job.cancel`: `{"op":"job.cancel","id":"job-1"}`.
-- `diagnostics.export`: returns `{"path":"...","format":"tar.gz"}`; the
-  authenticated `addons_log.cgi` serves it.
+- `diagnostics.export`: returns `{"path":"...","format":"json"}`; the
+  authenticated `addons_log.cgi?diagnostics=1` serves the latest bundle.
 - `reauth`: returns `{"token":"...","reauth_token":"...","expires_in":300}`.
 - Storage state `offline` is treated as `missing` by the UI; both mean the
   manager root is not available.

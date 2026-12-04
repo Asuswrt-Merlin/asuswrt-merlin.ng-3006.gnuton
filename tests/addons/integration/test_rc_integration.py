@@ -49,6 +49,15 @@ def guarded_by_addons(text, index):
 
 
 class CSourceTests(unittest.TestCase):
+    def test_manager_starts_during_start_services(self):
+        text = read_source(SERVICES_C)
+        start = text.index("start_services(void)")
+        end = text.index("start_haveged();", start)
+        block = text[start:end]
+        self.assertIn("RTCONFIG_ADDONS", block)
+        self.assertIn("ADDON_MANAGER_BIN", block)
+        self.assertIn("addon-managerd", block)
+
     def test_usb_gate_and_notification_order(self):
         src = read_source(USB_C)
         gate = src.index("addon_manager_gate(mountpoint, dev_name)")

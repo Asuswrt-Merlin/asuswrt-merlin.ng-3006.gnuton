@@ -13497,6 +13497,15 @@ start_services(void)
 //		start_telnetd();
 		return 0;
 	}
+#ifdef RTCONFIG_ADDONS
+	if (access(ADDON_MANAGER_BIN, X_OK) == 0) {
+		char cmd[PATH_MAX];
+		snprintf(cmd, sizeof(cmd), "%sd --daemon >/dev/null 2>&1 &",
+			 ADDON_MANAGER_BIN);
+		if (system(cmd) != 0)
+			logmessage("addons", "failed to start addon-managerd");
+	}
+#endif
 
 #if 0
 #ifdef HND_ROUTER
