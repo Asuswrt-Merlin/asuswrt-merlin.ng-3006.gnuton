@@ -229,3 +229,29 @@ GT-BE98/RT-BE58U-class device with a disposable ext4 USB drive.
 - TUF/BUSINESS/UI4/GS menu variants.
 - Kernel-module add-ons.
 - Third-party HTML/JS in the router origin.
+
+## 8. Implementation status
+
+The v1 vertical slice is implemented on `feat/addons-software-center`:
+
+- signed catalog validation/signing tooling and C verification;
+- addon-manager daemon/CLI with state, journal, recovery, manifests, curated
+  install/update/remove/rollback, raw Entware mode, external management,
+  pause/resume, reset, diagnostics, and reauth;
+- root-only Unix socket and guarded HTTP adapter;
+- native five-tab WebUI for default and ROG;
+- storage/ownership gate, post-mount/stop hooks, firewall/NAT reapply, and DNS
+  include ordering;
+- host, ASan, cross-language catalog, static WebUI, contract, and rc tests.
+
+Still hardware-only or intentionally gated:
+
+- activating a signed Entware bootstrap on a real `/opt` (verification is
+  implemented; activation returns a hardware-gate error);
+- real opkg maintainer scripts and installed-file reconciliation on a router;
+- real iptables/dnsmasq reload and per-UID service spawning on a router;
+- key-rotation record parsing (JSON key roles/validity are enforced; raw `.pub`
+  keys remain role-less for compatibility);
+- production key ceremony and artifact hosting;
+- 3004 backport and non-default menu variants.
+
