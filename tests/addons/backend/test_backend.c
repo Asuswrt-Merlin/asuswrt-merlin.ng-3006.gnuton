@@ -1259,6 +1259,52 @@ static json_t *find_pkg(json_t *arr, const char *name)
     return NULL;
 }
 
+static void test_settings_reauth(void)
+{
+    am_error err;
+    json_t *req, *data, *token;
+    const char *tok;
+
+    g_ctx.settings.allow_wan_exposure = 0;
+    req = json_pack("{s:s,s:{s:b}}", "op", "settings.set",
+                    "settings", "allow_wan_exposure", 1);
+    am_error_clear(&err);
+    data = am_api_execute(&g_ctx, req, &err);
+    CHECK(data == NULL && !strcmp(err.code, E_PERMISSION));
+    CHECK(g_ctx.settings.allow_wan_exposure == 0);
+    json_decref(req);
+
+    req = json_pack("{s:s,s:{s:b,s:i}}", "op", "settings.set",
+                    "settings", "allow_wan_exposure", 1,
+                    "refresh_hours", 0);
+    am_error_clear(&err);
+    data = am_api_execute(&g_ctx, req, &err);
+    CHECK(data == NULL);
+    CHECK(g_ctx.settings.allow_wan_exposure == 0);
+    json_decref(req);
+
+    req = json_pack("{s:s,s:s}", "op", "reauth", "password", "secret");
+    am_error_clear(&err);
+    token = am_api_execute(&g_ctx, req, &err);
+    json_decref(req);
+    CHECK(token != NULL);
+    if (!token)
+        return;
+    tok = am_json_str(token, "reauth_token");
+    req = json_pack("{s:s,s:{s:b},s:s}", "op", "settings.set",
+                    "settings", "allow_wan_exposure", 1,
+                    "reauth_token", tok);
+    am_error_clear(&err);
+    data = am_api_execute(&g_ctx, req, &err);
+    if (!data) fprintf(stderr, "settings reauth error: %s: %s\n", err.code, err.message);
+    CHECK(data != NULL);
+    CHECK(g_ctx.settings.allow_wan_exposure == 1);
+    if (data) json_decref(data);
+    json_decref(req);
+    json_decref(token);
+    g_ctx.settings.allow_wan_exposure = 0;
+}
+
 static void test_raw_external(void)
 {
     char good[AM_MAX_PATH], bad[AM_MAX_PATH], sha[65], statuspath[AM_MAX_PATH];
@@ -1302,6 +1348,32 @@ static void test_raw_external(void)
         CHECK(data != NULL);
         if (data) json_decref(data);
         json_decref(req);
+    }
+    {
+        char dst[AM_MAX_PATH];
+        const char *tok = am_json_str(token, "reauth_token");
+        snprintf(dst, sizeof(dst), "%s/cache/artifacts/%s", g_storage, sha);
+        CHECK(am_copy_file(good, dst, 0600) == 0);
+        {
+            FILE *hfp = fopen(dst, "ab");
+            CHECK(hfp != NULL);
+            if (hfp) {
+                fputc('X', hfp);
+                fclose(hfp);
+            }
+        }
+        req = json_pack("{s:s,s:s,s:s,s:s,s:{s:b,s:s},s:s}",
+                        "op", "raw.install", "name", "hashpkg",
+                        "ipk_sha256", sha, "idempotency_key", "raw-hash",
+                        "consent", "accepted", 1, "typed", "RAW",
+                        "reauth_token", tok);
+        am_error_clear(&err);
+        data = am_api_execute(&g_ctx, req, &err);
+        if (data || strcmp(err.code, E_HASH))
+            fprintf(stderr, "raw hash error: %s: %s\n", err.code, err.message);
+        CHECK(data == NULL && !strcmp(err.code, E_HASH));
+        json_decref(req);
+        CHECK(am_copy_file(good, dst, 0600) == 0);
     }
     am_sha256_file(bad, raw, NULL, &err);
     am_sha256_hex(raw, sha);
@@ -1610,6 +1682,7 @@ int main(int argc, char **argv)
     test_adapters();
     test_net();
     test_entware();
+    test_settings_reauth();
     test_raw_external();
     test_icon();
     test_revocation();

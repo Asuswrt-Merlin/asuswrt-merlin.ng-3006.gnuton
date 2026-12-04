@@ -271,6 +271,7 @@ int am_settings_set(am_ctx *ctx, json_t *req, am_error *err)
         "reauth_token", NULL
     };
     json_t *settings = req;
+    json_t *state;
     const char *key;
     json_t *value;
     int wants_wan = 0;
@@ -281,53 +282,57 @@ int am_settings_set(am_ctx *ctx, json_t *req, am_error *err)
         am_error_set(err, E_INVALID, "Unknown settings.set field");
         return -1;
     }
+    am_error_clear(err);
+    state = am_state_load(ctx, err);
+    if (!state)
+        return -1;
     json_object_foreach(settings, key, value) {
         if (!strcmp(key, "channel")) {
-            const char *s = json_string_value(value);
+            const char *v = json_string_value(value);
             if (!json_is_string(value) ||
-                (strcmp(s, "stable") && strcmp(s, "beta"))) {
+                (strcmp(v, "stable") && strcmp(v, "beta"))) {
                 am_error_set(err, E_INVALID, "channel must be stable or beta");
-                return -1;
+                goto fail;
             }
-            snprintf(ctx->settings.channel, sizeof(ctx->settings.channel), "%s", s);
+            snprintf(ctx->settings.channel, sizeof(ctx->settings.channel), "%s", v);
         } else if (!strcmp(key, "auto_update")) {
-            const char *s = json_string_value(value);
+            const char *v = json_string_value(value);
             if (!json_is_string(value) ||
-                (strcmp(s, "off") && strcmp(s, "security") && strcmp(s, "all"))) {
+                (strcmp(v, "off") && strcmp(v, "security") && strcmp(v, "all"))) {
                 am_error_set(err, E_INVALID, "auto_update must be off, security or all");
-                return -1;
+                goto fail;
             }
-            snprintf(ctx->settings.auto_update, sizeof(ctx->settings.auto_update), "%s", s);
+            snprintf(ctx->settings.auto_update, sizeof(ctx->settings.auto_update), "%s", v);
         } else if (!strcmp(key, "advanced")) {
             if (!json_is_boolean(value)) {
                 am_error_set(err, E_INVALID, "advanced must be boolean");
-                return -1;
+                goto fail;
             }
             ctx->settings.advanced = json_is_true(value);
         } else if (!strcmp(key, "allow_wan_exposure")) {
             if (!json_is_boolean(value)) {
                 am_error_set(err, E_INVALID, "allow_wan_exposure must be boolean");
-                return -1;
+                goto fail;
             }
             ctx->settings.allow_wan_exposure = json_is_true(value);
             wants_wan = json_is_true(value);
         } else if (!strcmp(key, "safe_mode")) {
             if (!json_is_boolean(value)) {
                 am_error_set(err, E_INVALID, "safe_mode must be boolean");
-                return -1;
+                goto fail;
             }
             ctx->settings.safe_mode = json_is_true(value);
         } else if (!strcmp(key, "refresh_hours")) {
             if (!json_is_integer(value) || json_integer_value(value) < 1 ||
                 json_integer_value(value) > 168) {
                 am_error_set(err, E_INVALID, "refresh_hours must be 1..168");
-                return -1;
+                goto fail;
             }
             ctx->settings.refresh_hours = (int)json_integer_value(value);
         } else if (strcmp(key, "settings") && strcmp(key, "op") &&
-                   strcmp(key, "request_id")) {
+                   strcmp(key, "request_id") && strcmp(key, "reauth_token")) {
             am_error_set(err, E_INVALID, "Unknown setting %s", key);
-            return -1;
+            goto fail;
         }
     }
     if (wants_wan) {
@@ -335,22 +340,19 @@ int am_settings_set(am_ctx *ctx, json_t *req, am_error *err)
         if (!token || !*token) {
             am_error_set(err, E_PERMISSION,
                          "allow_wan_exposure requires re-auth");
-            return -1;
+            goto fail;
         }
         if (am_reauth_verify(ctx, token, "addons", err) != 0)
-            return -1;
+            goto fail;
     }
-    {
-        json_t *state = am_state_load(ctx, err);
-        if (!state)
-            return -1;
-        if (am_state_save(ctx, state, err) != 0) {
-            json_decref(state);
-            return -1;
-        }
-        json_decref(state);
-    }
+    if (am_state_save(ctx, state, err) != 0)
+        goto fail;
+    json_decref(state);
     return 0;
+
+fail:
+    json_decref(state);
+    return -1;
 }
 
 json_t *am_serial_load(am_ctx *ctx, const char *line, const char *channel)
