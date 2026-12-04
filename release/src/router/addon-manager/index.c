@@ -1146,6 +1146,27 @@ json_t *am_catalog_detail(am_ctx *ctx, const char *id, const char *version,
     }
     out = json_pack("{s:s,s:b,s:O,s:O}", "id", id, "stale", stale,
                     "addon", addon, "version", ver);
+    if (out) {
+        am_error e;
+        json_t *installed;
+        int revoked = 0;
+        am_error_clear(&e);
+        installed = am_installed_load(ctx, id, &e);
+        json_object_set_new(out, "installed", json_boolean(installed != NULL));
+        if (installed) {
+            json_object_set_new(out, "installed_version",
+                                json_string(am_json_str(installed, "version")));
+            json_decref(installed);
+        }
+        json_object_set_new(out, "compatible",
+                            json_boolean(am_version_compatible(ctx, ver, NULL, 0)));
+        am_error_clear(&e);
+        if (am_revocation_check(ctx, id, am_json_str(ver, "version"),
+                                NULL, 0, &e) != 0 &&
+            !strcmp(e.code, E_REVOKED))
+            revoked = 1;
+        json_object_set_new(out, "revoked", json_boolean(revoked));
+    }
     json_decref(doc);
     return out;
 }

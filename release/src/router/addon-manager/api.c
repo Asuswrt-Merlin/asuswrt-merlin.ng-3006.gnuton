@@ -835,6 +835,8 @@ json_t *am_api_job(am_ctx *ctx, const char *id, am_error *err)
     free(buf);
     free(logpath);
     json_object_set_new(out, "log", tail);
+    json_object_set_new(out, "queue", am_job_list(ctx, 10));
+    json_object_set_new(out, "history", am_job_list(ctx, 50));
     json_decref(job);
     return out;
 }
@@ -1416,14 +1418,25 @@ static json_t *entware_status(am_ctx *ctx, am_error *err)
     }
     {
         json_t *pkgjson = packages ? packages : json_array();
-        json_t *out = json_pack("{s:b,s:s,s:i,s:o,s:o}",
+        char bootpath[AM_MAX_PATH], metapath[AM_MAX_PATH];
+        int bootstrap_staged;
+        snprintf(bootpath, sizeof(bootpath), "%s/incoming/entware-bootstrap.tar.gz",
+                 ctx->state_root);
+        snprintf(metapath, sizeof(metapath), "%s/incoming/entware-bootstrap.json",
+                 ctx->state_root);
+        bootstrap_staged = am_path_exists(bootpath) && am_path_exists(metapath);
+        json_t *out = json_pack("{s:b,s:s,s:i,s:o,s:o,s:o}",
                                 "installed", am_path_exists(ctx->settings.opkg_status),
                                 "version", version,
                                 "package_count", (int)json_array_size(pkgjson),
                                 "storage_candidates", storage,
                                 "download_master", json_pack("{s:b,s:o}",
                                     "conflict", json_array_size(dm) > 0,
-                                    "indicators", dm));
+                                    "indicators", dm),
+                                "bootstrap", json_pack("{s:b,s:s,s:b}",
+                                    "staged", bootstrap_staged,
+                                    "path", bootpath,
+                                    "metadata", am_path_exists(metapath)));
         if (packages)
             json_decref(packages);
         return out;
@@ -1522,9 +1535,10 @@ static json_t *entware_remove(am_ctx *ctx, json_t *request, am_error *err)
 
     if (!json_is_object(consent) ||
         !json_is_true(json_object_get(consent, "accepted")) ||
-        !typed || strcmp(typed, "REMOVE")) {
+        !typed ||
+        (strcmp(typed, "REMOVE") && strcmp(typed, "REMOVE ENTWARE"))) {
         am_error_set(err, E_PERMISSION,
-                     "entware.remove requires typed REMOVE confirmation");
+                     "entware.remove requires typed REMOVE ENTWARE confirmation");
         return NULL;
     }
     installed = am_installed_list(ctx);
@@ -2413,8 +2427,12 @@ json_t *am_api_execute(am_ctx *ctx, json_t *request, am_error *err)
         !strcmp(op, "entware.repair") || !strcmp(op, "entware.remove"))
         return entware_operation(ctx, op, request, err);
     if (!strcmp(op, "advanced.enable") || !strcmp(op, "advanced.disable")) {
-        json_t *tmp = json_pack("{s:b}", "advanced",
-                                !strcmp(op, "advanced.enable"));
+        json_t *tmp;
+        if (!strcmp(op, "advanced.enable") &&
+            reauth_required(ctx, request, "addons", err) != 0)
+            return NULL;
+        tmp = json_pack("{s:b}", "advanced",
+                        !strcmp(op, "advanced.enable"));
         if (am_settings_set(ctx, tmp, err) != 0) {
             json_decref(tmp);
             return NULL;

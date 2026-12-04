@@ -15,7 +15,10 @@
 #include "httpd.h"
 
 #include <bcmnvram.h>
+#include <dirent.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "addon_http.h"
@@ -497,6 +500,7 @@ void do_addons_icon_output(char *path, FILE *stream)
 void do_addons_log_input(char *path, FILE *stream, int len, char *boundary)
 {
     const char *job = get_cgi("job");
+    const char *diagnostics = get_cgi("diagnostics");
     char errbuf[256] = "";
     int status = 404;
     (void)path;
@@ -509,6 +513,42 @@ void do_addons_log_input(char *path, FILE *stream, int len, char *boundary)
         g_get_input_done = 1;
     }
     addons_http.response_status = 0;
+    if (diagnostics && *diagnostics) {
+        char dirpath[ADDON_HTTP_PATH_MAX];
+        char best[ADDON_HTTP_PATH_MAX] = "";
+        char *data = NULL;
+        size_t datalen = 0;
+        DIR *dir;
+        struct dirent *entry;
+        time_t best_time = 0;
+        snprintf(dirpath, sizeof(dirpath), "%s/diagnostics", state_root());
+        dir = opendir(dirpath);
+        if (dir) {
+            while ((entry = readdir(dir)) != NULL) {
+                char candidate[ADDON_HTTP_PATH_MAX];
+                struct stat st;
+                size_t n = strlen(entry->d_name);
+                if (entry->d_name[0] == '.' || n < 5 ||
+                    strcmp(entry->d_name + n - 5, ".json"))
+                    continue;
+                snprintf(candidate, sizeof(candidate), "%s/%s", dirpath,
+                         entry->d_name);
+                if (stat(candidate, &st) == 0 && S_ISREG(st.st_mode) &&
+                    st.st_mtime >= best_time) {
+                    best_time = st.st_mtime;
+                    snprintf(best, sizeof(best), "%s", candidate);
+                }
+            }
+            closedir(dir);
+        }
+        if (best[0] && am_read_file(best, &data, &datalen, 10 * 1024 * 1024) == 0) {
+            g_log_body = data;
+            addons_http.response_status = 200;
+        } else {
+            addons_http.response_status = 404;
+        }
+        return;
+    }
     if (!job || !am_safe_component(job, 96)) {
         addons_http.response_status = 404;
         return;

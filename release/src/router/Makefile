@@ -3435,6 +3435,8 @@ infosvr-install:
 	$(MAKE) -C infosvr INSTALLDIR=$(INSTALLDIR)/infosvr install
 
 ifeq ($(RTCONFIG_ADDONS),y)
+.PHONY: addon-manager addon-manager-install addon-manager-clean
+
 addon-manager: jansson-2.7 zlib $(OPENSSL)
 	@$(SEP)
 	$(MAKE) -C addon-manager

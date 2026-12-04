@@ -267,11 +267,13 @@ int am_settings_set(am_ctx *ctx, json_t *req, am_error *err)
 {
     static const char *const allowed[] = {
         "channel", "auto_update", "advanced", "allow_wan_exposure",
-        "safe_mode", "refresh_hours", "settings", "op", "request_id", NULL
+        "safe_mode", "refresh_hours", "settings", "op", "request_id",
+        "reauth_token", NULL
     };
     json_t *settings = req;
     const char *key;
     json_t *value;
+    int wants_wan = 0;
 
     if (json_is_object(json_object_get(req, "settings")))
         settings = json_object_get(req, "settings");
@@ -308,6 +310,7 @@ int am_settings_set(am_ctx *ctx, json_t *req, am_error *err)
                 return -1;
             }
             ctx->settings.allow_wan_exposure = json_is_true(value);
+            wants_wan = json_is_true(value);
         } else if (!strcmp(key, "safe_mode")) {
             if (!json_is_boolean(value)) {
                 am_error_set(err, E_INVALID, "safe_mode must be boolean");
@@ -326,6 +329,16 @@ int am_settings_set(am_ctx *ctx, json_t *req, am_error *err)
             am_error_set(err, E_INVALID, "Unknown setting %s", key);
             return -1;
         }
+    }
+    if (wants_wan) {
+        const char *token = am_json_str(req, "reauth_token");
+        if (!token || !*token) {
+            am_error_set(err, E_PERMISSION,
+                         "allow_wan_exposure requires re-auth");
+            return -1;
+        }
+        if (am_reauth_verify(ctx, token, "addons", err) != 0)
+            return -1;
     }
     {
         json_t *state = am_state_load(ctx, err);

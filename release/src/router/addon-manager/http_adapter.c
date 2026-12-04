@@ -70,7 +70,8 @@ static int request_field_allowed(const char *key)
         "op", "id", "version", "idempotency_key", "reauth_token",
         "consent", "password", "settings", "request_id", "channel",
         "auto_update", "advanced", "allow_wan_exposure", "safe_mode",
-        "refresh_hours", "scope", "name", "ipk_sha256", "purge", NULL
+        "refresh_hours", "scope", "name", "ipk_sha256", "purge",
+        "sha256", "signature", "key_id", NULL
     };
     size_t i;
     for (i = 0; allowed[i]; i++)

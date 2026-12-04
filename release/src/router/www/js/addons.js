@@ -2285,9 +2285,10 @@ var DICT = {
 		addon.requires_step_up = versionRaw.requires_step_up === true || consentNeedsStepUp(addon.permissions);
 		addon.permissions_hash = String(versionRaw.permissions_hash || addonRaw.permissions_hash || addon.permissions_hash || "");
 		addon.manifest_hash = String(versionRaw.manifest_hash || addonRaw.manifest_hash || addon.manifest_hash || "");
-		addon.compatible = versionRaw.compatible !== false && addonRaw.compatible !== false;
-		addon.revoked = versionRaw.revoked === true || addonRaw.revoked === true;
-		addon.installed = addonRaw.installed === true;
+		addon.compatible = raw.compatible !== false && versionRaw.compatible !== false && addonRaw.compatible !== false;
+		addon.revoked = raw.revoked === true || versionRaw.revoked === true || addonRaw.revoked === true;
+		addon.installed = raw.installed === true || addonRaw.installed === true;
+		addon.installed_version = String(raw.installed_version || addonRaw.installed_version || "");
 		return {
 			detail: addon,
 			addon: addon,
@@ -5901,6 +5902,7 @@ var DICT = {
 								details: codeText(String(data.path))
 							});
 							renderBanners();
+							window.location.href = "addons_log.cgi?diagnostics=1";
 						} else {
 							addBanner("diag-ready", "info", t("Addons_Bundle_Not_Available", "The manager didn't return a downloadable bundle."));
 							renderBanners();
