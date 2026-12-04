@@ -1,0 +1,40 @@
+sequenceDiagram
+    autonumber
+    participant RC as rc / init
+    participant USB as rc/usb.c
+    participant APP as .asusrouter / app_init_run.sh
+    participant ENT as rc.unslung / user startup
+    participant MGR as addon-managerd
+    participant SVC as curated services
+    participant USER as user post-mount scripts
+
+    Note over RC,MGR: Boot: start_services() runs before start_usb()
+    RC->>MGR: start degraded (no /opt assumed)
+
+    USB->>USB: detect and mount ext4 storage
+    USB->>MGR: storage gate (before .asusrouter)
+    MGR->>MGR: validate mount, /opt symlink chain, state, manifests
+    alt validation fails
+        MGR-->>USB: deny app start / keep add-ons offline
+        USB->>APP: skip or legacy path only
+    else validation passes
+        MGR-->>USB: allow app start
+        USB->>APP: run .asusrouter
+        APP->>APP: app_base_link.sh (must not chmod/chown /opt/addons)
+        APP->>APP: start ASUS ipkg apps only (app_init_run.sh)
+        APP-->>USB: return
+        USB->>MGR: storage ready (post-mount hook)
+        MGR->>MGR: re-assert ownership, verify manifests
+        MGR->>SVC: start curated services in dependency order
+        USB->>USER: run user post-mount scripts
+        USER->>ENT: rc.unslung / adopted Entware startup (outside manager)
+    end
+
+    Note over USB,SVC: Unmount: stop curated services before stop_app()/umount()
+    USB->>MGR: storage stopping
+    MGR->>SVC: stop curated services
+    MGR-->>USB: stopped / offline
+    USB->>APP: stop_app() for ASUS ipkg apps
+    USB->>USB: umount
+
+    Note over MGR,ENT: A post-mount-only notification is too late to validate<br/>storage/ownership before .asusrouter. Curated services are<br/>manager-started; adopted rc.unslung/user services remain outside supervision.
