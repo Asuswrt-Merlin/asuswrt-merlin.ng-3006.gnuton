@@ -6,12 +6,14 @@
  * filesystem path, or package URL. Requests use the fixed op set and the
  * documented JSON envelope only.
  *
- * Contract assumptions not spelled out by api-contract.md:
- *  - settings.set carries a "settings" object;
- *  - job.cancel carries the job id in "id";
- *  - entware.bootstrap selects storage in the manager (no disk field exists);
- *  - raw package operations use "id" for the package name;
- *  - diagnostics.export returns a job_id or a manager-local path.
+ * Compatibility notes:
+ *  - appGet requires name(arg) and may wrap the payload under the hook key;
+ *  - raw/external operations use "name", never the add-on "id";
+ *  - remove uses purge:true only for the typed DELETE path;
+ *  - addons_detail accepts both addon/installed and logs/log shapes;
+ *  - addons_entware accepts both the contract and the legacy flat shape;
+ *  - entware.bootstrap has no storage-candidate field yet, so the selected
+ *    candidate is UI state and the manager chooses the validated mount.
  * See the WebUI report for the mismatch list.
  */
 
@@ -31,7 +33,10 @@
 		installed: "addons_installed",
 		updates: "addons_updates",
 		activity: "addons_job",
-		settings: "addons_settings"
+		settings: "addons_settings",
+		raw: "addons_raw",
+		detail: "addons_detail",
+		entware: "addons_entware"
 	};
 
 	var ALLOWED_VIEWS = {
@@ -53,6 +58,14 @@
 		"restart": 1,
 		"job.cancel": 1,
 		"settings.set": 1,
+		"raw.install": 1,
+		"raw.update": 1,
+		"raw.remove": 1,
+		"external.manage": 1,
+		"external.unmanage": 1,
+		"pause_all": 1,
+		"resume_all": 1,
+		"state.reset": 1,
 		"entware.bootstrap": 1,
 		"entware.adopt": 1,
 		"entware.repair": 1,
@@ -190,6 +203,7 @@ var DICT = {
 		"Addons_All": "<#Addons_All#>",
 		"Addons_All_Categories": "<#Addons_All_Categories#>",
 		"Addons_All_Up_To_Date": "<#Addons_All_Up_To_Date#>",
+		"Addons_Already_Managed": "<#Addons_Already_Managed#>",
 		"Addons_Already_Up_To_Date": "<#Addons_Already_Up_To_Date#>",
 		"Addons_Auto_All": "<#Addons_Auto_All#>",
 		"Addons_Auto_Off": "<#Addons_Auto_Off#>",
@@ -202,6 +216,7 @@ var DICT = {
 		"Addons_Back_To_Activity": "<#Addons_Back_To_Activity#>",
 		"Addons_Back_To_Discover": "<#Addons_Back_To_Discover#>",
 		"Addons_Back_To_Router": "<#Addons_Back_To_Router#>",
+		"Addons_Blocked": "<#Addons_Blocked#>",
 		"Addons_Bootstrap_No_Metadata": "<#Addons_Bootstrap_No_Metadata#>",
 		"Addons_Breadcrumb": "<#Addons_Breadcrumb#>",
 		"Addons_Browse_Addons": "<#Addons_Browse_Addons#>",
@@ -248,8 +263,10 @@ var DICT = {
 		"Addons_Clock_Impact": "<#Addons_Clock_Impact#>",
 		"Addons_Clock_Unsynchronized": "<#Addons_Clock_Unsynchronized#>",
 		"Addons_Compatible_Only": "<#Addons_Compatible_Only#>",
+		"Addons_Config_Field": "<#Addons_Config_Field#>",
 		"Addons_Config_Read_Only": "<#Addons_Config_Read_Only#>",
 		"Addons_Configuration": "<#Addons_Configuration#>",
+		"Addons_Configuration_After": "<#Addons_Configuration_After#>",
 		"Addons_Confirm_Password": "<#Addons_Confirm_Password#>",
 		"Addons_Confirmed_Ago": "<#Addons_Confirmed_Ago#>",
 		"Addons_Confirmed_Just_Now": "<#Addons_Confirmed_Just_Now#>",
@@ -273,15 +290,22 @@ var DICT = {
 		"Addons_Data_Kept": "<#Addons_Data_Kept#>",
 		"Addons_Data_Kept_At": "<#Addons_Data_Kept_At#>",
 		"Addons_Data_Location": "<#Addons_Data_Location#>",
+		"Addons_Declared": "<#Addons_Declared#>",
 		"Addons_Delete_Data": "<#Addons_Delete_Data#>",
 		"Addons_Delete_Data_Warning": "<#Addons_Delete_Data_Warning#>",
 		"Addons_Dependencies": "<#Addons_Dependencies#>",
+		"Addons_Dependencies_Added": "<#Addons_Dependencies_Added#>",
+		"Addons_Dependencies_Removed": "<#Addons_Dependencies_Removed#>",
+		"Addons_Dependencies_Upgraded": "<#Addons_Dependencies_Upgraded#>",
 		"Addons_Dependency": "<#Addons_Dependency#>",
+		"Addons_Dependency_Delta": "<#Addons_Dependency_Delta#>",
 		"Addons_Dependency_Read_Only": "<#Addons_Dependency_Read_Only#>",
 		"Addons_Dependents": "<#Addons_Dependents#>",
+		"Addons_Description": "<#Addons_Description#>",
 		"Addons_Detail_Sections": "<#Addons_Detail_Sections#>",
 		"Addons_Details": "<#Addons_Details#>",
 		"Addons_Detected_Indicators": "<#Addons_Detected_Indicators#>",
+		"Addons_Device": "<#Addons_Device#>",
 		"Addons_Diagnostics": "<#Addons_Diagnostics#>",
 		"Addons_Diagnostics_About": "<#Addons_Diagnostics_About#>",
 		"Addons_Diagnostics_CLI": "<#Addons_Diagnostics_CLI#>",
@@ -291,6 +315,7 @@ var DICT = {
 		"Addons_Discard_Title": "<#Addons_Discard_Title#>",
 		"Addons_Discover_Raw_Note": "<#Addons_Discover_Raw_Note#>",
 		"Addons_Discover_Subtitle": "<#Addons_Discover_Subtitle#>",
+		"Addons_Disk_Delta": "<#Addons_Disk_Delta#>",
 		"Addons_Disk_Low": "<#Addons_Disk_Low#>",
 		"Addons_Disk_Low_Impact": "<#Addons_Disk_Low_Impact#>",
 		"Addons_Dismiss": "<#Addons_Dismiss#>",
@@ -299,6 +324,7 @@ var DICT = {
 		"Addons_Download_Log": "<#Addons_Download_Log#>",
 		"Addons_Duration": "<#Addons_Duration#>",
 		"Addons_Elapsed": "<#Addons_Elapsed#>",
+		"Addons_Eligible": "<#Addons_Eligible#>",
 		"Addons_Enable_Advanced": "<#Addons_Enable_Advanced#>",
 		"Addons_Enable_WAN": "<#Addons_Enable_WAN#>",
 		"Addons_Entware": "<#Addons_Entware#>",
@@ -319,9 +345,12 @@ var DICT = {
 		"Addons_External_Interface": "<#Addons_External_Interface#>",
 		"Addons_External_Locked": "<#Addons_External_Locked#>",
 		"Addons_External_Manage_About": "<#Addons_External_Manage_About#>",
+		"Addons_External_Manage_Ack": "<#Addons_External_Manage_Ack#>",
+		"Addons_External_Managed": "<#Addons_External_Managed#>",
 		"Addons_External_Not_Supervised": "<#Addons_External_Not_Supervised#>",
 		"Addons_External_Read_Only": "<#Addons_External_Read_Only#>",
 		"Addons_External_Warning": "<#Addons_External_Warning#>",
+		"Addons_Filesystem": "<#Addons_Filesystem#>",
 		"Addons_Firewall": "<#Addons_Firewall#>",
 		"Addons_Firewall_DNS": "<#Addons_Firewall_DNS#>",
 		"Addons_Fixed_In": "<#Addons_Fixed_In#>",
@@ -337,6 +366,7 @@ var DICT = {
 		"Addons_History": "<#Addons_History#>",
 		"Addons_Incompatible": "<#Addons_Incompatible#>",
 		"Addons_Incompatible_Reason": "<#Addons_Incompatible_Reason#>",
+		"Addons_Init_Scripts": "<#Addons_Init_Scripts#>",
 		"Addons_Install": "<#Addons_Install#>",
 		"Addons_Install_About": "<#Addons_Install_About#>",
 		"Addons_Install_Ack": "<#Addons_Install_Ack#>",
@@ -374,12 +404,16 @@ var DICT = {
 		"Addons_Loading": "<#Addons_Loading#>",
 		"Addons_Loading_Activity": "<#Addons_Loading_Activity#>",
 		"Addons_Loading_Catalog": "<#Addons_Loading_Catalog#>",
+		"Addons_Loading_Details": "<#Addons_Loading_Details#>",
+		"Addons_Loading_Entware": "<#Addons_Loading_Entware#>",
+		"Addons_Loading_Raw": "<#Addons_Loading_Raw#>",
 		"Addons_Loading_Settings": "<#Addons_Loading_Settings#>",
 		"Addons_Log_Tail": "<#Addons_Log_Tail#>",
 		"Addons_Logs": "<#Addons_Logs#>",
 		"Addons_Manage": "<#Addons_Manage#>",
 		"Addons_Manage_Advanced": "<#Addons_Manage_Advanced#>",
 		"Addons_Manage_External": "<#Addons_Manage_External#>",
+		"Addons_Managed": "<#Addons_Managed#>",
 		"Addons_Manager": "<#Addons_Manager#>",
 		"Addons_Manager_Unavailable": "<#Addons_Manager_Unavailable#>",
 		"Addons_Manager_Unavailable_Impact": "<#Addons_Manager_Unavailable_Impact#>",
@@ -389,6 +423,7 @@ var DICT = {
 		"Addons_Manual_Review": "<#Addons_Manual_Review#>",
 		"Addons_Menu": "<#Addons_Menu#>",
 		"Addons_Minutes_Ago": "<#Addons_Minutes_Ago#>",
+		"Addons_Mount": "<#Addons_Mount#>",
 		"Addons_Mutations_Unavailable": "<#Addons_Mutations_Unavailable#>",
 		"Addons_Name": "<#Addons_Name#>",
 		"Addons_Need_Review": "<#Addons_Need_Review#>",
@@ -406,21 +441,21 @@ var DICT = {
 		"Addons_No_Changelog": "<#Addons_No_Changelog#>",
 		"Addons_No_Config": "<#Addons_No_Config#>",
 		"Addons_No_Dependencies": "<#Addons_No_Dependencies#>",
+		"Addons_No_Dependency_Changes": "<#Addons_No_Dependency_Changes#>",
 		"Addons_No_Description": "<#Addons_No_Description#>",
-		"Addons_No_Disk_List": "<#Addons_No_Disk_List#>",
-		"Addons_No_Disk_List_Text": "<#Addons_No_Disk_List_Text#>",
 		"Addons_No_Entware_Found": "<#Addons_No_Entware_Found#>",
 		"Addons_No_Firewall_DNS": "<#Addons_No_Firewall_DNS#>",
 		"Addons_No_History_Hook": "<#Addons_No_History_Hook#>",
 		"Addons_No_Log_Yet": "<#Addons_No_Log_Yet#>",
 		"Addons_No_Logs": "<#Addons_No_Logs#>",
-		"Addons_No_Manage_Op": "<#Addons_No_Manage_Op#>",
 		"Addons_No_Package_List": "<#Addons_No_Package_List#>",
+		"Addons_No_Package_List_Text": "<#Addons_No_Package_List_Text#>",
 		"Addons_No_Permission_Data": "<#Addons_No_Permission_Data#>",
-		"Addons_No_Raw_Hook": "<#Addons_No_Raw_Hook#>",
 		"Addons_No_Recovery": "<#Addons_No_Recovery#>",
+		"Addons_No_Restart": "<#Addons_No_Restart#>",
 		"Addons_No_Results": "<#Addons_No_Results#>",
 		"Addons_No_Review": "<#Addons_No_Review#>",
+		"Addons_No_Storage_Candidates": "<#Addons_No_Storage_Candidates#>",
 		"Addons_No_Summary": "<#Addons_No_Summary#>",
 		"Addons_No_Web_Interface": "<#Addons_No_Web_Interface#>",
 		"Addons_Not_Available": "<#Addons_Not_Available#>",
@@ -430,6 +465,7 @@ var DICT = {
 		"Addons_Not_Included": "<#Addons_Not_Included#>",
 		"Addons_Not_Installed": "<#Addons_Not_Installed#>",
 		"Addons_Not_Installed_Message": "<#Addons_Not_Installed_Message#>",
+		"Addons_Not_Managed": "<#Addons_Not_Managed#>",
 		"Addons_Not_Set_Up_Text": "<#Addons_Not_Set_Up_Text#>",
 		"Addons_Not_Set_Up_Yet": "<#Addons_Not_Set_Up_Yet#>",
 		"Addons_Nothing_Installed": "<#Addons_Nothing_Installed#>",
@@ -445,8 +481,10 @@ var DICT = {
 		"Addons_Open_Settings": "<#Addons_Open_Settings#>",
 		"Addons_Operation": "<#Addons_Operation#>",
 		"Addons_Overview": "<#Addons_Overview#>",
+		"Addons_Ownership": "<#Addons_Ownership#>",
 		"Addons_Package": "<#Addons_Package#>",
 		"Addons_Package_Not_Available": "<#Addons_Package_Not_Available#>",
+		"Addons_Packages": "<#Addons_Packages#>",
 		"Addons_Password_Never_Stored": "<#Addons_Password_Never_Stored#>",
 		"Addons_Password_Reauth": "<#Addons_Password_Reauth#>",
 		"Addons_Password_Required": "<#Addons_Password_Required#>",
@@ -463,18 +501,21 @@ var DICT = {
 		"Addons_Permission_Delta_Changed": "<#Addons_Permission_Delta_Changed#>",
 		"Addons_Permission_Delta_None": "<#Addons_Permission_Delta_None#>",
 		"Addons_Permissions": "<#Addons_Permissions#>",
+		"Addons_Permissions_Added": "<#Addons_Permissions_Added#>",
 		"Addons_Permissions_Changed": "<#Addons_Permissions_Changed#>",
 		"Addons_Permissions_Changed_Warning": "<#Addons_Permissions_Changed_Warning#>",
+		"Addons_Permissions_Removed": "<#Addons_Permissions_Removed#>",
+		"Addons_Permissions_Unchanged": "<#Addons_Permissions_Unchanged#>",
 		"Addons_Position": "<#Addons_Position#>",
 		"Addons_Progress": "<#Addons_Progress#>",
 		"Addons_Publisher": "<#Addons_Publisher#>",
-		"Addons_Purge_Unsupported": "<#Addons_Purge_Unsupported#>",
 		"Addons_Queue": "<#Addons_Queue#>",
 		"Addons_Queued_Close": "<#Addons_Queued_Close#>",
 		"Addons_Raw_Ack": "<#Addons_Raw_Ack#>",
 		"Addons_Raw_Blocked": "<#Addons_Raw_Blocked#>",
 		"Addons_Raw_Blocked_Short": "<#Addons_Raw_Blocked_Short#>",
 		"Addons_Raw_Gate": "<#Addons_Raw_Gate#>",
+		"Addons_Raw_No_Hash": "<#Addons_Raw_No_Hash#>",
 		"Addons_Raw_Package_Warning": "<#Addons_Raw_Package_Warning#>",
 		"Addons_Raw_Queued": "<#Addons_Raw_Queued#>",
 		"Addons_Raw_Remove_Ack": "<#Addons_Raw_Remove_Ack#>",
@@ -516,8 +557,9 @@ var DICT = {
 		"Addons_Rescan": "<#Addons_Rescan#>",
 		"Addons_Reset_About": "<#Addons_Reset_About#>",
 		"Addons_Reset_State": "<#Addons_Reset_State#>",
-		"Addons_Reset_Unsupported": "<#Addons_Reset_Unsupported#>",
 		"Addons_Restart": "<#Addons_Restart#>",
+		"Addons_Restart_Impact": "<#Addons_Restart_Impact#>",
+		"Addons_Restart_Required": "<#Addons_Restart_Required#>",
 		"Addons_Result": "<#Addons_Result#>",
 		"Addons_Resume_All": "<#Addons_Resume_All#>",
 		"Addons_Resume_Confirm": "<#Addons_Resume_Confirm#>",
@@ -597,17 +639,22 @@ var DICT = {
 		"Addons_Stop": "<#Addons_Stop#>",
 		"Addons_Storage": "<#Addons_Storage#>",
 		"Addons_Storage_Ack": "<#Addons_Storage_Ack#>",
+		"Addons_Storage_Ack_Required": "<#Addons_Storage_Ack_Required#>",
+		"Addons_Storage_Candidates": "<#Addons_Storage_Candidates#>",
 		"Addons_Storage_Change_About": "<#Addons_Storage_Change_About#>",
+		"Addons_Storage_Change_Unsupported": "<#Addons_Storage_Change_Unsupported#>",
 		"Addons_Storage_Change_Warning": "<#Addons_Storage_Change_Warning#>",
 		"Addons_Storage_Full_Impact": "<#Addons_Storage_Full_Impact#>",
 		"Addons_Storage_Full_Reason": "<#Addons_Storage_Full_Reason#>",
 		"Addons_Storage_Missing": "<#Addons_Storage_Missing#>",
 		"Addons_Storage_Missing_Impact": "<#Addons_Storage_Missing_Impact#>",
 		"Addons_Storage_Needed": "<#Addons_Storage_Needed#>",
+		"Addons_Storage_Not_Eligible": "<#Addons_Storage_Not_Eligible#>",
 		"Addons_Storage_Offline_Reason": "<#Addons_Storage_Offline_Reason#>",
 		"Addons_Storage_Problem": "<#Addons_Storage_Problem#>",
 		"Addons_Storage_Read_Only_Reason": "<#Addons_Storage_Read_Only_Reason#>",
 		"Addons_Storage_Ready_Text": "<#Addons_Storage_Ready_Text#>",
+		"Addons_Storage_Requires_Ext4": "<#Addons_Storage_Requires_Ext4#>",
 		"Addons_System": "<#Addons_System#>",
 		"Addons_Tab_Activity": "<#Addons_Tab_Activity#>",
 		"Addons_Tab_Discover": "<#Addons_Tab_Discover#>",
@@ -621,7 +668,6 @@ var DICT = {
 		"Addons_Turn_Off_Advanced": "<#Addons_Turn_Off_Advanced#>",
 		"Addons_Type_Allow": "<#Addons_Type_Allow#>",
 		"Addons_Type_Delete": "<#Addons_Type_Delete#>",
-		"Addons_Type_Manage": "<#Addons_Type_Manage#>",
 		"Addons_Type_Remove_Entware": "<#Addons_Type_Remove_Entware#>",
 		"Addons_Type_Reset": "<#Addons_Type_Reset#>",
 		"Addons_Type_To_Confirm": "<#Addons_Type_To_Confirm#>",
@@ -633,6 +679,7 @@ var DICT = {
 		"Addons_Unknown_Permission_Desc": "<#Addons_Unknown_Permission_Desc#>",
 		"Addons_Unknown_Trust": "<#Addons_Unknown_Trust#>",
 		"Addons_Unknown_View": "<#Addons_Unknown_View#>",
+		"Addons_Unmanage_External": "<#Addons_Unmanage_External#>",
 		"Addons_Unverified_Entware": "<#Addons_Unverified_Entware#>",
 		"Addons_Up_To_Date": "<#Addons_Up_To_Date#>",
 		"Addons_Update": "<#Addons_Update#>",
@@ -709,6 +756,7 @@ var DICT = {
 		jobFailures: 0,
 		stateInFlight: false,
 		pageInFlight: false,
+		pendingPage: false,
 		jobInFlight: false,
 		stateTimer: null,
 		jobTimer: null,
@@ -721,6 +769,7 @@ var DICT = {
 		navDepth: 0,
 		invoker: null,
 		filters: { query: "", category: "all", compatible: true },
+		setupDisk: "",
 		installedFilter: "all",
 		installedQuery: "",
 		updatesExpanded: false,
@@ -1126,6 +1175,20 @@ var DICT = {
 			}
 		});
 		return params;
+	}
+
+	function pageHookForRoute() {
+		var view = A.route ? A.route.view : "default";
+		if (A.page === "discover" && (view === "raw" || view === "raw-detail" || view === "raw-install")) {
+			return PAGE_HOOKS.raw;
+		}
+		if (A.page === "installed" && (view === "detail" || view === "remove")) {
+			return PAGE_HOOKS.detail;
+		}
+		if (A.page === "settings" && (view === "setup" || view === "adopt" || view === "conflict" || view === "storage" || view === "entware-remove")) {
+			return PAGE_HOOKS.entware;
+		}
+		return PAGE_HOOKS[A.page] || "";
 	}
 
 	function pageUrl(page, view, params) {
@@ -1542,11 +1605,14 @@ var DICT = {
 			envelope.password = String(fields.password || "");
 			return envelope;
 		}
-		["id", "version", "idempotency_key", "reauth_token"].forEach(function (key) {
+		["id", "version", "idempotency_key", "reauth_token", "name", "ipk_sha256"].forEach(function (key) {
 			if (fields[key] !== undefined && fields[key] !== null && fields[key] !== "") {
 				envelope[key] = String(fields[key]);
 			}
 		});
+		if (fields.purge === true || fields.purge === false) {
+			envelope.purge = fields.purge;
+		}
 		if (fields.consent && typeof fields.consent === "object") {
 			envelope.consent = {
 				permissions_hash: String(fields.consent.permissions_hash || ""),
@@ -2140,6 +2206,13 @@ var DICT = {
 		};
 	}
 
+	function trustLevel(raw) {
+		if (raw && typeof raw === "object") {
+			return String(raw.level || "");
+		}
+		return String(raw || "");
+	}
+
 	function normalizeCatalogAddon(raw) {
 		raw = raw || {};
 		return {
@@ -2147,7 +2220,7 @@ var DICT = {
 			name: String(raw.name || raw.id || ""),
 			summary: String(raw.summary || ""),
 			description: String(raw.description || ""),
-			trust: String(raw.trust || ""),
+			trust: trustLevel(raw.trust),
 			category: String(raw.category || ""),
 			version: String(raw.version || ""),
 			installed: raw.installed === true,
@@ -2184,15 +2257,68 @@ var DICT = {
 		};
 	}
 
+	function normalizeCatalogDetail(raw) {
+		raw = raw || {};
+		var addonRaw = raw.addon || raw.addons || {};
+		var versionRaw = raw.version || {};
+		var addon = normalizeCatalogAddon(addonRaw);
+		addon.version = String(versionRaw.version || addonRaw.version || "");
+		addon.size = versionRaw.size === undefined ? addon.size : number(versionRaw.size);
+		addon.permissions = Array.isArray(versionRaw.permissions) ? versionRaw.permissions : addon.permissions;
+		addon.changelog = String(versionRaw.changelog || addonRaw.changelog || addon.changelog || "");
+		addon.dependencies = Array.isArray(versionRaw.dependencies) ? versionRaw.dependencies : (Array.isArray(addonRaw.dependencies) ? addonRaw.dependencies : []);
+		addon.config_schema = Array.isArray(versionRaw.config_schema) ? versionRaw.config_schema : (Array.isArray(addonRaw.config_schema) ? addonRaw.config_schema : []);
+		addon.firewall = versionRaw.firewall || addonRaw.firewall || null;
+		addon.dns = versionRaw.dns || addonRaw.dns || null;
+		addon.service = versionRaw.service || addonRaw.service || null;
+		addon.hooks = versionRaw.hooks || addonRaw.hooks || null;
+		addon.breaking = versionRaw.breaking === true;
+		addon.manual_update = versionRaw.manual_update === true;
+		addon.security = versionRaw.security === true;
+		addon.released = String(versionRaw.released || "");
+		addon.update_policy = String(versionRaw.update_policy || "");
+		addon.icon = addonRaw.icon || versionRaw.icon || addon.icon || null;
+		addon.ui = addonRaw.ui || versionRaw.ui || addon.ui || null;
+		addon.support = addonRaw.support || null;
+		addon.source = addonRaw.source || versionRaw.source || addon.source || "";
+		addon.license = addonRaw.license || versionRaw.license || addon.license || "";
+		addon.requires_step_up = versionRaw.requires_step_up === true || consentNeedsStepUp(addon.permissions);
+		addon.permissions_hash = String(versionRaw.permissions_hash || addonRaw.permissions_hash || addon.permissions_hash || "");
+		addon.manifest_hash = String(versionRaw.manifest_hash || addonRaw.manifest_hash || addon.manifest_hash || "");
+		addon.compatible = versionRaw.compatible !== false && addonRaw.compatible !== false;
+		addon.revoked = versionRaw.revoked === true || addonRaw.revoked === true;
+		addon.installed = addonRaw.installed === true;
+		return {
+			detail: addon,
+			addon: addon,
+			version: versionRaw,
+			catalog: {
+				serial: raw.serial === undefined ? null : number(raw.serial),
+				stale: raw.stale === true,
+				generated: String(raw.generated || "")
+			},
+			addons: []
+		};
+	}
+
 	function normalizePackage(raw) {
 		raw = raw || {};
+		var installed = raw.state === "installed";
+		var external = raw.external === true || (installed && raw.managed !== true);
+		var managed = raw.managed === true || (raw.managed !== false && installed && !external);
+		var size = raw.size;
+		if (size === undefined) {
+			size = raw.installed_size;
+		}
 		return {
 			name: String(raw.name || ""),
 			version: String(raw.version || ""),
-			external: raw.external === true,
-			managed: raw.managed === true,
+			external: external,
+			managed: managed,
 			state: String(raw.state || ""),
-			size: raw.size === undefined ? null : number(raw.size),
+			size: size === undefined ? null : number(size),
+			installed_size: raw.installed_size === undefined ? null : number(raw.installed_size),
+			ipk_sha256: /^[0-9a-f]{64}$/.test(String(raw.ipk_sha256 || "")) ? String(raw.ipk_sha256) : "",
 			source: String(raw.source || ""),
 			description: String(raw.description || ""),
 			blocked: raw.blocked === true || raw.unsafe === true,
@@ -2202,8 +2328,146 @@ var DICT = {
 		};
 	}
 
+	function normalizeRevocationFor(raw, id, version) {
+		if (!raw) {
+			return null;
+		}
+		var list = Array.isArray(raw) ? raw : (Array.isArray(raw.revocations) ? raw.revocations : null);
+		if (list) {
+			for (var i = 0; i < list.length; i++) {
+				var item = list[i] || {};
+				if (item.id !== id && item.addon_id !== id) {
+					continue;
+				}
+				if (item.versions === undefined || (Array.isArray(item.versions) && (item.versions.indexOf(version) !== -1 || item.versions.indexOf("*") !== -1))) {
+					return item;
+				}
+			}
+			return null;
+		}
+		if (raw.id || raw.addon_id || raw.severity) {
+			return raw;
+		}
+		return null;
+	}
+
+	function normalizeInstalledDetail(raw) {
+		raw = raw || {};
+		var base = raw.addon || raw.installed || {};
+		var addon = normalizeCatalogAddon(base);
+		addon.installed = true;
+		var metadata = raw.version_metadata || base.version_metadata || null;
+		if (metadata) {
+			if (metadata.description) {
+				addon.description = String(metadata.description);
+			}
+			if (Array.isArray(metadata.permissions)) {
+				addon.permissions = metadata.permissions;
+			}
+			if (metadata.trust) {
+				addon.trust = String(metadata.trust);
+			}
+			if (metadata.service) {
+				addon.service = metadata.service;
+			}
+			if (metadata.changelog) {
+				addon.changelog = String(metadata.changelog);
+			}
+			if (Array.isArray(metadata.dependencies)) {
+				addon.dependencies = metadata.dependencies;
+			}
+			if (metadata.firewall) {
+				addon.firewall = metadata.firewall;
+			}
+			if (metadata.dns) {
+				addon.dns = metadata.dns;
+			}
+			if (metadata.size !== undefined) {
+				addon.size = number(metadata.size);
+			}
+			if (Array.isArray(metadata.config_schema)) {
+				addon.config_schema = metadata.config_schema;
+			}
+		}
+		addon.config_schema = Array.isArray(raw.config_schema) ? raw.config_schema
+			: (Array.isArray(base.config_schema) ? base.config_schema
+				: (Array.isArray(addon.config_schema) ? addon.config_schema : []));
+		addon.config = raw.config && typeof raw.config === "object" ? raw.config : (base.config || addon.config || {});
+		addon.logs = raw.logs !== undefined ? raw.logs : (raw.log !== undefined ? raw.log : "");
+		addon.revocation = normalizeRevocationFor(raw.revocation, addon.id, addon.version);
+		addon.dependents = Array.isArray(raw.dependents) ? raw.dependents : (Array.isArray(base.dependents) ? base.dependents : []);
+		addon.version_metadata = metadata;
+		return {
+			detail: addon,
+			addon: addon,
+			config_schema: addon.config_schema,
+			config: addon.config,
+			logs: addon.logs,
+			revocation: addon.revocation,
+			dependents: addon.dependents,
+			version_metadata: metadata
+		};
+	}
+
+	function normalizeEntwareCandidate(raw) {
+		raw = raw || {};
+		var mount = String(raw.mount || raw.path || "");
+		var fs = String(raw.fs || raw.filesystem || "");
+		var eligible = raw.eligible !== false;
+		var reason = String(raw.reason || "");
+		if (!eligible && !reason) {
+			reason = fs && fs !== "ext4" ? t("Addons_Storage_Requires_Ext4", "Entware requires ext4.") : t("Addons_Storage_Not_Eligible", "Not eligible");
+		}
+		return {
+			device: String(raw.device || ""),
+			mount: mount,
+			fs: fs,
+			free_bytes: raw.free_bytes === undefined ? null : number(raw.free_bytes),
+			eligible: eligible,
+			reason: reason
+		};
+	}
+
+	function normalizeEntwareData(raw) {
+		raw = raw || {};
+		var entware = raw.entware || {};
+		var storage = raw.storage || {};
+		var legacyInstalled = raw.installed === true;
+		var dm = raw.downloadmaster === true || (raw.download_master && raw.download_master.conflict === true);
+		var indicators = raw.indicators || (raw.download_master && raw.download_master.indicators) || [];
+		var candidates = raw.candidates || raw.storage_candidates || [];
+		var packageCount = entware.packages;
+		if (packageCount === undefined) {
+			packageCount = raw.package_count;
+		}
+		return {
+			entware: {
+				state: String(entware.state || (legacyInstalled ? "ready" : "not_set_up")),
+				version: String(entware.version || raw.version || ""),
+				packages: packageCount === undefined ? null : number(packageCount)
+			},
+			storage: {
+				root: String(storage.root || ""),
+				free_bytes: storage.free_bytes === undefined ? null : number(storage.free_bytes)
+			},
+			candidates: (Array.isArray(candidates) ? candidates : []).map(normalizeEntwareCandidate),
+			downloadmaster: dm === true,
+			indicators: Array.isArray(indicators) ? indicators : []
+		};
+	}
+
+	function normalizeRawData(raw) {
+		raw = raw || {};
+		return {
+			packages: (Array.isArray(raw.packages) ? raw.packages : []).map(normalizePackage)
+		};
+	}
+
 	function normalizeCatalog(raw) {
 		raw = raw || {};
+		if (raw.addon && raw.version) {
+			return normalizeCatalogDetail(raw);
+		}
 		return {
 			catalog: raw.catalog || {},
 			addons: (Array.isArray(raw.addons) ? raw.addons : []).map(normalizeCatalogAddon),
@@ -2225,6 +2489,15 @@ var DICT = {
 			checked: String(raw.checked || ""),
 			updates: (Array.isArray(raw.updates) ? raw.updates : []).map(function (item) {
 				item = item || {};
+				var delta = item.permission_deltas || item.permission_delta || item.permissions_delta || {};
+				var added = item.permissions_added || delta.added || delta.permissions_added || [];
+				var removed = item.permissions_removed || delta.removed || delta.permissions_removed || [];
+				var unchanged = item.permissions_unchanged || delta.unchanged || delta.permissions_unchanged || [];
+				var deps = item.dependency_changes || item.dependency_delta || {};
+				var depsAdded = item.dependencies_added || deps.added || [];
+				var depsRemoved = item.dependencies_removed || deps.removed || [];
+				var depsUpgraded = item.dependencies_upgraded || deps.upgraded || deps.changed || [];
+				var permissionsChanged = item.permissions_changed === true || added.length > 0 || removed.length > 0;
 				return {
 					id: String(item.id || ""),
 					name: String(item.name || item.id || ""),
@@ -2233,9 +2506,19 @@ var DICT = {
 					security: item.security === true,
 					breaking: item.breaking === true,
 					manual: item.manual === true,
-					permissions_changed: item.permissions_changed === true,
+					permissions_changed: permissionsChanged,
+					permissions_added: Array.isArray(added) ? added : [],
+					permissions_removed: Array.isArray(removed) ? removed : [],
+					permissions_unchanged: Array.isArray(unchanged) ? unchanged : [],
+					dependencies_added: Array.isArray(depsAdded) ? depsAdded : [],
+					dependencies_removed: Array.isArray(depsRemoved) ? depsRemoved : [],
+					dependencies_upgraded: Array.isArray(depsUpgraded) ? depsUpgraded : [],
+					disk_delta: item.disk_delta === undefined ? null : number(item.disk_delta),
+					restart_required: item.restart_required === true,
 					high_risk: item.high_risk === true,
 					size: item.size === undefined ? null : number(item.size),
+					download_size: item.download_size === undefined ? null : number(item.download_size),
+					installed_size: item.installed_size === undefined ? null : number(item.installed_size),
 					changelog: String(item.changelog || ""),
 					requires_step_up: item.requires_step_up === true,
 					permissions_hash: String(item.permissions_hash || ""),
@@ -2255,9 +2538,18 @@ var DICT = {
 		};
 	}
 
-	function normalizePage(raw) {
+	function normalizePage(raw, hook) {
 		if (!raw || typeof raw !== "object") {
 			return raw;
+		}
+		if (hook === PAGE_HOOKS.raw) {
+			return normalizeRawData(raw);
+		}
+		if (hook === PAGE_HOOKS.detail) {
+			return normalizeInstalledDetail(raw);
+		}
+		if (hook === PAGE_HOOKS.entware) {
+			return normalizeEntwareData(raw);
 		}
 		if (A.page === "discover") {
 			return normalizeCatalog(raw);
@@ -2298,6 +2590,28 @@ var DICT = {
 			return A.pageData.settings;
 		}
 		return A.state ? A.state.settings : normalizeSettings({});
+	}
+
+	function detailAddon(id) {
+		if (A.pageData && A.pageData.detail && (!id || A.pageData.detail.id === id)) {
+			return A.pageData.detail;
+		}
+		return null;
+	}
+
+	function discoverDetail(id) {
+		return detailAddon(id);
+	}
+
+	function pageEntware() {
+		if (A.pageData && A.pageData.entware && A.pageData.candidates) {
+			return A.pageData;
+		}
+		var s = A.state || normalizeState({});
+		return normalizeEntwareData({
+			entware: { state: s.entware.state, version: s.entware.version },
+			storage: { root: s.storage.root, free_bytes: s.storage.free_bytes }
+		});
 	}
 
 	function findById(list, id) {
@@ -3022,6 +3336,15 @@ var DICT = {
 	function renderDiscover() {
 		var route = A.route;
 		updateDocumentTitle(route.view === "detail" && route.params.id ? route.params.id : "");
+		if ((route.view === "raw" || route.view === "raw-detail" || route.view === "raw-install") && A.pageHook !== PAGE_HOOKS.raw) {
+			return loadingState(t("Addons_Loading_Raw", "Loading Entware packages..."), 3);
+		}
+		if ((route.view === "detail" || route.view === "install") && A.pageHook !== PAGE_HOOKS.discover) {
+			return loadingState(t("Addons_Loading_Catalog", "Loading catalog..."), 3);
+		}
+		if (route.view === "default" && A.pageData && !A.pageData.addons && !A.pageError) {
+			return loadingState(t("Addons_Loading_Catalog", "Loading catalog..."), 3);
+		}
 		if (!A.pageData && A.pageError) {
 			return errorState(pageErrorTitle(t("Addons_Catalog_Load_Error", "We couldn't load the catalog. Check your internet connection and try again.")), function () { loadPage(true); });
 		}
@@ -3277,7 +3600,7 @@ var DICT = {
 			append(wrap, emptyState(t("Addons_Not_Found", "We couldn't find that item"), "", [linkButton(t("Addons_Back_To_Discover", "Back to Discover"), viewHref("default", {}))]));
 			return wrap;
 		}
-		var addon = findById(catalogAddons(), id);
+		var addon = discoverDetail(id) || findById(catalogAddons(), id);
 		if (!addon) {
 			append(wrap, emptyState(t("Addons_Not_In_Catalog", "This add-on isn't in the current catalog."), "", [
 				linkButton(t("Addons_Back_To_Discover", "Back to Discover"), viewHref("default", {})),
@@ -3325,6 +3648,13 @@ var DICT = {
 		})) : paragraph(t("Addons_No_Dependencies", "No dependency details were provided."), "addons-muted");
 		append(wrap, section(t("Addons_Dependencies", "Dependencies"), [deps]));
 		append(wrap, section(t("Addons_Changelog", "Changelog"), [paragraph(addon.changelog || t("Addons_No_Changelog", "No changelog was provided."))]));
+		if (addon.config_schema && addon.config_schema.length) {
+			append(wrap, section(t("Addons_Configuration", "Configuration"), [
+				list(addon.config_schema.map(function (field) {
+					return String(field.label || field.key || t("Addons_Config_Field", "Setting"));
+				}))
+			]));
+		}
 		if (addon.source && safeHttpUrl(addon.source) && /^https:/i.test(addon.source)) {
 			var sourceLink = el("a", "addons-inline-link", addon.source);
 			sourceLink.href = addon.source;
@@ -3365,7 +3695,7 @@ var DICT = {
 			append(wrap, emptyState(t("Addons_Not_Found", "We couldn't find that item"), "", [linkButton(t("Addons_Back", "Back"), viewHref("default", {}))]));
 			return wrap;
 		}
-		var addon = findById(catalogAddons(), id);
+		var addon = discoverDetail(id) || findById(catalogAddons(), id);
 		if (!addon) {
 			append(wrap, emptyState(t("Addons_Not_In_Catalog", "This add-on isn't in the current catalog."), "", [linkButton(t("Addons_Back", "Back"), viewHref("default", {}))]));
 			return wrap;
@@ -3374,13 +3704,22 @@ var DICT = {
 		var h1 = el("h1", "addons-page-title", t("Addons_Install_Title", "Install") + " " + addon.name + (chosen ? " " + chosen : ""));
 		h1.id = "addons-view-title";
 		h1.tabIndex = -1;
-		append(wrap, h1);
-		append(wrap, paragraph(t("Addons_Install_About", "You're about to install this add-on. Review what it can access before continuing."), "addons-page-subtitle"));
+		var head = el("div", "addons-card-head");
+		append(head, addonIcon(addon));
+		var headText = el("div");
+		append(headText, h1);
+		append(head, headText);
+		append(wrap, head);
+		append(wrap, paragraph(addon.summary || t("Addons_Install_About", "You're about to install this add-on. Review what it can access before continuing."), "addons-page-subtitle"));
+		if (addon.description && addon.description !== addon.summary) {
+			append(wrap, detailsBox(t("Addons_Description", "Description"), paragraph(addon.description, "addons-prewrap")));
+		}
 		append(wrap, metaList([
 			[t("Addons_Trust", "Trust"), trustBadge(addon)],
 			[t("Addons_Version", "Version"), chosen],
 			[t("Addons_Size", "Size"), addon.size ? formatBytes(addon.size) : ""],
-			[t("Addons_Category", "Category"), addon.category]
+			[t("Addons_Category", "Category"), addon.category],
+			[t("Addons_External_Interface", "External interface"), addon.ui && addon.ui.type === "external" ? t("Addons_Declared", "Declared") : ""]
 		]));
 		var permissions = addon.permissions || [];
 		var unknown = permissions.some(function (perm) { return !PERMISSION_LABELS[perm.id]; });
@@ -3401,6 +3740,9 @@ var DICT = {
 			], true)
 		]));
 		append(wrap, section(t("Addons_Permissions", "Permissions"), [permissionList(permissions)]));
+		if (addon.changelog) {
+			append(wrap, section(t("Addons_Changelog", "Changelog"), [paragraph(addon.changelog)]));
+		}
 		if (permissions.some(function (perm) { return perm && perm.id === "root"; })) {
 			append(wrap, el("div", "addons-msg is-danger", t("Addons_Root_Warning", "This add-on's installer or service runs as root. A flaw in it could compromise the router. This is allowed only for reviewed catalog add-ons.")));
 		}
@@ -3417,6 +3759,13 @@ var DICT = {
 			paragraph(addon.data_path ? t("Addons_Data_Kept_At", "Existing data is kept at this location:") : t("Addons_Data_Kept", "Existing Add-ons data is kept by default.")),
 			addon.data_path ? paragraph(bdi(addon.data_path), "addons-prewrap addons-muted") : null
 		]));
+		if (addon.config_schema && addon.config_schema.length) {
+			append(wrap, section(t("Addons_Configuration_After", "Configuration after install"), [
+				list(addon.config_schema.map(function (field) {
+					return String(field.label || field.key || t("Addons_Config_Field", "Setting"));
+				}))
+			]));
+		}
 		var firewall = addon.firewall || null;
 		var dns = addon.dns || null;
 		var preview = [];
@@ -3470,6 +3819,9 @@ var DICT = {
 	function renderInstalled() {
 		var route = A.route;
 		updateDocumentTitle(route.view === "detail" && route.params.id ? route.params.id : "");
+		if ((route.view === "detail" || route.view === "remove") && A.pageHook !== PAGE_HOOKS.detail) {
+			return loadingState(t("Addons_Loading_Details", "Loading add-on details..."), 3);
+		}
 		if (!A.pageData && A.pageError) {
 			return errorState(pageErrorTitle(t("Addons_Installed_Load_Error", "We couldn't load the installed add-ons.")), function () { loadPage(true); });
 		}
@@ -3481,6 +3833,9 @@ var DICT = {
 		}
 		if (route.view === "remove") {
 			return viewRemoveConsent(route.params.id);
+		}
+		if (!A.pageData.addons) {
+			return loadingState(t("Addons_Checking_Installed", "Checking installed add-ons..."), 3);
 		}
 		if (route.view === "revocation") {
 			return viewRevocation(route.params.id);
@@ -3699,7 +4054,7 @@ var DICT = {
 			append(wrap, emptyState(t("Addons_Not_Found", "We couldn't find that item"), "", [linkButton(t("Addons_Back", "Back"), viewHref("default", {}))]));
 			return wrap;
 		}
-		var addon = findById(installedAddons(), id);
+		var addon = detailAddon(id) || findById(installedAddons(), id);
 		if (!addon) {
 			append(wrap, emptyState(t("Addons_Not_Installed_Message", "This add-on isn't installed."), "", [linkButton(t("Addons_Back", "Back"), viewHref("default", {}))]));
 			return wrap;
@@ -3723,8 +4078,8 @@ var DICT = {
 			[t("Addons_Size", "Size"), addon.size ? formatBytes(addon.size) : ""],
 			[t("Addons_Trust", "Trust"), trustBadge(addon)]
 		]));
-		if (addon.state === "revoked" || addon.revoked) {
-			append(wrap, el("div", "addons-msg is-danger", t("Addons_Revoked_Reason", "This version was revoked. Update or remove it.")));
+		if (addon.state === "revoked" || addon.revoked || addon.revocation) {
+			append(wrap, el("div", "addons-msg is-danger", (addon.revocation && addon.revocation.summary) || t("Addons_Revoked_Reason", "This version was revoked. Update or remove it.")));
 		}
 		if (addon.state === "needs_review") {
 			append(wrap, el("div", "addons-msg is-warning", t("Addons_Needs_Review_Reason", "This firmware changed the compatibility fingerprint. Review the add-on before starting it.")));
@@ -3824,7 +4179,20 @@ var DICT = {
 	function installedOverview(addon) {
 		var wrap = el("div", "addons-stack");
 		append(wrap, paragraph(addon.description || addon.summary || t("Addons_No_Description", "The catalog didn't include a description.")));
+		if (addon.revocation) {
+			var revocationBox = el("div", "addons-msg is-danger");
+			append(revocationBox, paragraph(addon.revocation.summary || t("Addons_Revoked_Reason", "This version was revoked. Update or remove it.")));
+			append(revocationBox, detailsBox(t("Addons_Details", "Details"), paragraph((addon.revocation.severity || "") + " " + (addon.revocation.fixed_in ? t("Addons_Fixed_In", "Fixed in") + " " + addon.revocation.fixed_in : ""), "addons-prewrap")));
+			append(wrap, revocationBox);
+		}
 		append(wrap, section(t("Addons_Permissions", "Permissions"), [permissionList(addon.permissions)]));
+		if (addon.dependents && addon.dependents.length) {
+			append(wrap, section(t("Addons_Dependents", "Dependents"), [
+				list(addon.dependents.map(function (dep) {
+					return typeof dep === "string" ? dep : String(dep.name || dep.id || "");
+				}))
+			]));
+		}
 		if (addon.data_path) {
 			append(wrap, section(t("Addons_Data_Location", "Data location"), [paragraph(bdi(addon.data_path), "addons-prewrap")]));
 		}
@@ -3880,9 +4248,13 @@ var DICT = {
 			append(wrap, emptyState(t("Addons_No_Logs", "No log entries yet."), t("Addons_No_Addon_Log_Hook", "This build's API contract doesn't define an add-on log download endpoint."), []));
 			return wrap;
 		}
+		var logText = Array.isArray(addon.logs) ? addon.logs.join("\n") : String(addon.logs);
 		var pre = el("pre", "addons-log");
-		setText(pre, Array.isArray(addon.logs) ? addon.logs.join("\n") : String(addon.logs));
+		setText(pre, logText);
 		append(wrap, pre);
+		append(wrap, buttonRow([
+			actionButton(t("Addons_Copy_Log", "Copy log"), { className: "is-small", onClick: function () { copyText(logText, t("Addons_Copied", "Copied.")); } })
+		]));
 		return wrap;
 	}
 
@@ -3896,7 +4268,7 @@ var DICT = {
 			append(wrap, emptyState(t("Addons_Not_Found", "We couldn't find that item"), "", [linkButton(t("Addons_Back", "Back"), viewHref("default", {}))]));
 			return wrap;
 		}
-		var addon = findById(installedAddons(), id);
+		var addon = detailAddon(id) || findById(installedAddons(), id);
 		if (!addon) {
 			append(wrap, emptyState(t("Addons_Not_Installed_Message", "This add-on isn't installed."), "", [linkButton(t("Addons_Back", "Back"), viewHref("default", {}))]));
 			return wrap;
@@ -3931,25 +4303,47 @@ var DICT = {
 		var purgeBox = el("div", "addons-consent-box is-danger");
 		append(purgeBox, el("h2", "", t("Addons_Delete_Data", "Remove and delete data")));
 		append(purgeBox, paragraph(t("Addons_Delete_Data_Warning", "This deletes the add-on's data and backups. It can't be undone. Type DELETE to confirm.")));
-		append(purgeBox, el("div", "addons-msg is-warning", t("Addons_Purge_Unsupported", "This v1 build removes the add-on but keeps its data. Data deletion isn't available through this API.")));
 		var purgeTyped = document.createElement("input");
 		purgeTyped.type = "text";
 		purgeTyped.className = "addons-input";
 		purgeTyped.autocomplete = "off";
-		purgeTyped.disabled = true;
 		append(purgeBox, inputField(t("Addons_Type_Delete", "Type DELETE to confirm"), purgeTyped, ""));
 		var purgePassword = document.createElement("input");
 		purgePassword.type = "password";
 		purgePassword.className = "addons-input";
 		purgePassword.autocomplete = "off";
-		purgePassword.disabled = true;
 		append(purgeBox, inputField(t("Addons_Password_Reauth", "Router password (re-authentication required)"), purgePassword, ""));
+		var purgeGate = canMutate();
 		var purgeButton = actionButton(t("Addons_Remove_Delete", "Remove and delete data"), {
 			className: "is-danger-solid",
-			disabled: true,
-			reason: t("Addons_Purge_Unsupported", "This v1 build removes the add-on but keeps its data. Data deletion isn't available through this API."),
+			disabled: !purgeGate.ok || dependents.length > 0,
+			reason: !purgeGate.ok ? purgeGate.reason : (dependents.length ? t("Addons_Reverse_Dependents", "Other packages depend on this. Remove them first.") : ""),
 			onClick: function () {
-				announce(t("Addons_Purge_Unsupported", "This v1 build removes the add-on but keeps its data. Data deletion isn't available through this API."));
+				if (dependents.length) {
+					announce(t("Addons_Reverse_Dependents", "Other packages depend on this. Remove them first."));
+					return;
+				}
+				if (purgeTyped.value.trim().toUpperCase() !== "DELETE") {
+					purgeTyped.value = "";
+					announce(t("Addons_Typed_Mismatch", "The confirmation phrase didn't match."));
+					return;
+				}
+				doReauth(purgePassword.value, function (token) {
+					purgePassword.value = "";
+					submitOperation("remove", {
+						id: addon.id,
+						version: addon.version,
+						idempotency_key: newIdempotencyKey(),
+						purge: true,
+						reauth_token: token,
+						consent: { permissions_hash: addon.permissions_hash || "", manifest_hash: addon.manifest_hash || "", typed: "DELETE", accepted: true }
+					}, { onSuccess: function () { navigate("installed", "default", {}, true); } });
+				}, function (error) {
+					purgePassword.value = "";
+					if (error && error.message) {
+						announce(error.message);
+					}
+				});
 			}
 		});
 		append(purgeBox, buttonRow([purgeButton], true));
@@ -3966,6 +4360,7 @@ var DICT = {
 					id: addon.id,
 					version: addon.version,
 					idempotency_key: newIdempotencyKey(),
+					purge: false,
 					consent: { permissions_hash: addon.permissions_hash || "", manifest_hash: addon.manifest_hash || "", typed: "", accepted: true }
 				}, {
 					button: button,
@@ -4184,8 +4579,8 @@ var DICT = {
 			return wrap;
 		}
 		var security = updates.filter(function (item) { return item.security; });
-		var addonUpdates = updates.filter(function (item) { return !item.security && !item.manual && !item.breaking && !item.permissions_changed && !item.requires_step_up && !item.high_risk; });
-		var manual = updates.filter(function (item) { return !item.security && (item.manual || item.breaking || item.permissions_changed || item.requires_step_up || item.high_risk); });
+		var addonUpdates = updates.filter(function (item) { return !item.security && !item.manual && !item.breaking && !item.permissions_changed; });
+		var manual = updates.filter(function (item) { return !item.security && (item.manual || item.breaking || item.permissions_changed); });
 		if (security.length) {
 			append(wrap, updateSection(t("Addons_Security_Updates", "Security updates"), security));
 		}
@@ -4195,7 +4590,7 @@ var DICT = {
 		if (manual.length) {
 			append(wrap, updateSection(t("Addons_Manual_Review", "Manual review"), manual));
 		}
-		var eligible = updates.filter(function (item) { return !item.breaking && !item.manual && !item.permissions_changed && !item.requires_step_up && !item.high_risk; });
+		var eligible = updates.filter(function (item) { return !item.breaking && !item.manual && !item.permissions_changed; });
 		var actions = [];
 		if (eligible.length) {
 			actions.push(actionButton(t("Addons_Update_All", "Update all eligible") + " (" + eligible.length + ")", {
@@ -4232,13 +4627,20 @@ var DICT = {
 			if (item.manual || item.breaking) {
 				append(badges, el("span", "addons-badge addons-badge-external", t("Addons_Manual_Only", "Manual only")));
 			}
+			if (item.restart_required) {
+				append(badges, el("span", "addons-badge addons-badge-review", t("Addons_Restart_Required", "Restart required")));
+			}
+			var sizeText = item.size ? formatBytes(item.size) : "";
+			if (item.disk_delta) {
+				sizeText += " (" + (item.disk_delta > 0 ? "+" : "-") + formatBytes(Math.abs(item.disk_delta)) + ")";
+			}
 			var actions = el("span");
 			append(actions, linkButton(t("Addons_Changelog", "Changelog"), crossHref("discover", "detail", { id: item.id }), { className: "is-quiet is-small" }));
 			append(actions, linkButton(t("Addons_Update", "Update"), crossHref("updates", "update", { id: item.id, version: item.available }), { className: "is-primary is-small" }));
 			return [
 				name,
 				versionTransition(item.current, item.available),
-				item.size ? formatBytes(item.size) : "",
+				sizeText,
 				badges,
 				actions
 			];
@@ -4312,10 +4714,17 @@ var DICT = {
 		h1.tabIndex = -1;
 		append(wrap, h1);
 		append(wrap, paragraph(t("Addons_Update_About", "Review the version change, permissions, and restart impact before continuing."), "addons-page-subtitle"));
+		var size = update.download_size || update.size;
+		var diskDeltaText = "";
+		if (update.disk_delta) {
+			diskDeltaText = (update.disk_delta > 0 ? "+" : "-") + formatBytes(Math.abs(update.disk_delta));
+		}
 		append(wrap, metaList([
 			[t("Addons_Current", "Current"), update.current],
 			[t("Addons_Available", "Available"), update.available],
-			[t("Addons_Size", "Size"), update.size ? formatBytes(update.size) : ""],
+			[t("Addons_Size", "Size"), size ? formatBytes(size) : ""],
+			[t("Addons_Disk_Delta", "Disk impact"), diskDeltaText],
+			[t("Addons_Restart_Impact", "Restart impact"), update.restart_required ? t("Addons_Restart_Required", "Restart required") : t("Addons_No_Restart", "No restart expected")],
 			[t("Addons_Security", "Security"), update.security ? t("Addons_Yes", "Yes") : t("Addons_No", "No")]
 		]));
 		if (update.security) {
@@ -4332,12 +4741,49 @@ var DICT = {
 				t("Addons_Update_Step_4", "Shared dependency changes are not rolled back.")
 			], true)
 		]));
-		append(wrap, section(t("Addons_Permission_Delta", "Permission changes"), [
-			update.permissions_changed
-				? paragraph(t("Addons_Permission_Delta_Changed", "Permissions changed. Confirm the update to continue."))
-				: paragraph(t("Addons_Permission_Delta_None", "This update doesn't add or remove permissions."), "addons-muted")
-		]));
-		var needsStepUp = update.requires_step_up === true || update.high_risk === true;
+		var addedPermissions = (update.permissions_added || []).map(function (perm) { return typeof perm === "string" ? { id: perm } : perm; });
+		var removedPermissions = (update.permissions_removed || []).map(function (perm) { return typeof perm === "string" ? { id: perm } : perm; });
+		var unchangedPermissions = update.permissions_unchanged || [];
+		var permissionDeltaNodes = [];
+		if (addedPermissions.length) {
+			permissionDeltaNodes.push(el("h3", "", t("Addons_Permissions_Added", "Added")));
+			permissionDeltaNodes.push(list(addedPermissions.map(function (perm) { return permissionLabel(perm).label + (permissionScope(perm) ? " (" + permissionScope(perm) + ")" : ""); })));
+		}
+		if (removedPermissions.length) {
+			permissionDeltaNodes.push(el("h3", "", t("Addons_Permissions_Removed", "Removed")));
+			permissionDeltaNodes.push(list(removedPermissions.map(function (perm) { return permissionLabel(perm).label; })));
+		}
+		if (unchangedPermissions.length) {
+			permissionDeltaNodes.push(detailsBox(t("Addons_Permissions_Unchanged", "Unchanged") + " (" + unchangedPermissions.length + ")", list(unchangedPermissions.map(function (perm) { return permissionLabel(typeof perm === "string" ? { id: perm } : perm).label; }))));
+		}
+		if (!permissionDeltaNodes.length) {
+			permissionDeltaNodes.push(paragraph(update.permissions_changed
+				? t("Addons_Permission_Delta_Changed", "Permissions changed. Confirm the update to continue.")
+				: t("Addons_Permission_Delta_None", "This update doesn't add or remove permissions."), update.permissions_changed ? "" : "addons-muted"));
+		}
+		append(wrap, section(t("Addons_Permission_Delta", "Permission changes"), permissionDeltaNodes));
+		var dependencyNodes = [];
+		if (update.dependencies_added.length) {
+			dependencyNodes.push(el("h3", "", t("Addons_Dependencies_Added", "Added dependencies")));
+			dependencyNodes.push(list(update.dependencies_added.map(function (dep) { return typeof dep === "string" ? dep : String(dep.name || dep.id || "") + (dep.version ? " " + dep.version : ""); })));
+		}
+		if (update.dependencies_removed.length) {
+			dependencyNodes.push(el("h3", "", t("Addons_Dependencies_Removed", "Removed dependencies")));
+			dependencyNodes.push(list(update.dependencies_removed.map(function (dep) { return typeof dep === "string" ? dep : String(dep.name || dep.id || ""); })));
+		}
+		if (update.dependencies_upgraded.length) {
+			dependencyNodes.push(el("h3", "", t("Addons_Dependencies_Upgraded", "Upgraded dependencies")));
+			dependencyNodes.push(list(update.dependencies_upgraded.map(function (dep) { return typeof dep === "string" ? dep : String(dep.name || dep.id || "") + (dep.from ? " " + dep.from : "") + (dep.to ? " to " + dep.to : dep.version ? " " + dep.version : ""); })));
+		}
+		if (!dependencyNodes.length) {
+			dependencyNodes.push(paragraph(t("Addons_No_Dependency_Changes", "No dependency changes were provided. Shared dependency changes are not rolled back."), "addons-muted"));
+		}
+		append(wrap, section(t("Addons_Dependency_Delta", "Dependency changes"), dependencyNodes));
+		var unknownAdded = addedPermissions.some(function (perm) { return !PERMISSION_LABELS[perm.id]; });
+		if (unknownAdded) {
+			append(wrap, el("div", "addons-msg is-danger", t("Addons_Unknown_Permission_Block", "This add-on declares a permission this firmware doesn't know. The install is blocked.")));
+		}
+		var needsStepUp = update.requires_step_up === true || update.high_risk === true || consentNeedsStepUp(addedPermissions);
 		var consent = consentGate({
 			ackLabel: t("Addons_Update_Ack", "I understand this update runs third-party code with these permissions."),
 			typed: needsStepUp ? "ALLOW" : "",
@@ -4346,6 +4792,10 @@ var DICT = {
 			manifestHash: update.manifest_hash || "",
 			submitLabel: t("Addons_Update", "Update"),
 			onSubmit: function (consentValue, token) {
+				if (unknownAdded) {
+					announce(t("Addons_Unknown_Permission_Block", "This add-on declares a permission this firmware doesn't know. The install is blocked."));
+					return;
+				}
 				submitOperation("update", {
 					id: update.id,
 					version: chosen,
@@ -4563,6 +5013,9 @@ var DICT = {
 
 	function renderSettings() {
 		var route = A.route;
+		if ((route.view === "setup" || route.view === "adopt" || route.view === "conflict" || route.view === "storage" || route.view === "entware-remove") && A.pageHook !== PAGE_HOOKS.entware) {
+			return loadingState(t("Addons_Loading_Entware", "Checking Entware..."), 3);
+		}
 		if (!A.pageData && A.pageError) {
 			return errorState(pageErrorTitle(t("Addons_Settings_Load_Error", "We couldn't load settings.")), function () { loadPage(true); });
 		}
@@ -4908,8 +5361,64 @@ var DICT = {
 		return wrap;
 	}
 
+	function candidateKey(candidate) {
+		return candidate.device || candidate.mount;
+	}
+
+	function entwareCandidateTable(ew) {
+		var candidates = ew.candidates || [];
+		if (!candidates.length) {
+			return emptyState(t("Addons_No_Storage_Candidates", "No eligible USB storage was found"), t("Addons_Storage_Needed", "Connect a USB drive formatted as ext4, then refresh. New Entware setup requires ext4. Existing ext3 installations can be adopted."), []);
+		}
+		var selected = A.setupDisk;
+		var hasSelected = false;
+		candidates.forEach(function (candidate) {
+			if (candidateKey(candidate) === selected) {
+				hasSelected = true;
+			}
+		});
+		if (!hasSelected) {
+			selected = "";
+			for (var i = 0; i < candidates.length; i++) {
+				if (candidates[i].eligible) {
+					selected = candidateKey(candidates[i]);
+					break;
+				}
+			}
+			A.setupDisk = selected;
+		}
+		var rows = candidates.map(function (candidate) {
+			var radio = document.createElement("input");
+			radio.type = "radio";
+			radio.name = "addons-storage-candidate";
+			radio.value = candidateKey(candidate);
+			radio.checked = candidateKey(candidate) === A.setupDisk;
+			radio.disabled = !candidate.eligible;
+			radio.setAttribute("aria-label", candidate.mount || candidate.device || t("Addons_Storage", "Storage"));
+			radio.addEventListener("change", function () {
+				A.setupDisk = candidateKey(candidate);
+			});
+			return [
+				radio,
+				candidate.device,
+				candidate.mount,
+				candidate.fs,
+				candidate.free_bytes ? formatBytes(candidate.free_bytes) : "",
+				candidate.eligible ? t("Addons_Yes", "Yes") : t("Addons_No", "No"),
+				candidate.reason || ""
+			];
+		});
+		return table(
+			["", t("Addons_Device", "Device"), t("Addons_Mount", "Mount"), t("Addons_Filesystem", "Filesystem"), t("Addons_Free_Label", "Free"), t("Addons_Eligible", "Eligible"), t("Addons_Reason", "Reason")],
+			rows,
+			t("Addons_Storage_Candidates", "Storage candidates")
+		);
+	}
+
 	function viewSetup(step) {
 		var s = A.state || normalizeState({});
+		var ew = pageEntware();
+		var entware = ew.entware || { state: s.entware.state };
 		var safeStep = STEP_RE.test(step || "") ? step : "storage";
 		var wrap = el("div", "addons-stack");
 		append(wrap, breadcrumb([
@@ -4930,28 +5439,48 @@ var DICT = {
 			var storageText = s.storage.state === "ready"
 				? t("Addons_Storage_Ready_Text", "A writable USB storage is ready. The manager will use the validated mount.")
 				: t("Addons_Storage_Needed", "Connect a USB drive formatted as ext4, then refresh. New Entware setup requires ext4. Existing ext3 installations can be adopted.");
+			var ack = checkbox(t("Addons_Storage_Ack", "I understand Entware will be installed on this drive. Back up important files first."), { id: "addons-setup-ack" });
 			append(wrap, section(t("Addons_Storage", "Storage"), [
 				paragraph(storageText),
 				metaList([
 					[t("Addons_State", "State"), s.storage.state],
 					[t("Addons_Free_Label", "Free"), s.storage.free_bytes ? formatBytes(s.storage.free_bytes) : ""]
 				]),
-				actionButton(t("Addons_Refresh", "Refresh"), { onClick: function () { loadState(true); } })
+				entwareCandidateTable(ew),
+				actionButton(t("Addons_Refresh", "Refresh"), { onClick: function () { loadPage(true); loadState(true); } })
 			]));
-			var ack = checkbox(t("Addons_Storage_Ack", "I understand Entware will be installed on this drive. Back up important files first."), { id: "addons-setup-ack" });
 			append(wrap, ack.wrap);
 			append(wrap, buttonRow([
 				linkButton(t("Addons_Cancel", "Cancel"), viewHref("default", {}), { className: "is-quiet" }),
-				linkButton(t("Addons_Continue", "Continue"), viewHref("setup", { step: "entware" }), { className: "is-primary", disabled: s.storage.state !== "ready", reason: s.storage.state !== "ready" ? t("Addons_Storage_Needed", "Connect a USB drive formatted as ext4, then refresh.") : "" })
+				actionButton(t("Addons_Continue", "Continue"), {
+					className: "is-primary",
+					onClick: function () {
+						if (!ack.input.checked) {
+							announce(t("Addons_Storage_Ack_Required", "Acknowledge the write warning before continuing."));
+							return;
+						}
+						if (!A.setupDisk && s.storage.state !== "ready") {
+							announce(t("Addons_No_Storage_Candidates", "No eligible USB storage was found"));
+							return;
+						}
+						navigate("settings", "setup", { step: "entware" }, false);
+					}
+				})
 			], true));
 		} else if (safeStep === "entware") {
+			var conflict = entware.state === "conflict" || ew.downloadmaster === true;
 			append(wrap, section(t("Addons_Entware_Check", "Entware check"), [
-				paragraph(s.entware.state === "ready" ? t("Addons_Entware_Already", "Entware is already set up.") : s.entware.state === "conflict" ? t("Addons_Entware_Conflict_Impact", "Download Master is using the Entware folder. Add-ons can't install on this drive.") : t("Addons_Entware_None", "No Entware installation was found. Continue to verify the signed bootstrap.")),
-				metaList([[t("Addons_State", "State"), s.entware.state]]),
+				paragraph(entware.state === "ready" ? t("Addons_Entware_Already", "Entware is already set up.") : conflict ? t("Addons_Entware_Conflict_Impact", "Download Master is using the Entware folder. Add-ons can't install on this drive.") : t("Addons_Entware_None", "No Entware installation was found. Continue to verify the signed bootstrap.")),
+				metaList([
+					[t("Addons_State", "State"), entware.state],
+					[t("Addons_Version", "Version"), entware.version],
+					[t("Addons_Packages", "Packages"), entware.packages === null ? "" : String(entware.packages)],
+					[t("Addons_Storage", "Storage"), A.setupDisk]
+				]),
 				buttonRow([
 					linkButton(t("Addons_Back", "Back"), viewHref("setup", { step: "storage" }), { className: "is-quiet" }),
 					linkButton(t("Addons_Use_Existing", "Use an existing installation"), viewHref("adopt", {}), { className: "is-small" }),
-					linkButton(t("Addons_Continue", "Continue"), viewHref("setup", { step: "verify" }), { className: "is-primary", disabled: s.entware.state === "conflict" || s.entware.state === "ready", reason: s.entware.state === "conflict" ? t("Addons_Entware_Conflict_Impact", "Download Master is using the Entware folder.") : "" })
+					linkButton(t("Addons_Continue", "Continue"), viewHref("setup", { step: "verify" }), { className: "is-primary", disabled: conflict || entware.state === "ready", reason: conflict ? t("Addons_Entware_Conflict_Impact", "Download Master is using the Entware folder.") : "" })
 				])
 			]));
 		} else if (safeStep === "verify") {
@@ -4964,8 +5493,8 @@ var DICT = {
 				linkButton(t("Addons_Back", "Back"), viewHref("setup", { step: "entware" }), { className: "is-quiet" }),
 				actionButton(t("Addons_Install_Entware", "Install Entware"), {
 					className: "is-primary",
-					disabled: !gate.ok || s.storage.state !== "ready" || jobIsActive(s.job),
-					reason: !gate.ok ? gate.reason : (s.storage.state !== "ready" ? t("Addons_Storage_Needed", "Connect a USB drive formatted as ext4, then refresh.") : (jobIsActive(s.job) ? t("Addons_Busy_Job", "Another operation is running.") : "")),
+					disabled: !gate.ok || jobIsActive(s.job) || (!A.setupDisk && s.storage.state !== "ready"),
+					reason: !gate.ok ? gate.reason : (jobIsActive(s.job) ? t("Addons_Busy_Job", "Another operation is running.") : (!A.setupDisk && s.storage.state !== "ready" ? t("Addons_No_Storage_Candidates", "No eligible USB storage was found") : "")),
 					onClick: function (event, button) {
 						submitOperation("entware.bootstrap", {}, {
 							button: button,
@@ -4995,6 +5524,8 @@ var DICT = {
 
 	function viewAdopt() {
 		var s = A.state || normalizeState({});
+		var ew = pageEntware();
+		var entware = ew.entware || { state: s.entware.state };
 		var wrap = el("div", "addons-stack");
 		append(wrap, breadcrumb([
 			{ label: t("Addons_Tab_Settings", "Settings"), href: viewHref("default", {}) },
@@ -5005,18 +5536,23 @@ var DICT = {
 		h1.tabIndex = -1;
 		append(wrap, h1);
 		append(wrap, paragraph(t("Addons_Adopt_About", "Adoption doesn't reinstall or delete packages. Existing packages stay external and locked until you explicitly manage them in advanced mode."), "addons-page-subtitle"));
-		if (s.entware.state === "not_set_up") {
+		if (entware.state === "not_set_up") {
 			append(wrap, emptyState(t("Addons_No_Entware_Found", "We didn't find an Entware installation on this drive."), "", [
 				linkButton(t("Addons_Set_Up_New_Entware", "Set up new Entware"), viewHref("setup", { step: "storage" }), { className: "is-primary" }),
-				actionButton(t("Addons_Rescan", "Rescan"), { onClick: function () { loadState(true); } })
+				actionButton(t("Addons_Rescan", "Rescan"), { onClick: function () { loadPage(true); loadState(true); } })
 			]));
 			return wrap;
 		}
-		if (s.entware.state === "unknown") {
+		if (entware.state === "unknown") {
 			append(wrap, el("div", "addons-msg is-warning", t("Addons_Adopt_Inspect", "The manager hasn't inspected this drive yet. Adoption will classify existing packages as external and locked.")));
 		}
+		if (entware.state === "ready") {
+			append(wrap, el("div", "addons-msg is-info", t("Addons_Entware_Already", "Entware is already set up.")));
+		}
 		append(wrap, metaList([
-			[t("Addons_State", "State"), s.entware.state],
+			[t("Addons_State", "State"), entware.state],
+			[t("Addons_Version", "Version"), entware.version],
+			[t("Addons_Packages", "Packages"), entware.packages === null ? "" : String(entware.packages)],
 			[t("Addons_Storage", "Storage"), s.storage.root],
 			[t("Addons_Free_Label", "Free"), s.storage.free_bytes ? formatBytes(s.storage.free_bytes) : ""]
 		]));
@@ -5044,6 +5580,7 @@ var DICT = {
 
 	function viewConflict() {
 		var s = A.state || normalizeState({});
+		var ew = pageEntware();
 		var wrap = el("div", "addons-stack");
 		append(wrap, breadcrumb([
 			{ label: t("Addons_Tab_Settings", "Settings"), href: viewHref("default", {}) },
@@ -5054,12 +5591,12 @@ var DICT = {
 		h1.tabIndex = -1;
 		append(wrap, h1);
 		append(wrap, paragraph(t("Addons_Conflict_About", "Download Master uses the Entware folder, so Add-ons can't install Entware on this drive. Remove Download Master from USB Application first. This screen doesn't delete it or your files."), "addons-page-subtitle"));
-		var indicators = s.entware.indicators.length ? s.entware.indicators : [t("Addons_Conflict_Indicator_Generic", "Download Master is using /opt")];
+		var indicators = ew.indicators.length ? ew.indicators : [t("Addons_Conflict_Indicator_Generic", "Download Master is using /opt")];
 		append(wrap, section(t("Addons_Detected_Indicators", "Detected indicators"), [list(indicators.map(function (item) { return String(item); }))]));
 		append(wrap, el("div", "addons-msg is-danger", t("Addons_Conflict_No_Override", "Install stays disabled during this conflict. There is no override.")));
 		var actions = [
 			linkButton(t("Addons_Keep_Download_Master", "Keep Download Master"), "APP_Installation.asp", { className: "is-primary" }),
-			actionButton(t("Addons_Rescan", "Rescan"), { onClick: function () { loadState(true); } })
+			actionButton(t("Addons_Rescan", "Rescan"), { onClick: function () { loadPage(true); loadState(true); } })
 		];
 		if (s.entware.downloadmaster_url && safeHttpUrl(s.entware.downloadmaster_url)) {
 			actions.push(linkButton(t("Addons_Open_Download_Master", "Open Download Master"), safeHttpUrl(s.entware.downloadmaster_url), { external: true }));
@@ -5134,12 +5671,35 @@ var DICT = {
 		typed.className = "addons-input";
 		typed.autocomplete = "off";
 		append(resetBox, inputField(t("Addons_Type_Reset", "Type RESET to confirm"), typed, ""));
+		var resetPassword = document.createElement("input");
+		resetPassword.type = "password";
+		resetPassword.className = "addons-input";
+		resetPassword.autocomplete = "off";
+		append(resetBox, inputField(t("Addons_Password_Reauth", "Router password (re-authentication required)"), resetPassword, ""));
 		append(resetBox, buttonRow([
 			actionButton(t("Addons_Reset_State", "Reset manager state"), {
 				className: "is-danger-solid",
-				disabled: true,
-				reason: t("Addons_Reset_Unsupported", "The v1 API contract doesn't define a reset operation."),
-				onClick: function () { announce(t("Addons_Reset_Unsupported", "The v1 API contract doesn't define a reset operation.")); }
+				disabled: !gate.ok || jobIsActive(s.job),
+				reason: !gate.ok ? gate.reason : (jobIsActive(s.job) ? t("Addons_Busy_Job", "Another operation is running.") : ""),
+				onClick: function () {
+					if (typed.value.trim().toUpperCase() !== "RESET") {
+						typed.value = "";
+						announce(t("Addons_Typed_Mismatch", "The confirmation phrase didn't match."));
+						return;
+					}
+					doReauth(resetPassword.value, function (token) {
+						resetPassword.value = "";
+						submitOperation("state.reset", {
+							reauth_token: token,
+							consent: { permissions_hash: "", manifest_hash: "", typed: "RESET", accepted: true }
+						}, { onSuccess: function () { loadPage(true); loadState(false); } });
+					}, function (error) {
+						resetPassword.value = "";
+						if (error && error.message) {
+							announce(error.message);
+						}
+					});
+				}
 			})
 		], true));
 		append(wrap, detailsBox(t("Addons_Advanced_Recovery", "Advanced recovery"), resetBox));
@@ -5194,7 +5754,7 @@ var DICT = {
 							className: "is-primary",
 							onClick: function () {
 								closeModal();
-								submitOperation("settings.set", { settings: { safe_mode: !s.settings.safe_mode } }, { onSuccess: function () { loadPage(true); loadState(false); } });
+								submitOperation(s.settings.safe_mode ? "resume_all" : "pause_all", {}, { onSuccess: function () { loadPage(true); loadState(false); } });
 							}
 						})
 					]);
@@ -5206,6 +5766,7 @@ var DICT = {
 
 	function viewStorage() {
 		var s = A.state || normalizeState({});
+		var ew = pageEntware();
 		var wrap = el("div", "addons-stack");
 		append(wrap, breadcrumb([
 			{ label: t("Addons_Tab_Settings", "Settings"), href: viewHref("default", {}) },
@@ -5222,16 +5783,22 @@ var DICT = {
 			[t("Addons_Free_Label", "Free"), s.storage.free_bytes ? formatBytes(s.storage.free_bytes) : ""],
 			[t("Addons_Total", "Total"), s.storage.total_bytes ? formatBytes(s.storage.total_bytes) : ""]
 		]));
-		append(wrap, el("div", "addons-msg is-warning", t("Addons_Storage_Change_Warning", "USB Application's change-storage can repoint /opt and hide Add-ons data. Use this Add-ons flow instead.")));
-		append(wrap, emptyState(t("Addons_No_Disk_List", "The v1 API contract doesn't expose a storage picker."), t("Addons_No_Disk_List_Text", "Ask the manager to change storage from the command line in this build. The WebUI never supplies a mount path."), [
-			linkButton(t("Addons_Back", "Back"), viewHref("default", {}), { className: "is-quiet" }),
-			actionButton(t("Addons_Rescan", "Rescan"), { onClick: function () { loadState(true); } })
+		append(wrap, section(t("Addons_Storage_Candidates", "Storage candidates"), [
+			entwareCandidateTable(ew),
+			actionButton(t("Addons_Rescan", "Rescan"), { className: "is-small", onClick: function () { loadPage(true); loadState(true); } })
 		]));
+		append(wrap, el("div", "addons-msg is-warning", t("Addons_Storage_Change_Warning", "USB Application's change-storage can repoint /opt and hide Add-ons data. Use this Add-ons flow instead.")));
+		append(wrap, buttonRow([
+			linkButton(t("Addons_Back", "Back"), viewHref("default", {}), { className: "is-quiet" }),
+			linkButton(t("Addons_Change_Storage", "Change storage"), "", { disabled: true, reason: t("Addons_Storage_Change_Unsupported", "The v1 API contract doesn't define a change-storage operation. Use the Entware setup or the manager CLI.") })
+		], true));
 		return wrap;
 	}
 
 	function viewEntwareRemove() {
 		var s = A.state || normalizeState({});
+		var ew = pageEntware();
+		var entware = ew.entware || { state: s.entware.state };
 		var wrap = el("div", "addons-stack");
 		append(wrap, breadcrumb([
 			{ label: t("Addons_Tab_Settings", "Settings"), href: viewHref("default", {}) },
@@ -5242,6 +5809,12 @@ var DICT = {
 		h1.tabIndex = -1;
 		append(wrap, h1);
 		append(wrap, paragraph(t("Addons_Remove_Entware_About", "This stops services and removes manager-owned files. Data and backups are kept by default. It never claims to delete every file."), "addons-page-subtitle"));
+		append(wrap, metaList([
+			[t("Addons_State", "State"), entware.state],
+			[t("Addons_Version", "Version"), entware.version],
+			[t("Addons_Packages", "Packages"), entware.packages === null ? "" : String(entware.packages)],
+			[t("Addons_Storage", "Storage"), s.storage.root]
+		]));
 		append(wrap, section(t("Addons_Will_Remove", "What will be removed"), [
 			list([
 				t("Addons_Remove_Entware_Files", "Manager-owned Entware paths listed by the manager."),
@@ -5383,6 +5956,19 @@ var DICT = {
 		return [];
 	}
 
+	function rawStatusText(pkg) {
+		if (pkg.blocked || pkg.init_scripts) {
+			return t("Addons_Raw_Blocked_Short", "This package is blocked.");
+		}
+		if (pkg.external && !pkg.managed) {
+			return t("Addons_External_Locked", "External - locked");
+		}
+		if (pkg.managed) {
+			return STATE_LABELS[pkg.state] || pkg.state || t("Addons_Installed", "Installed");
+		}
+		return t("Addons_Not_Installed", "Not installed");
+	}
+
 	function viewRawBrowse() {
 		if (!A.state) {
 			return loadingState(t("Addons_Checking_Status", "Checking status..."), 3);
@@ -5411,15 +5997,14 @@ var DICT = {
 		append(wrap, h1);
 		append(wrap, el("div", "addons-msg is-danger", t("Addons_Raw_Warning", "Unverified Entware packages. Not reviewed by Merlin. No rollback.")));
 		var packages = rawPackages();
-		var actions = [
+		append(wrap, buttonRow([
 			actionButton(t("Addons_Refresh_Package_List", "Refresh package list"), {
-				disabled: true,
-				reason: t("Addons_No_Raw_Hook", "The v1 API contract doesn't provide raw package metadata.")
+				className: "is-small",
+				onClick: function () { loadPage(true); }
 			})
-		];
-		append(wrap, buttonRow(actions));
+		]));
 		if (!packages.length) {
-			append(wrap, emptyState(t("Addons_No_Package_List", "No package list yet"), t("Addons_No_Raw_Hook", "The v1 API contract doesn't provide raw package metadata."), [
+			append(wrap, emptyState(t("Addons_No_Package_List", "No package list yet"), t("Addons_No_Package_List_Text", "Refresh the package list after Entware is set up."), [
 				linkButton(t("Addons_Back", "Back"), viewHref("default", {}), { className: "is-quiet" })
 			]));
 			return wrap;
@@ -5427,11 +6012,24 @@ var DICT = {
 		var rows = packages.map(function (pkg) {
 			var name = el("a", "addons-inline-link", pkg.name);
 			name.href = viewHref("raw-detail", { package: pkg.name });
-			var status = pkg.external ? t("Addons_External_Locked", "External - locked") : pkg.managed ? STATE_LABELS[pkg.state] || pkg.state : t("Addons_Not_Installed", "Not installed");
-			return [name, pkg.version, pkg.size ? formatBytes(pkg.size) : "", status, linkButton(t("Addons_Details", "Details"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet is-small" })];
+			var ownership = pkg.external ? t("Addons_External", "External") : pkg.managed ? t("Addons_Managed", "Managed") : t("Addons_Not_Installed", "Not installed");
+			var status = el("span", "", rawStatusText(pkg));
+			if (pkg.blocked) {
+				append(status, document.createTextNode(" "));
+				append(status, el("span", "addons-badge addons-badge-revoked", t("Addons_Blocked", "Blocked")));
+			}
+			if (pkg.init_scripts) {
+				append(status, document.createTextNode(" "));
+				append(status, el("span", "addons-badge addons-badge-review", t("Addons_Init_Scripts", "init scripts")));
+			}
+			return [name, pkg.version, pkg.size ? formatBytes(pkg.size) : "", ownership, status, linkButton(t("Addons_Details", "Details"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet is-small" })];
 		});
-		append(wrap, table([t("Addons_Name", "Name"), t("Addons_Version", "Version"), t("Addons_Size", "Size"), t("Addons_Status", "Status"), t("Addons_Actions", "Actions")], rows, t("Addons_Advanced_Packages", "Advanced Entware packages")));
+		append(wrap, table([t("Addons_Name", "Name"), t("Addons_Version", "Version"), t("Addons_Size", "Size"), t("Addons_Ownership", "Ownership"), t("Addons_Status", "Status"), t("Addons_Actions", "Actions")], rows, t("Addons_Advanced_Packages", "Advanced Entware packages")));
 		return wrap;
+	}
+
+	function rawInstallAllowed(pkg) {
+		return !(pkg.blocked || pkg.init_scripts);
 	}
 
 	function viewRawDetail(name) {
@@ -5462,58 +6060,43 @@ var DICT = {
 		}
 		var pkg = findPackage(name);
 		if (!pkg) {
-			append(wrap, emptyState(t("Addons_Package_Not_Available", "This package isn't available."), t("Addons_No_Raw_Hook", "The v1 API contract doesn't provide raw package metadata."), [linkButton(t("Addons_Back", "Back"), viewHref("raw", {}))]));
+			append(wrap, emptyState(t("Addons_Package_Not_Available", "This package isn't available."), t("Addons_No_Package_List_Text", "Refresh the package list after Entware is set up."), [linkButton(t("Addons_Back", "Back"), viewHref("raw", {}))]));
 			return wrap;
 		}
 		var h1 = el("h1", "addons-page-title", pkg.name);
 		h1.id = "addons-view-title";
 		h1.tabIndex = -1;
 		append(wrap, h1);
-		append(wrap, buttonRow([el("span", "addons-badge addons-badge-unverified", t("Addons_Unverified_Entware", "Unverified Entware package"))]));
+		append(wrap, buttonRow([
+			el("span", "addons-badge addons-badge-unverified", t("Addons_Unverified_Entware", "Unverified Entware package")),
+			el("span", "addons-chip", pkg.external ? t("Addons_External", "External") : pkg.managed ? t("Addons_Managed", "Managed") : t("Addons_Not_Installed", "Not installed"))
+		]));
 		append(wrap, metaList([
 			[t("Addons_Version", "Version"), pkg.version],
 			[t("Addons_Size", "Size"), pkg.size ? formatBytes(pkg.size) : ""],
-			[t("Addons_Status", "Status"), pkg.external ? t("Addons_External_Locked", "External - locked") : pkg.managed ? STATE_LABELS[pkg.state] || pkg.state : t("Addons_Not_Installed", "Not installed")],
+			[t("Addons_Status", "Status"), rawStatusText(pkg)],
 			[t("Addons_Source", "Source"), pkg.source]
 		]));
 		append(wrap, el("div", "addons-msg is-danger", t("Addons_Raw_Package_Warning", "This package is not reviewed by Merlin. Its install scripts run as root and can change anything on the router. There is no rollback. Only continue if you trust the package source.")));
 		if (pkg.blocked || pkg.init_scripts) {
 			append(wrap, el("div", "addons-msg is-danger", pkg.blocked_reason || t("Addons_Raw_Blocked", "This package installs an init script under /opt/etc/init.d or fails a safety check. It is blocked in v1.")));
 		}
+		if (pkg.ipk_sha256) {
+			append(wrap, detailsBox(t("Addons_Details", "Details"), codeText(pkg.ipk_sha256)));
+		}
 		var actions = [linkButton(t("Addons_Back", "Back"), viewHref("raw", {}), { className: "is-quiet" })];
-		if (pkg.external) {
+		if (pkg.external && !pkg.managed) {
 			append(wrap, el("div", "addons-msg is-warning", t("Addons_External_Manage_About", "amtm or the command line installed this package. Add-ons has no install record or rollback for it. Updating or removing it here may conflict with amtm.")));
-			var manageBox = el("div", "addons-consent-box is-danger");
-			var manageTyped = document.createElement("input");
-			manageTyped.type = "text";
-			manageTyped.className = "addons-input";
-			manageTyped.autocomplete = "off";
-			append(manageBox, inputField(t("Addons_Type_Manage", "Type MANAGE to continue"), manageTyped, ""));
-			var managePassword = document.createElement("input");
-			managePassword.type = "password";
-			managePassword.className = "addons-input";
-			managePassword.autocomplete = "off";
-			append(manageBox, inputField(t("Addons_Password_Reauth", "Router password (re-authentication required)"), managePassword, ""));
-			append(manageBox, buttonRow([
-				actionButton(t("Addons_Manage_External", "Manage external package"), {
-					className: "is-danger-solid",
-					disabled: true,
-					reason: t("Addons_No_Manage_Op", "The v1 API contract doesn't define an external-package manage operation."),
-					onClick: function () {
-						announce(t("Addons_No_Manage_Op", "The v1 API contract doesn't define an external-package manage operation."));
-					}
-				})
-			], true));
-			append(wrap, detailsBox(t("Addons_Manage_External", "Manage external package"), manageBox));
-			actions.push(actionButton(t("Addons_Manage_External", "Manage external package"), {
-				disabled: true,
-				reason: t("Addons_No_Manage_Op", "The v1 API contract doesn't define an external-package manage operation.")
-			}));
+			actions.push(linkButton(t("Addons_Manage_External", "Manage external package"), viewHref("raw-install", { package: pkg.name, mode: "manage" }), { className: "is-primary" }));
+		} else if (pkg.external && pkg.managed) {
+			append(wrap, el("div", "addons-msg is-warning", t("Addons_External_Managed", "This package is externally managed. Add-ons has no rollback for it. Stop managing it to return it to the locked external group.")));
+			actions.push(linkButton(t("Addons_Unmanage_External", "Stop managing"), viewHref("raw-install", { package: pkg.name, mode: "unmanage" }), { className: "is-primary" }));
+			actions.push(linkButton(t("Addons_Remove_Unverified", "Remove unverified package"), viewHref("raw-install", { package: pkg.name, mode: "remove" }), { className: "is-danger" }));
 		} else if (pkg.managed) {
-			actions.push(linkButton(t("Addons_Update", "Update"), viewHref("raw-install", { package: pkg.name, version: pkg.version }), { className: "is-primary", disabled: pkg.blocked, reason: pkg.blocked ? t("Addons_Raw_Blocked_Short", "This package is blocked.") : "" }));
+			actions.push(linkButton(t("Addons_Update", "Update"), viewHref("raw-install", { package: pkg.name, version: pkg.version }), { className: "is-primary", disabled: !rawInstallAllowed(pkg), reason: !rawInstallAllowed(pkg) ? t("Addons_Raw_Blocked_Short", "This package is blocked.") : "" }));
 			actions.push(linkButton(t("Addons_Remove", "Remove"), viewHref("raw-install", { package: pkg.name, version: pkg.version, mode: "remove" }), { className: "is-danger" }));
 		} else {
-			actions.push(linkButton(t("Addons_Install_Unverified", "Install unverified package"), viewHref("raw-install", { package: pkg.name, version: pkg.version }), { className: "is-danger", disabled: pkg.blocked, reason: pkg.blocked ? t("Addons_Raw_Blocked_Short", "This package is blocked.") : "" }));
+			actions.push(linkButton(t("Addons_Install_Unverified", "Install unverified package"), viewHref("raw-install", { package: pkg.name, version: pkg.version }), { className: "is-danger", disabled: !rawInstallAllowed(pkg), reason: !rawInstallAllowed(pkg) ? t("Addons_Raw_Blocked_Short", "This package is blocked.") : "" }));
 		}
 		append(wrap, buttonRow(actions, true));
 		return wrap;
@@ -5524,10 +6107,18 @@ var DICT = {
 			return loadingState(t("Addons_Checking_Status", "Checking status..."), 3);
 		}
 		var s = A.state;
+		var mode = A.route.params.mode;
+		if (mode !== "remove" && mode !== "manage" && mode !== "unmanage") {
+			mode = "install";
+		}
 		var wrap = el("div", "addons-stack");
+		var heading = mode === "remove" ? t("Addons_Remove_Unverified", "Remove unverified package")
+			: mode === "manage" ? t("Addons_Manage_External", "Manage external package")
+				: mode === "unmanage" ? t("Addons_Unmanage_External", "Stop managing external package")
+					: t("Addons_Install_Unverified", "Install unverified package");
 		append(wrap, breadcrumb([
 			{ label: t("Addons_Advanced_Packages", "Advanced Entware packages"), href: viewHref("raw", {}) },
-			{ label: t("Addons_Install_Unverified", "Install unverified package") }
+			{ label: heading }
 		]));
 		if (!s.settings.advanced) {
 			append(wrap, emptyState(t("Addons_Advanced_Off", "Raw Entware packages are hidden."), "", [linkButton(t("Addons_Enable_Advanced", "Enable advanced mode"), crossHref("settings", "advanced", {}), { className: "is-primary" })]));
@@ -5545,54 +6136,101 @@ var DICT = {
 		}
 		var pkg = findPackage(name);
 		if (!pkg) {
-			append(wrap, emptyState(t("Addons_Package_Not_Available", "This package isn't available."), t("Addons_No_Raw_Hook", "The v1 API contract doesn't provide raw package metadata."), [linkButton(t("Addons_Back", "Back"), viewHref("raw", {}))]));
+			append(wrap, emptyState(t("Addons_Package_Not_Available", "This package isn't available."), t("Addons_No_Package_List_Text", "Refresh the package list after Entware is set up."), [linkButton(t("Addons_Back", "Back"), viewHref("raw", {}))]));
 			return wrap;
 		}
-		var chosen = VERSION_RE.test(version || "") ? version : pkg.version;
-		var removing = A.route.params.mode === "remove";
-		if (removing && !pkg.managed) {
+		if (mode === "install" && pkg.managed) {
+			heading = t("Addons_Update", "Update");
+		}
+		if (mode === "install" && pkg.external && !pkg.managed) {
+			append(wrap, emptyState(t("Addons_External_Locked", "External - locked"), t("Addons_External_Manage_About", "amtm or the command line installed this package. Add-ons has no install record or rollback for it."), [
+				linkButton(t("Addons_Manage_External", "Manage external package"), viewHref("raw-install", { package: pkg.name, mode: "manage" }), { className: "is-primary" }),
+				linkButton(t("Addons_Back", "Back"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet" })
+			]));
+			return wrap;
+		}
+		if (mode === "remove" && !pkg.managed) {
+			append(wrap, emptyState(t("Addons_External_Locked", "External - locked"), t("Addons_External_Manage_About", "amtm or the command line installed this package. Add-ons has no install record or rollback for it."), [
+				linkButton(t("Addons_Manage_External", "Manage external package"), viewHref("raw-install", { package: pkg.name, mode: "manage" }), { className: "is-primary" }),
+				linkButton(t("Addons_Back", "Back"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet" })
+			]));
+			return wrap;
+		}
+		if ((mode === "manage" || mode === "unmanage") && !pkg.external) {
 			append(wrap, emptyState(t("Addons_External_Locked", "External - locked"), t("Addons_External_Manage_About", "amtm or the command line installed this package. Add-ons has no install record or rollback for it."), [
 				linkButton(t("Addons_Back", "Back"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet" })
 			]));
 			return wrap;
 		}
-		var heading = removing ? t("Addons_Remove_Unverified", "Remove unverified package") : t("Addons_Install_Unverified", "Install unverified package");
+		if (mode === "manage" && pkg.managed) {
+			append(wrap, emptyState(t("Addons_Already_Managed", "This package is already managed by Add-ons."), "", [
+				linkButton(t("Addons_Back", "Back"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet" })
+			]));
+			return wrap;
+		}
+		if (mode === "unmanage" && !pkg.managed) {
+			append(wrap, emptyState(t("Addons_Not_Managed", "This package isn't managed by Add-ons."), "", [
+				linkButton(t("Addons_Back", "Back"), viewHref("raw-detail", { package: pkg.name }), { className: "is-quiet" })
+			]));
+			return wrap;
+		}
+		var chosen = VERSION_RE.test(version || "") ? version : pkg.version;
 		var h1 = el("h1", "addons-page-title", heading + " " + pkg.name + (chosen ? " " + chosen : ""));
 		h1.id = "addons-view-title";
 		h1.tabIndex = -1;
 		append(wrap, h1);
-		append(wrap, buttonRow([el("span", "addons-badge addons-badge-unverified", t("Addons_Unverified_Entware", "Unverified Entware package"))]));
+		append(wrap, buttonRow([
+			el("span", "addons-badge addons-badge-unverified", t("Addons_Unverified_Entware", "Unverified Entware package")),
+			el("span", "addons-chip", pkg.external ? t("Addons_External", "External") : pkg.managed ? t("Addons_Managed", "Managed") : t("Addons_Not_Installed", "Not installed"))
+		]));
 		append(wrap, metaList([
 			[t("Addons_Version", "Version"), chosen],
 			[t("Addons_Size", "Size"), pkg.size ? formatBytes(pkg.size) : ""],
 			[t("Addons_Source", "Source"), pkg.source]
 		]));
-		append(wrap, el("div", "addons-msg is-danger", removing
+		append(wrap, el("div", "addons-msg is-danger", mode === "remove"
 			? t("Addons_Raw_Remove_Warning", "Removing an unverified package runs its maintainer scripts as root. There is no rollback. Only continue if you trust the package source.")
-			: t("Addons_Raw_Package_Warning", "This package is not reviewed by Merlin. Its install scripts run as root and can change anything on the router. There is no rollback. Only continue if you trust the package source.")));
-		if (!removing && (pkg.blocked || pkg.init_scripts)) {
+			: mode === "manage" || mode === "unmanage"
+				? t("Addons_External_Manage_About", "amtm or the command line installed this package. Add-ons has no install record or rollback for it. Updating or removing it here may conflict with amtm.")
+				: t("Addons_Raw_Package_Warning", "This package is not reviewed by Merlin. Its install scripts run as root and can change anything on the router. There is no rollback. Only continue if you trust the package source.")));
+		if ((mode === "install") && !rawInstallAllowed(pkg)) {
 			append(wrap, el("div", "addons-msg is-danger", pkg.blocked_reason || t("Addons_Raw_Blocked", "This package installs an init script under /opt/etc/init.d or fails a safety check. It is blocked in v1.")));
 		}
+		if (mode === "install" && !pkg.ipk_sha256) {
+			append(wrap, el("div", "addons-msg is-warning", t("Addons_Raw_No_Hash", "This package list doesn't provide a pinned .ipk hash. The manager may refuse the operation until it is pinned.")));
+		}
+		var typed = (mode === "manage" || mode === "unmanage") ? "MANAGE" : "RAW";
 		var consent = consentGate({
-			ackLabel: removing ? t("Addons_Raw_Remove_Ack", "I understand this removes an unverified package without rollback.") : t("Addons_Raw_Ack", "I understand this package is unverified, runs root scripts, and has no rollback."),
-			typed: "RAW",
+			ackLabel: mode === "remove" ? t("Addons_Raw_Remove_Ack", "I understand this removes an unverified package without rollback.")
+				: mode === "manage" || mode === "unmanage" ? t("Addons_External_Manage_Ack", "I understand Add-ons has no install record or rollback for this package and amtm may still manage it.")
+					: t("Addons_Raw_Ack", "I understand this package is unverified, runs root scripts, and has no rollback."),
+			typed: typed,
 			reauth: true,
 			forceReauth: true,
 			danger: true,
-			submitLabel: removing ? t("Addons_Remove", "Remove") : t("Addons_Install_Unverified", "Install unverified package"),
+			submitLabel: heading,
 			onSubmit: function (consentValue, token) {
-				if (!removing && (pkg.blocked || pkg.init_scripts)) {
+				if (mode === "install" && !rawInstallAllowed(pkg)) {
 					announce(t("Addons_Raw_Blocked_Short", "This package is blocked."));
 					return;
 				}
-				submitOperation(removing ? "remove" : (pkg.managed ? "update" : "install"), {
-					id: pkg.name,
-					version: chosen,
-					idempotency_key: newIdempotencyKey(),
+				var op = mode === "remove" ? "raw.remove"
+					: mode === "manage" ? "external.manage"
+						: mode === "unmanage" ? "external.unmanage"
+							: pkg.managed ? "raw.update" : "raw.install";
+				var fields = {
+					name: pkg.name,
 					reauth_token: token,
 					consent: consentValue
-				}, {
-					onSuccess: function () { announce(t("Addons_Raw_Queued", "Raw package operation queued.")); }
+				};
+				if ((op === "raw.install" || op === "raw.update") && pkg.ipk_sha256) {
+					fields.ipk_sha256 = pkg.ipk_sha256;
+				}
+				submitOperation(op, fields, {
+					onSuccess: function () {
+						announce(t("Addons_Raw_Queued", "Raw package operation queued."));
+						loadPage(true);
+					}
 				});
 			}
 		});
@@ -5808,20 +6446,35 @@ var DICT = {
 	}
 
 	function loadPage(force) {
-		if (A.sessionExpired || A.pageInFlight) {
+		if (A.sessionExpired) {
 			return;
 		}
-		var hook = PAGE_HOOKS[A.page];
+		var hook = pageHookForRoute();
 		if (!hook) {
 			return;
 		}
 		var extra = null;
 		if (A.page === "activity" && A.route.view === "job" && JOB_RE.test(A.route.params.job || "")) {
 			extra = { id: A.route.params.job };
+		} else if (hook === PAGE_HOOKS.detail && ID_RE.test(A.route.params.id || "")) {
+			extra = { id: A.route.params.id };
+		} else if (hook === PAGE_HOOKS.discover && (A.route.view === "detail" || A.route.view === "install") && ID_RE.test(A.route.params.id || "")) {
+			extra = { id: A.route.params.id };
 		}
+		if (A.pageInFlight) {
+			A.pendingPage = true;
+			return;
+		}
+		A.pageHook = hook;
 		A.pageInFlight = true;
 		getJSON(hook, extra, function (result) {
 			A.pageInFlight = false;
+			var afterPage = function () {
+				if (A.pendingPage) {
+					A.pendingPage = false;
+					setTimeout(function () { loadPage(false); }, 0);
+				}
+			};
 			if (result.error === "session") {
 				return;
 			}
@@ -5831,16 +6484,18 @@ var DICT = {
 					A.pageData = { job: null, log: [], queue: [], history: [] };
 					A.pageAt = Date.now();
 					render(!viewHasFocus());
+					afterPage();
 					return;
 				}
 				A.pageError = { kind: result.error, code: result.code || "", message: result.message || "" };
 				A.offline = result.error === "network" || result.error === "timeout";
 				render(false);
+				afterPage();
 				return;
 			}
 			A.pageError = null;
 			A.offline = false;
-			A.pageData = normalizePage(result.data);
+			A.pageData = normalizePage(result.data, hook);
 			A.pageAt = Date.now();
 			if (A.page === "activity") {
 				A.jobData = A.pageData;
@@ -5852,6 +6507,7 @@ var DICT = {
 				}
 			}
 			render(!viewHasFocus());
+			afterPage();
 		});
 	}
 

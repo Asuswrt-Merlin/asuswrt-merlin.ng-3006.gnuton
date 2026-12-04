@@ -203,6 +203,9 @@ class AddonsWebUIStaticTests(unittest.TestCase):
             "addons_updates",
             "addons_job",
             "addons_settings",
+            "addons_raw",
+            "addons_detail",
+            "addons_entware",
         ):
             self.assertIn(f'"{hook}"', text)
         self.assertIn('"addons.cgi"', text)
@@ -220,6 +223,9 @@ class AddonsWebUIStaticTests(unittest.TestCase):
             "version",
             "idempotency_key",
             "reauth_token",
+            "name",
+            "ipk_sha256",
+            "purge",
             "consent",
             "permissions_hash",
             "manifest_hash",
@@ -234,6 +240,54 @@ class AddonsWebUIStaticTests(unittest.TestCase):
         self.assertNotIn("runCommand", text)
         self.assertNotIn("child_process", text)
         self.assertNotIn("exec(", text)
+
+    def test_second_pass_operations_and_shapes(self) -> None:
+        text = read(JS)
+        for op in (
+            "raw.install",
+            "raw.update",
+            "raw.remove",
+            "external.manage",
+            "external.unmanage",
+            "pause_all",
+            "resume_all",
+            "state.reset",
+        ):
+            self.assertIn(f'"{op}"', text, f"missing op {op}")
+        self.assertIn("name: pkg.name", text)
+        self.assertNotIn("id: pkg.name", text)
+        self.assertIn("fields.ipk_sha256 = pkg.ipk_sha256", text)
+        self.assertIn("purge: true", text)
+        self.assertIn("purge: false", text)
+        self.assertIn('submitOperation(s.settings.safe_mode ? "resume_all" : "pause_all"', text)
+        self.assertIn('"state.reset"', text)
+        self.assertIn('typed: "RESET"', text)
+        self.assertIn("normalizeCatalogDetail", text)
+        self.assertIn("raw.addon && raw.version", text)
+        self.assertIn('(A.route.view === "detail" || A.route.view === "install")', text)
+        self.assertIn("normalizeInstalledDetail", text)
+        self.assertIn("version_metadata", text)
+        self.assertIn("raw.installed", text)
+        self.assertIn("raw.log", text)
+        self.assertIn("normalizeEntwareData", text)
+        self.assertIn("download_master", text)
+        self.assertIn("package_count", text)
+        self.assertIn("filesystem", text)
+        self.assertIn("installed_size", text)
+        self.assertIn("blocked_reason", text)
+        self.assertIn("init_scripts", text)
+        self.assertIn("permission_deltas", text)
+        self.assertIn("dependency_changes", text)
+        self.assertIn("permissions_added", text)
+        self.assertIn("permissions_removed", text)
+        self.assertIn("permissions_unchanged", text)
+        self.assertIn("dependencies_added", text)
+        self.assertIn("disk_delta", text)
+        self.assertIn("ipk_sha256", text)
+        self.assertIn("storage_candidates", text)
+        self.assertIn("entwareCandidateTable", text)
+        for hook in ("addons_raw", "addons_detail", "addons_entware"):
+            self.assertIn(f'"{hook}"', text)
 
     def test_https_only_mutations_and_typed_confirmations(self) -> None:
         text = read(JS)
