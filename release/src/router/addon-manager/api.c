@@ -1169,6 +1169,45 @@ static int request_mount_ok(am_ctx *ctx, json_t *request, char *why, size_t whyl
     return 1;
 }
 
+static int storage_identity_ok(am_ctx *ctx, char *why, size_t whylen)
+{
+    json_t *state;
+    json_t *identity;
+    struct stat st;
+    const char *root;
+    long long dev, ino;
+    am_error err;
+
+    if (stat(ctx->storage_root, &st) != 0) {
+        snprintf(why, whylen, "storage root is unavailable");
+        return 0;
+    }
+    am_error_clear(&err);
+    state = am_state_load(ctx, &err);
+    if (!state) {
+        snprintf(why, whylen, "manager state is unavailable");
+        return 0;
+    }
+    identity = json_object_get(state, "storage_identity");
+    if (!json_is_object(identity) || json_object_size(identity) == 0) {
+        json_decref(state);
+        return 1; /* first anchor */
+    }
+    root = am_json_str(identity, "root");
+    dev = am_json_int_default(identity, "dev", 0);
+    ino = am_json_int_default(identity, "ino", 0);
+    if ((root && strcmp(root, ctx->storage_root)) ||
+        (dev && dev != (long long)st.st_dev) ||
+        (ino && ino != (long long)st.st_ino)) {
+        snprintf(why, whylen,
+                 "storage identity changed; re-adopt or use Add-ons change storage");
+        json_decref(state);
+        return 0;
+    }
+    json_decref(state);
+    return 1;
+}
+
 static json_t *gate_result(am_ctx *ctx, json_t *request)
 {
     char why[256];
@@ -1236,7 +1275,8 @@ static json_t *storage_ready_operation(am_ctx *ctx, json_t *request, am_error *e
     size_t i;
 
     if (!am_storage_ready(ctx, why, sizeof(why)) ||
-        !request_mount_ok(ctx, request, why, sizeof(why))) {
+        !request_mount_ok(ctx, request, why, sizeof(why)) ||
+        !storage_identity_ok(ctx, why, sizeof(why))) {
         am_error_set(err, E_STORAGE_OFFLINE, "%s", why);
         json_decref(started);
         json_decref(failed);
