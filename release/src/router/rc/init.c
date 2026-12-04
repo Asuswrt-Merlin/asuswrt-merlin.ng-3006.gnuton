@@ -23243,6 +23243,9 @@ int init_nvram(void)
 #endif
 
 	add_rc_support("am_addons");
+#ifdef RTCONFIG_ADDONS
+	add_rc_support("addons");
+#endif
 #ifdef HND_ROUTER
 	add_rc_support("cake");
 #endif

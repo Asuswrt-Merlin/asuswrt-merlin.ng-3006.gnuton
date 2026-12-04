@@ -633,6 +633,8 @@ var default_psk_support = isSupport("defpsk");
 var location_list_support = isSupport("loclist");
 var cfg_wps_btn_support = isSupport("cfg_wps_btn");
 var usb_support = isSupport("usbX");
+var addons_model_support = (based_modelid == "GT-BE98" || based_modelid == "GT-BE98_PRO" || based_modelid == "RT-BE58U" || based_modelid == "RT-BE82U" || based_modelid == "RT-BE82M");
+var addons_support = addons_model_support && isSupport("addons") && usb_support && ('<% nvram_get("addons_enable"); %>' != "0");
 var usbPortMax = isSupport("usbPortMax");
 var printer_support = isSupport("printer"); 
 var noprinter_support = isSupport("noprinter");

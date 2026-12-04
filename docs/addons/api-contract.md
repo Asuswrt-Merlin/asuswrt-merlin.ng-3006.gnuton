@@ -66,10 +66,33 @@ the manager is unavailable, or when the model/build is gated.
 {"settings":{"channel":"stable","auto_update":"security","advanced":false,"allow_wan_exposure":false,"safe_mode":false,"refresh_hours":24}}
 ```
 
+### `addons_raw`
+
+```json
+{"packages":[{"name":"nano","version":"8.2-1","size":430080,"external":true,"managed":false,"state":"installed","blocked":false,"init_scripts":false}]}
+```
+
+### `addons_detail`
+
+```json
+{"addon":{"id":"merlin.transmission","version":"4.0.6"},"config_schema":[],"config":{},"logs":"...","revocation":null,"dependents":[]}
+```
+
+### `addons_entware`
+
+```json
+{"entware":{"state":"ready","version":"...","packages":42},"storage":{"root":"/tmp/mnt/sda1/.merlin-addons","free_bytes":123},"candidates":[{"device":"/dev/sda1","mount":"/tmp/mnt/sda1","fs":"ext4","free_bytes":123,"eligible":true,"reason":""}],"downloadmaster":false}
+```
+
 ## 2. Mutation endpoint
 
 `POST /addons.cgi`, `Content-Type: application/json`, `X-Addons-CSRF`.
 HTTPS only. Max 64 KiB. One fixed operation per request.
+
+Read hooks are requested with the firmware calling convention,
+`appGet.cgi?hook=addons_state()`; `appGet` may wrap the payload under the hook
+name, so the client unwraps `addons_state` or `addons_state-<arg>` before using
+it. The wire payloads below are the unwrapped shapes.
 
 Request envelope:
 
@@ -80,7 +103,9 @@ Request envelope:
 Allowed `op` values:
 
 `catalog.refresh`, `install`, `update`, `remove`, `rollback`, `start`, `stop`,
-`restart`, `job.cancel`, `settings.set`, `entware.bootstrap`, `entware.adopt`,
+`restart`, `job.cancel`, `settings.set`, `raw.install`, `raw.update`,
+`raw.remove`, `external.manage`, `external.unmanage`, `pause_all`,
+`resume_all`, `state.reset`, `entware.bootstrap`, `entware.adopt`,
 `entware.repair`, `entware.remove`, `advanced.enable`, `advanced.disable`,
 `diagnostics.export`, `reauth`.
 
@@ -110,6 +135,26 @@ HTTP status mapping:
 | `E_RATE_LIMIT` | 429 |
 | `E_TIMEOUT`, `E_IO`, `E_SERVICE_FAILED`, `E_DNS_APPLY` | 500 |
 | `E_UNAVAILABLE` | 503 |
+
+### 2.1 Field conventions
+
+- `settings.set`: `{"op":"settings.set","settings":{...},"reauth_token":"..."}`.
+- `job.cancel`: `{"op":"job.cancel","id":"job-1"}`.
+- `diagnostics.export`: returns `{"path":"...","format":"tar.gz"}`; the
+  authenticated `addons_log.cgi` serves it.
+- `reauth`: returns `{"token":"...","expires_in":300,"scope":"addons"}`.
+- Storage state `offline` is treated as `missing` by the UI; both mean the
+  manager root is not available.
+- Job state `committed` is treated as `succeeded` by the UI; both are terminal
+  success.
+- Raw operations use `name` for the Entware package, not `id`.
+- `remove` accepts `purge:true` plus typed `DELETE` and reauth; the default
+  keeps the data root.
+- `pause_all`/`resume_all` stop/start curated services and remove/reapply
+  manager-owned firewall/DNS rules.
+- `state.reset` requires typed `RESET` plus reauth, preserves packages/data,
+  and removes or reports manager-owned rules before clearing state.
+- `external.manage`/`external.unmanage` require typed `MANAGE` plus reauth.
 
 ## 3. Legacy `/opt/etc/init.d` boundary
 

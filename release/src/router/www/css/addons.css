@@ -1,0 +1,1332 @@
+/*
+ * Add-ons WebUI (3006)
+ *
+ * Shared by the five Apps_Addons*.asp pages. No remote assets and no
+ * catalog-provided URLs; catalog strings are inserted as text by addons.js.
+ * ROG differences live here only, keyed off body.addons-theme-rog.
+ */
+
+body.addons-page {
+	--addons-bg: #202c33;
+	--addons-panel: #2b373d;
+	--addons-panel-2: #243036;
+	--addons-border: #4b5a61;
+	--addons-border-strong: #6c818a;
+	--addons-text: #eef4f6;
+	--addons-muted: #b9c7cd;
+	--addons-link: #7fd3ff;
+	--addons-accent: #4cc2ff;
+	--addons-ok: #65d38b;
+	--addons-info: #7fd3ff;
+	--addons-warn: #ffd166;
+	--addons-danger: #ff7b7b;
+	--addons-radius: 8px;
+	--addons-gap: 16px;
+	--addons-tap: 44px;
+	color: var(--addons-text);
+	background: var(--addons-bg);
+}
+
+body.addons-theme-rog {
+	--addons-bg: #191a1f;
+	--addons-panel: #24262d;
+	--addons-panel-2: #1d1f25;
+	--addons-border: #4b3036;
+	--addons-border-strong: #8e3d49;
+	--addons-text: #f5f1f1;
+	--addons-muted: #c6b9bb;
+	--addons-link: #ff9a9a;
+	--addons-accent: #ff3d55;
+	--addons-ok: #76d69a;
+	--addons-info: #ffb3b3;
+	--addons-warn: #ffc857;
+	--addons-danger: #ff6b6b;
+}
+
+body.addons-page .addons-main {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 1180px;
+	margin: 8px 0 24px 0;
+	padding: 0 12px 80px 0;
+	color: var(--addons-text);
+	font-size: 14px;
+	line-height: 1.45;
+	text-align: left;
+	outline: none;
+}
+
+body.addons-page .addons-main *,
+body.addons-page .addons-main *:before,
+body.addons-page .addons-main *:after {
+	box-sizing: border-box;
+}
+
+body.addons-page #tabMenu {
+	max-width: 100%;
+	overflow-x: auto;
+	overflow-y: hidden;
+	-webkit-overflow-scrolling: touch;
+}
+
+body.addons-page #tabMenu table {
+	min-width: max-content;
+}
+
+body.addons-page #tabMenu a.tab,
+body.addons-page #tabMenu a.tabClicked {
+	display: block;
+	text-decoration: none;
+	color: inherit;
+}
+
+/* Firmware sprite for the top-level menu. This stylesheet is loaded on the
+ * Add-ons pages, where the sprite is available. */
+.menu_Icon.menu_Addons {
+	background-image: url(images/New_ui/icon_indexes.png);
+	background-repeat: no-repeat;
+	background-position: 0 -216px;
+}
+
+.addons-skip {
+	position: absolute;
+	left: -9999px;
+	top: 0;
+	z-index: 10000;
+	padding: 10px 16px;
+	background: var(--addons-panel);
+	color: var(--addons-text);
+	border: 2px solid var(--addons-accent);
+	border-radius: var(--addons-radius);
+}
+
+.addons-skip:focus {
+	left: 8px;
+	top: 8px;
+}
+
+.addons-sr-only {
+	position: absolute !important;
+	width: 1px !important;
+	height: 1px !important;
+	padding: 0 !important;
+	margin: -1px !important;
+	overflow: hidden !important;
+	clip: rect(0, 0, 0, 0) !important;
+	white-space: nowrap !important;
+	border: 0 !important;
+}
+
+.addons-stack {
+	display: block;
+}
+
+.addons-stack > * + * {
+	margin-top: var(--addons-gap);
+}
+
+/* Status strip ----------------------------------------------------------- */
+
+.addons-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+	gap: 8px;
+	margin: 0 0 var(--addons-gap) 0;
+	padding: 0;
+}
+
+.addons-status-slot {
+	flex: 1 1 190px;
+	min-width: 170px;
+}
+
+.addons-status-slot > a,
+.addons-status-slot > span {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	width: 100%;
+	min-height: var(--addons-tap);
+	padding: 8px 12px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel-2);
+	color: var(--addons-text);
+	text-decoration: none;
+}
+
+.addons-status-slot > a:hover,
+.addons-status-slot > a:focus {
+	border-color: var(--addons-accent);
+}
+
+.addons-status-label {
+	display: block;
+	font-size: 11px;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	color: var(--addons-muted);
+}
+
+.addons-status-value {
+	display: block;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.addons-status-slot.is-ok .addons-status-value { color: var(--addons-ok); }
+.addons-status-slot.is-warn .addons-status-value { color: var(--addons-warn); }
+.addons-status-slot.is-danger .addons-status-value { color: var(--addons-danger); }
+.addons-status-slot.is-info .addons-status-value { color: var(--addons-info); }
+
+.addons-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+	padding: 3px 9px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: 999px;
+	background: var(--addons-panel-2);
+	color: var(--addons-text);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.addons-chip.is-warn { border-color: var(--addons-warn); color: var(--addons-warn); }
+.addons-chip.is-danger { border-color: var(--addons-danger); color: var(--addons-danger); }
+.addons-chip.is-ok { border-color: var(--addons-ok); color: var(--addons-ok); }
+
+/* Action-required cards -------------------------------------------------- */
+
+.addons-actions {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 12px;
+	margin: 0 0 var(--addons-gap) 0;
+}
+
+.addons-action-card {
+	position: relative;
+	padding: 14px 14px 12px 14px;
+	border: 1px solid var(--addons-border);
+	border-left: 5px solid var(--addons-info);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel);
+}
+
+.addons-action-card.is-p0 { border-left-color: var(--addons-danger); }
+.addons-action-card.is-p1 { border-left-color: var(--addons-warn); }
+.addons-action-card.is-p2 { border-left-color: var(--addons-info); }
+.addons-action-card.is-p3 { border-left-color: var(--addons-border-strong); }
+
+.addons-action-title {
+	margin: 0 0 4px 0;
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.addons-action-impact {
+	margin: 0 0 10px 0;
+	color: var(--addons-muted);
+	font-size: 13px;
+}
+
+.addons-action-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+/* Page banners ----------------------------------------------------------- */
+
+.addons-banner-region {
+	display: block;
+	margin: 0 0 var(--addons-gap) 0;
+}
+
+.addons-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 11px 13px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel-2);
+	color: var(--addons-text);
+}
+
+.addons-banner + .addons-banner {
+	margin-top: 8px;
+}
+
+.addons-banner.is-info { border-left: 5px solid var(--addons-info); }
+.addons-banner.is-success { border-left: 5px solid var(--addons-ok); }
+.addons-banner.is-warning { border-left: 5px solid var(--addons-warn); }
+.addons-banner.is-danger { border-left: 5px solid var(--addons-danger); }
+
+.addons-banner-icon {
+	flex: 0 0 auto;
+	font-weight: 800;
+}
+
+.addons-banner-text {
+	flex: 1 1 260px;
+	min-width: 0;
+}
+
+.addons-banner-text a {
+	color: var(--addons-link);
+}
+
+.addons-banner-dismiss {
+	flex: 0 0 auto;
+	margin-left: auto;
+}
+
+/* Headings and text ------------------------------------------------------ */
+
+.addons-page-title {
+	margin: 0 0 4px 0;
+	font-size: 23px;
+	line-height: 1.25;
+	font-weight: 700;
+}
+
+.addons-page-subtitle,
+.addons-muted {
+	color: var(--addons-muted);
+}
+
+.addons-page-subtitle {
+	margin: 0 0 var(--addons-gap) 0;
+	max-width: 78ch;
+}
+
+.addons-section {
+	margin: 0 0 var(--addons-gap) 0;
+	padding: 16px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel);
+}
+
+.addons-section > h2,
+.addons-section > h3 {
+	margin: 0 0 10px 0;
+	font-size: 17px;
+	line-height: 1.3;
+}
+
+.addons-section > h2:only-child,
+.addons-section > h3:only-child {
+	margin-bottom: 0;
+}
+
+.addons-section p:last-child {
+	margin-bottom: 0;
+}
+
+.addons-kicker {
+	margin: 0 0 2px 0;
+	font-size: 12px;
+	letter-spacing: .05em;
+	text-transform: uppercase;
+	color: var(--addons-muted);
+}
+
+.addons-breadcrumb {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 10px 0;
+	font-size: 13px;
+	color: var(--addons-muted);
+}
+
+.addons-breadcrumb a {
+	color: var(--addons-link);
+}
+
+.addons-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	margin: 8px 0 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--addons-muted);
+	font-size: 13px;
+}
+
+.addons-meta b {
+	color: var(--addons-text);
+	font-weight: 600;
+}
+
+.addons-bdi {
+	unicode-bidi: isolate;
+}
+
+.addons-code {
+	font-family: "Courier New", Courier, monospace;
+	font-size: 13px;
+	word-break: break-word;
+}
+
+/* Cards ------------------------------------------------------------------ */
+
+.addons-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+	gap: 14px;
+}
+
+.addons-card {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 14px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel);
+}
+
+.addons-card.is-revoked {
+	border-color: var(--addons-danger);
+}
+
+.addons-card-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	min-width: 0;
+}
+
+.addons-icon {
+	flex: 0 0 48px;
+	width: 48px;
+	height: 48px;
+	border-radius: 10px;
+	overflow: hidden;
+	background: var(--addons-panel-2);
+	border: 1px solid var(--addons-border);
+}
+
+.addons-icon img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.addons-cat-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	color: var(--addons-text);
+	font-size: 18px;
+	font-weight: 800;
+	background: linear-gradient(135deg, var(--addons-border), var(--addons-panel-2));
+}
+
+.addons-cat-media { background: linear-gradient(135deg, #4d6b84, #27323a); }
+.addons-cat-network { background: linear-gradient(135deg, #3d7a6e, #27323a); }
+.addons-cat-storage { background: linear-gradient(135deg, #7a6a3d, #27323a); }
+.addons-cat-security { background: linear-gradient(135deg, #7a3d4b, #27323a); }
+.addons-cat-monitoring { background: linear-gradient(135deg, #4b4d7a, #27323a); }
+.addons-cat-utilities { background: linear-gradient(135deg, #5a5f68, #27323a); }
+.addons-cat-development { background: linear-gradient(135deg, #3d5f7a, #27323a); }
+.addons-cat-system { background: linear-gradient(135deg, #6b4d3d, #27323a); }
+
+.addons-card-title {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.addons-card-title h3 {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.addons-card-summary {
+	margin: 10px 0 12px 0;
+	color: var(--addons-muted);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+.addons-card-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin-top: auto;
+}
+
+/* Badges ----------------------------------------------------------------- */
+
+.addons-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	max-width: 100%;
+	padding: 2px 7px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1.5;
+	white-space: normal;
+}
+
+.addons-badge:before {
+	font-weight: 900;
+}
+
+.addons-badge-reviewed {
+	border-color: var(--addons-ok);
+	color: var(--addons-ok);
+}
+
+.addons-badge-reviewed:before { content: "\2713"; }
+
+.addons-badge-unverified {
+	border-style: dashed;
+	border-color: var(--addons-warn);
+	color: var(--addons-warn);
+}
+
+.addons-badge-unverified:before { content: "!"; }
+
+.addons-badge-external {
+	border-color: var(--addons-border-strong);
+	color: var(--addons-muted);
+}
+
+.addons-badge-external:before { content: "\1F512"; }
+
+.addons-badge-revoked {
+	border-color: var(--addons-danger);
+	color: var(--addons-danger);
+}
+
+.addons-badge-revoked:before { content: "\00D7"; }
+
+.addons-badge-review {
+	border-color: var(--addons-warn);
+	color: var(--addons-warn);
+}
+
+.addons-badge-review:before { content: "?"; }
+
+/* States and messages ---------------------------------------------------- */
+
+.addons-state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+}
+
+.addons-state:before {
+	flex: 0 0 auto;
+	font-weight: 900;
+}
+
+.addons-state-running { color: var(--addons-ok); }
+.addons-state-running:before { content: "\25CF"; }
+.addons-state-installed { color: var(--addons-ok); }
+.addons-state-installed:before { content: "\2713"; }
+.addons-state-stopped { color: var(--addons-muted); }
+.addons-state-stopped:before { content: "\25CB"; }
+.addons-state-starting { color: var(--addons-info); }
+.addons-state-starting:before { content: "\25D4"; }
+.addons-state-failed { color: var(--addons-danger); }
+.addons-state-failed:before { content: "!"; }
+.addons-state-needs_review { color: var(--addons-warn); }
+.addons-state-needs_review:before { content: "?"; }
+.addons-state-revoked { color: var(--addons-danger); }
+.addons-state-revoked:before { content: "\00D7"; }
+.addons-state-storage_offline { color: var(--addons-warn); }
+.addons-state-storage_offline:before { content: "!"; }
+.addons-state-unknown { color: var(--addons-muted); }
+.addons-state-unknown:before { content: "?"; }
+
+.addons-msg {
+	margin: 0 0 12px 0;
+	padding: 12px 14px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel-2);
+}
+
+.addons-msg.is-danger {
+	border-left: 5px solid var(--addons-danger);
+}
+
+.addons-msg.is-warning {
+	border-left: 5px solid var(--addons-warn);
+}
+
+.addons-msg.is-info {
+	border-left: 5px solid var(--addons-info);
+}
+
+.addons-msg.is-success {
+	border-left: 5px solid var(--addons-ok);
+}
+
+.addons-empty {
+	padding: 30px 18px;
+	border: 1px dashed var(--addons-border-strong);
+	border-radius: var(--addons-radius);
+	text-align: center;
+	color: var(--addons-muted);
+}
+
+.addons-empty h2 {
+	margin: 0 0 6px 0;
+	color: var(--addons-text);
+	font-size: 18px;
+}
+
+.addons-empty p {
+	margin: 0 auto 12px auto;
+	max-width: 58ch;
+}
+
+.addons-loading {
+	padding: 18px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel);
+	color: var(--addons-muted);
+}
+
+.addons-skeleton {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 12px;
+}
+
+.addons-skeleton-card {
+	height: 138px;
+	border: 1px solid var(--addons-border);
+	border-radius: var(--addons-radius);
+	background: linear-gradient(90deg, var(--addons-panel) 25%, var(--addons-panel-2) 50%, var(--addons-panel) 75%);
+	background-size: 200% 100%;
+	animation: addons-shimmer 1.6s linear infinite;
+}
+
+@keyframes addons-shimmer {
+	from { background-position: 200% 0; }
+	to { background-position: -200% 0; }
+}
+
+/* Buttons and links ------------------------------------------------------ */
+
+.addons-btn,
+.addons-linkbtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--addons-tap);
+	min-width: var(--addons-tap);
+	padding: 8px 14px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: 6px;
+	background: var(--addons-panel-2);
+	color: var(--addons-text);
+	font: inherit;
+	font-weight: 600;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.addons-btn:hover,
+.addons-linkbtn:hover {
+	border-color: var(--addons-accent);
+}
+
+.addons-btn.is-primary,
+.addons-linkbtn.is-primary {
+	border-color: var(--addons-accent);
+	background: var(--addons-accent);
+	color: #10181c;
+}
+
+body.addons-theme-rog .addons-btn.is-primary,
+body.addons-theme-rog .addons-linkbtn.is-primary {
+	color: #fff;
+}
+
+.addons-btn.is-danger,
+.addons-linkbtn.is-danger {
+	border-color: var(--addons-danger);
+	color: var(--addons-danger);
+}
+
+.addons-btn.is-danger-solid {
+	border-color: var(--addons-danger);
+	background: var(--addons-danger);
+	color: #201010;
+}
+
+.addons-btn.is-quiet,
+.addons-linkbtn.is-quiet {
+	border-color: transparent;
+	background: transparent;
+	color: var(--addons-link);
+}
+
+.addons-btn[aria-disabled="true"],
+.addons-linkbtn[aria-disabled="true"],
+.addons-btn.is-disabled,
+.addons-linkbtn.is-disabled {
+	opacity: .55;
+	cursor: not-allowed;
+	border-color: var(--addons-border);
+	background: var(--addons-panel-2);
+	color: var(--addons-muted);
+}
+
+.addons-btn.is-small,
+.addons-linkbtn.is-small {
+	min-height: var(--addons-tap);
+	padding: 5px 10px;
+	font-size: 13px;
+}
+
+.addons-btn-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.addons-btn-row.is-end {
+	justify-content: flex-end;
+}
+
+.addons-disabled-reason {
+	display: block;
+	margin: 4px 0 0 0;
+	color: var(--addons-muted);
+	font-size: 12px;
+}
+
+a.addons-inline-link {
+	color: var(--addons-link);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+/* Forms ------------------------------------------------------------------ */
+
+.addons-field {
+	margin: 0 0 14px 0;
+	max-width: 640px;
+}
+
+.addons-field:last-child {
+	margin-bottom: 0;
+}
+
+.addons-field > label,
+.addons-field > .addons-field-label {
+	display: block;
+	margin: 0 0 5px 0;
+	font-weight: 600;
+}
+
+.addons-field .addons-help {
+	display: block;
+	margin: 4px 0 0 0;
+	color: var(--addons-muted);
+	font-size: 12px;
+}
+
+.addons-field .addons-error {
+	display: block;
+	margin: 4px 0 0 0;
+	color: var(--addons-danger);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.addons-input,
+.addons-select,
+.addons-textarea {
+	width: 100%;
+	max-width: 100%;
+	min-height: var(--addons-tap);
+	padding: 8px 10px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: 6px;
+	background: #182126;
+	color: var(--addons-text);
+	font: inherit;
+}
+
+body.addons-theme-rog .addons-input,
+body.addons-theme-rog .addons-select,
+body.addons-theme-rog .addons-textarea {
+	background: #131419;
+}
+
+.addons-input:focus,
+.addons-select:focus,
+.addons-textarea:focus,
+.addons-btn:focus,
+.addons-linkbtn:focus,
+.addons-status-slot a:focus,
+.addons-modal button:focus,
+.addons-modal a:focus {
+	outline: 3px solid var(--addons-accent);
+	outline-offset: 2px;
+}
+
+.addons-btn:focus-visible,
+.addons-linkbtn:focus-visible,
+.addons-status-slot a:focus-visible,
+.addons-input:focus-visible,
+.addons-select:focus-visible,
+.addons-tab:focus-visible {
+	outline: 3px solid var(--addons-accent);
+	outline-offset: 2px;
+}
+
+.addons-check {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	min-height: var(--addons-tap);
+	padding: 4px 0;
+}
+
+.addons-check input {
+	flex: 0 0 auto;
+	width: 20px;
+	height: 20px;
+	margin: 2px 0 0 0;
+}
+
+.addons-radio-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 18px;
+	margin: 0 0 12px 0;
+}
+
+.addons-radio-row label {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-height: var(--addons-tap);
+}
+
+.addons-radio-row input {
+	width: 18px;
+	height: 18px;
+}
+
+.addons-typed {
+	font-family: "Courier New", Courier, monospace;
+	font-weight: 700;
+	letter-spacing: .04em;
+	padding: 1px 5px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: 3px;
+	background: var(--addons-panel-2);
+}
+
+.addons-consent-box {
+	margin: 14px 0 0 0;
+	padding: 14px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel-2);
+}
+
+.addons-consent-box.is-danger {
+	border-color: var(--addons-danger);
+}
+
+.addons-sticky-actions {
+	position: sticky;
+	bottom: 0;
+	z-index: 4;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	justify-content: flex-end;
+	margin: 18px -16px -16px -16px;
+	padding: 12px 16px;
+	border-top: 1px solid var(--addons-border);
+	border-radius: 0 0 var(--addons-radius) var(--addons-radius);
+	background: var(--addons-panel);
+}
+
+/* Tables ----------------------------------------------------------------- */
+
+.addons-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.addons-table {
+	width: 100%;
+	border-collapse: collapse;
+	border: 1px solid var(--addons-border);
+	background: var(--addons-panel);
+}
+
+.addons-table caption {
+	padding: 0 0 8px 0;
+	color: var(--addons-muted);
+	text-align: left;
+	font-size: 12px;
+}
+
+.addons-table th,
+.addons-table td {
+	padding: 9px 10px;
+	border-bottom: 1px solid var(--addons-border);
+	vertical-align: top;
+	text-align: left;
+}
+
+.addons-table thead th {
+	background: var(--addons-panel-2);
+	color: var(--addons-muted);
+	font-size: 12px;
+	letter-spacing: .02em;
+}
+
+.addons-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.addons-table td.addons-cell-actions {
+	min-width: 150px;
+}
+
+.addons-table td.addons-cell-actions .addons-btn,
+.addons-table td.addons-cell-actions .addons-linkbtn {
+	margin: 0 6px 6px 0;
+}
+
+/* In-page tabs ----------------------------------------------------------- */
+
+.addons-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0 0 14px 0;
+	border-bottom: 1px solid var(--addons-border);
+}
+
+.addons-tab {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--addons-tap);
+	padding: 7px 13px;
+	border: 1px solid transparent;
+	border-bottom: 0;
+	border-radius: 6px 6px 0 0;
+	background: transparent;
+	color: var(--addons-muted);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.addons-tab[aria-selected="true"] {
+	border-color: var(--addons-border);
+	background: var(--addons-panel);
+	color: var(--addons-text);
+}
+
+.addons-panel:focus {
+	outline: none;
+}
+
+/* Details and logs ------------------------------------------------------- */
+
+.addons-details {
+	margin: 8px 0 0 0;
+	padding: 8px 0 0 0;
+	border-top: 1px solid var(--addons-border);
+}
+
+.addons-details summary {
+	min-height: var(--addons-tap);
+	cursor: pointer;
+	color: var(--addons-link);
+	font-weight: 600;
+}
+
+.addons-log {
+	max-height: 420px;
+	margin: 0;
+	padding: 10px;
+	overflow: auto;
+	border: 1px solid var(--addons-border);
+	border-radius: 6px;
+	background: #12181b;
+	color: #dbe8ec;
+	font-family: "Courier New", Courier, monospace;
+	font-size: 12px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.addons-progress {
+	position: relative;
+	width: 100%;
+	height: 12px;
+	overflow: hidden;
+	border: 1px solid var(--addons-border);
+	border-radius: 999px;
+	background: var(--addons-panel-2);
+}
+
+.addons-progress > span {
+	display: block;
+	height: 100%;
+	background: var(--addons-accent);
+}
+
+.addons-progress.is-indeterminate > span {
+	width: 35%;
+	animation: addons-indeterminate 1.4s ease-in-out infinite;
+}
+
+@keyframes addons-indeterminate {
+	0% { transform: translateX(-100%); }
+	100% { transform: translateX(330%); }
+}
+
+/* Job pill --------------------------------------------------------------- */
+
+.addons-job-pill {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 9000;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	min-height: 56px;
+	padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)) 14px;
+	border-top: 2px solid var(--addons-accent);
+	background: #10181c;
+	color: #eef4f6;
+	box-shadow: 0 -3px 14px rgba(0, 0, 0, .35);
+}
+
+body.addons-theme-rog .addons-job-pill {
+	border-top-color: var(--addons-accent);
+}
+
+.addons-job-pill-text {
+	flex: 1 1 320px;
+	min-width: 0;
+}
+
+.addons-job-pill-title {
+	display: block;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.addons-job-pill-meta {
+	display: block;
+	color: #b9c7cd;
+	font-size: 12px;
+}
+
+.addons-job-pill .addons-progress {
+	flex: 1 1 160px;
+	max-width: 340px;
+}
+
+.addons-job-pill .addons-btn {
+	min-height: var(--addons-tap);
+}
+
+/* Modal ------------------------------------------------------------------ */
+
+.addons-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 9500;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 18px;
+	background: rgba(3, 8, 10, .72);
+}
+
+.addons-modal {
+	width: min(560px, 100%);
+	max-height: min(80vh, 720px);
+	overflow: auto;
+	padding: 18px;
+	border: 1px solid var(--addons-border-strong);
+	border-radius: var(--addons-radius);
+	background: var(--addons-panel);
+	color: var(--addons-text);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+}
+
+.addons-modal h2 {
+	margin: 0 0 10px 0;
+	font-size: 19px;
+}
+
+.addons-modal .addons-btn-row {
+	margin-top: 18px;
+	justify-content: flex-end;
+}
+
+/* Layout helpers --------------------------------------------------------- */
+
+.addons-two-col {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	gap: var(--addons-gap);
+}
+
+.addons-list {
+	margin: 0;
+	padding: 0 0 0 20px;
+}
+
+.addons-list li + li {
+	margin-top: 5px;
+}
+
+.addons-perm {
+	margin: 0 0 10px 0;
+	padding: 10px 12px;
+	border: 1px solid var(--addons-border);
+	border-left: 4px solid var(--addons-border-strong);
+	border-radius: 6px;
+	background: var(--addons-panel-2);
+}
+
+.addons-perm.is-medium { border-left-color: var(--addons-warn); }
+.addons-perm.is-high,
+.addons-perm.is-critical { border-left-color: var(--addons-danger); }
+.addons-perm.is-unknown { border-left-color: var(--addons-danger); }
+
+.addons-perm-title {
+	display: block;
+	font-weight: 700;
+}
+
+.addons-perm-scope,
+.addons-perm-desc {
+	display: block;
+	color: var(--addons-muted);
+	font-size: 12px;
+	margin-top: 3px;
+	overflow-wrap: anywhere;
+}
+
+.addons-prewrap {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.addons-nowrap {
+	white-space: nowrap;
+}
+
+.addons-hr {
+	height: 1px;
+	margin: 14px 0;
+	border: 0;
+	background: var(--addons-border);
+}
+
+/* Responsive ------------------------------------------------------------- */
+
+@media (max-width: 1023px) {
+	body.addons-page .addons-main {
+		padding-right: 4px;
+	}
+
+	.addons-two-col {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.addons-status-slot {
+		flex-basis: 150px;
+		min-width: 140px;
+	}
+}
+
+@media (max-width: 767px) {
+	body.addons-page .addons-main {
+		padding: 0 0 96px 0;
+		font-size: 15px;
+	}
+
+	.addons-status {
+		gap: 6px;
+	}
+
+	.addons-status-slot {
+		flex: 1 1 calc(50% - 6px);
+		min-width: 0;
+	}
+
+	.addons-actions {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.addons-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.addons-section {
+		padding: 12px;
+	}
+
+	.addons-sticky-actions {
+		margin: 14px -12px -12px -12px;
+		padding: 10px 12px;
+	}
+
+	.addons-table-wrap {
+		overflow: visible;
+	}
+
+	.addons-table,
+	.addons-table thead,
+	.addons-table tbody,
+	.addons-table tr,
+	.addons-table th,
+	.addons-table td {
+		display: block;
+		width: 100%;
+	}
+
+	.addons-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+
+	.addons-table tr {
+		margin: 0 0 10px 0;
+		border: 1px solid var(--addons-border);
+		border-radius: var(--addons-radius);
+		background: var(--addons-panel);
+	}
+
+	.addons-table td {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		border-bottom: 1px solid var(--addons-border);
+		text-align: right;
+	}
+
+	.addons-table td:last-child {
+		border-bottom: 0;
+	}
+
+	.addons-table td:before {
+		content: attr(data-label);
+		flex: 0 0 42%;
+		color: var(--addons-muted);
+		font-size: 12px;
+		font-weight: 600;
+		text-align: left;
+	}
+
+	.addons-table td.addons-cell-actions {
+		display: block;
+		text-align: left;
+	}
+
+	.addons-table td.addons-cell-actions:before {
+		display: block;
+		margin-bottom: 6px;
+	}
+
+	.addons-job-pill {
+		padding-left: 10px;
+		padding-right: 10px;
+	}
+
+	.addons-job-pill .addons-progress {
+		max-width: none;
+	}
+}
+
+@media (max-width: 480px) {
+	.addons-page-title {
+		font-size: 20px;
+	}
+
+	.addons-status-slot {
+		flex-basis: 100%;
+	}
+
+	.addons-btn,
+	.addons-linkbtn {
+		max-width: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.addons-skeleton-card,
+	.addons-progress.is-indeterminate > span {
+		animation: none;
+	}
+}
+
+@media (prefers-contrast: more) {
+	body.addons-page {
+		--addons-border: #9aadb5;
+		--addons-border-strong: #d3e0e5;
+		--addons-muted: #dbe6ea;
+	}
+
+	.addons-status-slot > a,
+	.addons-status-slot > span,
+	.addons-section,
+	.addons-card,
+	.addons-action-card,
+	.addons-banner,
+	.addons-modal {
+		border-width: 2px;
+	}
+
+	.addons-btn[aria-disabled="true"],
+	.addons-linkbtn[aria-disabled="true"] {
+		opacity: 1;
+	}
+}

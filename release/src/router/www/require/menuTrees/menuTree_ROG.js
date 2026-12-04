@@ -259,6 +259,18 @@ define(function(){
 				] 
 			},
 			{
+				menuName: "<#Addons_Menu#>",
+				index: "menu_Addons",
+				tab: [
+					{url: "Apps_Addons.asp", tabName: "<#Addons_Tab_Discover#>"},
+					{url: "Apps_Addons_Installed.asp", tabName: "<#Addons_Tab_Installed#>"},
+					{url: "Apps_Addons_Updates.asp", tabName: "<#Addons_Tab_Updates#>"},
+					{url: "Apps_Addons_Activity.asp", tabName: "<#Addons_Tab_Activity#>"},
+					{url: "Apps_Addons_Settings.asp", tabName: "<#Addons_Tab_Settings#>"},
+					{url: "NULL", tabName: "__INHERIT__"}
+				]
+			},
+			{
 				menuName: "<#AiCloud_Title#>",
 				index: "menu_AiCloud", 
 				tab: [
@@ -386,6 +398,10 @@ define(function(){
 
 				if(!usb_support){
 					retArray.push("menu_APP");
+				}
+
+				if(!addons_support){
+					retArray.push("menu_Addons");
 				}
 
 				if((!cloudsync_support && !aicloudipk_support) || nocloudsync_support || isSupport("BUSINESS")){
