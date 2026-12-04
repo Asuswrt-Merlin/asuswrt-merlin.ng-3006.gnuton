@@ -11,7 +11,7 @@ flowchart LR
     subgraph WEB["Web management plane"]
         UI["Add-ons UI\nApps_Addons*.asp\naddons.js / addons.css"]:::new
         HTTPD["httpd\nappGet.cgi read hooks\naddons.cgi typed POST\nheader + CSRF validation"]:::new
-        AUTH["Admin auth\nsource-owned CSRF/session token"]:::new
+        AUTH["Admin auth\nprebuilt auth_check\nsource-owned CSRF/token"]:::new
     end
 
     subgraph MGMT["Privileged local management plane"]
@@ -45,4 +45,4 @@ flowchart LR
     SVC <-->|"add-on data/logs"| USB
     HOOKS -->|"chains/rules"| FW
     HOOKS -->|"include directory"| DNS
-    RC -->|"start manager\nfirewall/nat events\nUSB post-mount/unmount"| MGR
+    RC -->|"start manager\nfirewall/nat events\nstart gate before .asusrouter\npost-mount verify\nstop before unmount"| MGR

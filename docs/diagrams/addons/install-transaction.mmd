@@ -20,10 +20,12 @@ stateDiagram-v2
     Cancelling --> Cancelled
     Cancelled --> [*]
 
-    Resolving --> Failed
-    Downloading --> Failed
-    Verifying --> Failed
-    Preflight --> Failed
+    Resolving --> FailedNoChange
+    Downloading --> FailedNoChange
+    Verifying --> FailedNoChange
+    Preflight --> FailedNoChange
+    FailedNoChange --> [*]
+
     Snapshot --> Failed
     Applying --> Failed
     Configuring --> Failed
@@ -51,4 +53,9 @@ stateDiagram-v2
         Raw Entware and shared opkg changes may require manual
         recovery. Lifecycle-hook side effects outside declared
         paths are not rolled back.
+    end note
+
+    note right of FailedNoChange
+        Resolve, download, verify, and preflight failures change
+        no installed files. There is no rollback step.
     end note

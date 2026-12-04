@@ -14,12 +14,16 @@ management layer.
 - [Secure Software Center design](secure-software-center.md) — product,
   architecture, security, transaction semantics, delivery gates, rollout, and
   3004 backport plan.
+- [Phase 0 execution plan](phase-0-plan.md) — gate tasks, evidence, exit
+  criteria, decision register, sequencing, and the source-verified integration
+  map.
 - [WebUI specification](webui-spec.md) — screen inventory, state matrix,
   consent flows, Entware lifecycle, accessibility, and copy.
 - [Catalog schema](catalog-schema.md) — signed index, permissions, firewall/DNS
   objects, icons, localization, dependencies, and revocation.
 - [Software Center architecture](../diagrams/addons/software-center-architecture.mmd)
 - [Install transaction state machine](../diagrams/addons/install-transaction.mmd)
+- [USB start gate](../diagrams/addons/usb-start-gate.mmd)
 
 ## Scope
 
@@ -45,8 +49,14 @@ channel, release key, UI work, and test matrix.
   auto-start.
 - HTTP/CSRF validation requires source changes in `httpd.c`, not assumptions
   about prebuilt auth code.
-- The manager starts before USB mount and handles storage via native
-  `post-mount`/`unmount` events.
+- The manager starts before USB mount and handles storage via a start gate
+  before `.asusrouter`, a post-mount ownership/verification pass, and a stop
+  hook before unmount.
+- Curated services stay out of the ASUS `/opt/etc/init.d` app framework; legacy
+  external `S*` scripts keep running and are not claimed as supervised.
+- `app_base_link.sh` must not leave `/opt/addons`, `/opt/lib/opkg`, or
+  `/opt/etc/init.d` world-writable/admin-owned; patch it or re-assert ownership
+  before verification/opkg.
 - The 3006 default and ROG menu trees are v1; TUF/BUSINESS/UI4/GS and 3004 are
   follow-ups.
 

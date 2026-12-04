@@ -15,7 +15,8 @@ gating, trust badges, and v1 UI scope are decided; open questions are details,
 not reopenings. **Review test:** every screen has a safe default, a truthful
 failure state, and a next action; no screen promises more than the manager can
 deliver; copy must translate into the 24 non-English shipping locales plus
-English.
+English. Implementation readiness also depends on the gate outcomes in the
+[phase-0 plan](phase-0-plan.md).
 ## 2. Scope
 ### In scope
 - **Add-ons** menu and five tabs on 3006 default and ROG; the 21 screens in
@@ -108,13 +109,17 @@ Add the block to both v1 files and exclude `menu_Addons` in their
 `exclude.menus()` logic when unavailable. Do **not** edit
 `www/require/modules/menuTree.js`; the build replaces it with the selected
 variant.
+
 | Gate | Where | When false |
 |---|---|---|
 | `RTCONFIG_ADDONS` | SDK/target config and `www/Makefile` | No daemon, CGI, ASP/JS/CSS, or menu entries. |
 | Runtime kill switch (`addons_enable`) | nvram, read by shell and CGI | Hide menu; direct URLs show "not available"; mutations return `E_UNSUPPORTED`. |
-| Model/UI allowlist | support flags plus variant list | Hide menu; refuse direct routes. Only default and ROG are v1. |
+| Model/UI allowlist (`addons_support`) | support flags plus variant list | Hide menu; refuse direct routes. Only default and ROG are v1. |
 
-Hiding the menu is not a security boundary; `addons.cgi` enforces the same gates.
+Add `addons_support` through the existing support-flag mechanism and use it in
+both v1 `menuTree` files' `exclude.menus()` so `menu_Addons` is removed when the
+feature is unavailable. Hiding the menu is not a security boundary;
+`addons.cgi` enforces the same gates.
 ROG uses the same DOM/ASP; theme only in CSS. Test five tabs at 1024 px and 200%
 zoom; allow the tab strip to scroll rather than clip. No ROG HTML in `tabName`.
 ### 3.5 Page map and deep links
@@ -352,7 +357,7 @@ users need to discover why.
 - **Default.** Active and Resolved groups. Each card: severity, title, what happened, what changed, what to do, primary action, Details, timestamp. Capability note explains manager-down limits.
 - **Loading / Empty.** "Checking recovery state…" skeleton. "No recovery actions needed." Health summary: manager, storage, Entware, catalog, last job.
 - **Offline/error / Action required.** Manager down: limited mode, cached snapshot with timestamp, mutations disabled. Diagnostics if `httpd` can read the last bundle; otherwise CLI. Corrupt state: preserve files, no destructive default. Action: rollback failed, interrupted job, storage offline, state corrupt, Entware broken, JFFS full, manager crash loop.
-- **Actions / disabled / copy.** Per issue, one primary: Retry connection, Retry job, Reconnect storage, Repair Entware, Open job, Export diagnostics, Reset manager state; secondary Copy CLI instructions, View log, Back. Reset manager state is under Advanced recovery, requires re-auth + typed `RESET`, never deletes packages/data. Disabled: manager down for mutations, retry after rollback failure, reset during a job, actions needing offline storage. Copy: "Some problems can be fixed here. A crashed manager, a failed rollback, or a damaged filesystem may need SSH." "Resetting manager state doesn't delete your packages or data, but it loses anti-rollback serials, key-rotation and revocation state, audit history, and external-package classification. Re-adoption is required."
+- **Actions / disabled / copy.** Per issue, one primary: Retry connection, Retry job, Reconnect storage, Repair Entware, Open job, Export diagnostics, Reset manager state; secondary Copy CLI instructions, View log, Back. Reset manager state is under Advanced recovery, requires re-auth + typed `RESET`, stops managed services, removes or reports manager-owned firewall/DNS rules, and never deletes packages or data. Disabled: manager down for mutations, retry after rollback failure, reset during a job, actions needing offline storage. Copy: "Some problems can be fixed here. A crashed manager, a failed rollback, or a damaged filesystem may need SSH." "Resetting manager state doesn't delete your packages or data, but it stops managed services, removes or reports Add-ons firewall/DNS rules, and loses anti-rollback serials, key-rotation and revocation state, audit history, and external-package classification. Re-adoption is required."
 ### 5.16 Raw Entware — browse, detail, and consent
 - **Browse default.** Only with advanced mode; if off, show the enable screen and do not load metadata. Persistent warning: "Unverified Entware packages. Not reviewed by Merlin. No rollback." Search, table (name, version, size, status), Refresh package list. Installed rows show ownership: manager-installed raw packages allow per-package Update/Remove; external ones stay locked.
 - **Browse loading / empty / offline.** "Refreshing package list…" skeleton. No metadata: "No package list yet" [Refresh]. No results: "No packages match this search." Cached list with timestamp; refresh disabled. Invalid/unsigned metadata: no installs. Manager down: read-only. Action: advanced off, metadata stale, denylisted, dependency conflict, disk full.
@@ -382,7 +387,7 @@ users need to discover why.
 - **Default.** Explains what stops (managed services, manager-owned firewall/DNS rules, autostart), what doesn't (files/data, external packages not managed by Add-ons), and affected count. Primary Pause all add-ons with confirmation. Active: "Paused", primary Resume all.
 - **Loading / Empty.** "Checking services…" skeleton. "No add-on services are running." [Back]; still allow safe mode to block start after boot.
 - **Offline/error / Action required.** Manager down: cannot pause/resume; services may still run; CLI instructions. Storage offline: services already stopped; only boot policy changes. Action: confirm pause, resolve active job, resume after maintenance.
-- **Actions / disabled / copy.** Primary Pause all add-ons / Resume all; secondary Cancel, View details. Disabled: manager down, active job after changes start, no permission, gated. Copy: "Pausing stops all managed add-on services and removes their manager-owned firewall and DNS rules. It doesn't uninstall anything or delete your data. External packages, and raw software that starts outside the manager, may keep running."
+- **Actions / disabled / copy.** Primary Pause all add-ons / Resume all; secondary Cancel, View details. Disabled: manager down, active job after changes start, no permission, gated. Copy: "Pausing stops all managed add-on services and removes their manager-owned firewall and DNS rules. It doesn't uninstall anything or delete your data. External packages, and raw software that starts outside the manager, may keep running." Legacy external `/opt/etc/init.d` services are not supervised by Add-ons; Pause all must not claim to stop them.
 ### 5.22 Diagnostics — redacted support bundle
 - **Default.** Contents: firmware/model, manager version, state schema, catalog serial, sanitized job logs, installed manifests, redacted config. Excludes passwords, Wi-Fi keys, tokens, private keys, client IPs, and session identifiers. Limit: 10 MiB or 60 seconds, whichever comes first. Download support bundle; Copy summary.
 - **Loading / Empty.** "Preparing support bundle…" with progress if slow. No logs: bundle still has state/versions; label "Limited — no job logs".
@@ -466,6 +471,12 @@ ready → removing → absent
 `degraded` means the manager is up but one is missing; read-only except repair,
 reconnect, diagnostics. Never show cached `ready` after storage disappears; mark
 storage offline first.
+**Service ownership.** Curated services are manager-supervised and are not
+registered in `/opt/etc/init.d`; a curated bundle that tries to install `S*`
+there is rejected. Legacy external `S*` scripts stay under the ASUS app
+framework, keep running, and are labelled external/not supervised. Raw packages
+with `S*` are blocked in v1. This avoids breaking adopted amtm/Diversion
+services.
 **Storage picker.** List local block-mounted writable disks: label, device,
 mount, fs, free, eligibility. New Entware bootstrap requires **ext4**. Existing
 **ext3** may be adopted with a warning; it is not offered for new installs.
@@ -572,6 +583,11 @@ dependencies** ("Dependency"; view, remove only with reverse-dependency check),
 core** (Details, Repair), and **manager-installed raw packages** ("Unverified
 Entware package"; per-package Update/Remove; no auto-update). The external badge
 is ownership, not trust.
+**External startup is not supervised.** External packages may install
+`/opt/etc/init.d/S*` scripts that the ASUS app framework starts as root. Add-ons
+does not verify, pause, revoke, or manifest those scripts in v1. The UI labels
+them **External · not supervised**, and Pause all does not claim to stop them.
+Curated services are manager-supervised and do not use that directory.
 **Locked by default.** Update/Remove/Auto-start disabled; excluded from Update
 all, auto-update, and dependency cleanup; files never deleted when removing a
 managed add-on; row explains "Installed outside Add-ons. Enable advanced mode to
@@ -605,7 +621,8 @@ baseline can't be created safely, refuse and show the CLI path.
 **Recovery center rules.** Group by root cause, not code. Each card: what
 happened, what changed, what to do. Primary is the safest effective action;
 destructive actions live under **Advanced recovery** and are never preselected.
-Reset manager state needs re-auth + typed `RESET`; it doesn't delete
+Reset manager state needs re-auth + typed `RESET`; it stops managed services,
+removes or reports manager-owned firewall/DNS rules, doesn't delete
 packages/data, may lose history, and may require adoption. When manager-down or
 rollback-failed, state plainly that SSH may be required and give exact commands
 from the support runbook, not invented ones.
@@ -660,11 +677,15 @@ reader, long translations; badges/warnings must survive greyscale.
 ## 12. Localization
 **Pipeline.** Add strings to dictionary sources and let `LnxDictPrep` /
 `gendict.pl` generate installed `.dict` files; never hand-edit only the output.
-The tree has 26 `*.dict` files: 25 locale dictionaries (`BR, CN, CZ, DA, DE, EN,
-ES, FI, FR, HU, IT, JP, KR, MS, NL, NO, PL, RO, RU, SL, SV, TH, TR, TW, UK`) plus
-generated `temp.dict`. `EN.dict` is the source/reference; keep key parity. Use an
-`Addons_` prefix; one key per sentence/short label; never concatenate translated
-fragments. Preserve `%@` placeholders exactly; missing/extra fails the check. No
+The source/reference files are `release/src/router/www/EN.dict` and the
+`dictctrl.txt`/`HdrMapping.txt` inputs under
+`release/src/router/tools/Lnx_AsusWrtDictPrep/`; `www/Makefile` runs the
+pipeline. The tree has 26 `*.dict` files: 25 locale dictionaries (`BR, CN, CZ,
+DA, DE, EN, ES, FI, FR, HU, IT, JP, KR, MS, NL, NO, PL, RO, RU, SL, SV, TH, TR,
+TW, UK`) plus generated `temp.dict`. `EN.dict` is the source/reference; keep key
+parity. Use an `Addons_` prefix; one key per sentence/short label; never
+concatenate translated fragments. Preserve `%@` placeholders exactly;
+missing/extra fails the check. No
 HTML in catalog content; UI chrome may use existing dictionary markup, but
 Add-ons should prefer plain text/native elements. Complex plural languages need
 plural keys, not "1 item(s)".
@@ -914,12 +935,19 @@ Decided defaults:
 - Diagnostics bundle: 10 MiB or 60 seconds.
 - v1 hides the **Signed** badge; only Reviewed and Unverified are shown.
 - Icons: schema limits (64 KiB, 16-512 px); category fallback.
+- Curated services are manager-supervised and stay out of
+  `/opt/etc/init.d`; legacy external `S*` scripts keep running and are labelled
+  **External · not supervised**. Pause all does not stop them.
+- v1 DNS is private-zone-only; public/delegated domains are a follow-up.
+- `dns.record` consent binds name, type, value, and TTL.
 
 ## 16. Review checklist
 - [ ] Every screen has default/loading/empty/offline/action-required states, a disabled reason, and a next action.
 - [ ] No screen claims rollback for raw packages or shared opkg dependencies; destructive actions have typed confirmation or a safe alternative.
 - [ ] WAN/root actions have re-auth, persistent warning, and a consent record; deep links never auto-submit or trust query parameters.
 - [ ] Five ASP paths exist in both v1 menu trees and exclusion logic; TUF/BUSINESS/UI4/GS are absent and listed as follow-ups.
+- [ ] The manager gate runs before `.asusrouter`; curated services start only after manifest verification; legacy external `S*` services still start.
+- [ ] Pause all copy says external/legacy services may keep running and does not claim to supervise them.
 - [ ] Manager-down and rollback-failed copy matches the capability matrix; no developer codes in primary UI.
 - [ ] Dictionary keys and permission translations have owners.
 - [ ] Keyboard, screen reader, 200% zoom, 44 px targets, and table-to-card have named test cases.
@@ -927,6 +955,7 @@ Decided defaults:
       plan before implementation starts.
 
 ## 17. References
+- [Phase 0 execution plan](phase-0-plan.md)
 - [Secure Software Center design](secure-software-center.md)
 - [Catalog and permission schema](catalog-schema.md)
 - [Architecture overview](../ARCHITECTURE.md)
@@ -934,3 +963,4 @@ Decided defaults:
 - [RC service catalog](../rc-services.md)
 - [Software Center architecture diagram](../diagrams/addons/software-center-architecture.mmd)
 - [Install transaction diagram](../diagrams/addons/install-transaction.mmd)
+- [USB start gate diagram](../diagrams/addons/usb-start-gate.mmd)

@@ -62,9 +62,11 @@ catalog review workflow.
 - The device trusts one or more **root** keys shipped read-only in the
   firmware image. The source path must be
   `release/src/router/rom/rom/addons/trusted-keys/` or an explicit install
-  rule in the component/ROM Makefile; `release/src/router/rom/addons/` is not
-  copied by the current ROM build. Root keys change only through a firmware
-  update, never through a network document.
+  rule in the component/ROM Makefile. The ROM build archives `rom/` under
+  `$(INSTALLDIR)/rom/`, so `rom/rom/addons/` lands at `/rom/addons/`;
+  `rom/addons/` would land at `/addons/`, not the read-only `/rom/addons/`
+  path. Root keys change only through a firmware update, never through a
+  network document.
 - Root keys sign key-rotation records. Release keys sign indexes, artifacts,
   and revocation feeds, and must have the role required by the document.
 - Verification is in-process with libcrypto. The manager MUST NOT call
@@ -121,8 +123,9 @@ The verifier accepts the index if at least one signature verifies with a
 trusted, active key of the correct role, and logs every signature checked. A
 sidecar `index.json.sig` MAY exist for CDNs, but the inline signature is
 authoritative; if both exist and disagree, reject. Artifact signatures are
-mandatory for every official curated artifact (`trust.level: verified`), both
-bundle and ipk; optional for a future community tier. When `signature` is
+mandatory for every official curated artifact (`trust.level: verified`) and
+for every `community` version, both bundle and ipk. They are optional only for
+`unverified` beta artifacts. When `signature` is
 present `key_id` is required and must have
 the `artifact` role; an invalid signature or wrong key rejects the artifact
 even if its SHA-256 matches.
@@ -242,11 +245,14 @@ A failure at steps 1–6 leaves the previous index and serial untouched.
 | `versions` | array | yes | 1–40 version objects, unique `version` strings. |
 
 - `id` is globally unique. `merlin.` is reserved for the official catalog.
+- A `stable` index may contain only `verified` add-ons. `community` and
+  `unverified` add-ons are beta-only until a separate signed community channel
+  exists. `unverified` never gets a trust badge and never ships in stable.
 - `verified` describes the add-on and its catalog admission, not a blanket
   promise for future releases. Every version's exact artifact is separately
   hash-pinned and reviewed; a new version does not become verified merely
-  because an earlier one was. `unverified` is beta/advanced only, never stable.
-  Root add-ons MUST be `verified`.
+  because an earlier one was.
+- Root add-ons MUST be `verified` and MUST have an artifact signature.
 - A version never inherits compatibility or permissions from another version.
 
 ## 6. Version object
@@ -265,7 +271,7 @@ A failure at steps 1–6 leaves the previous index and serial untouched.
 | `url` | string | yes | HTTPS, max 2048, allowlisted host, no userinfo. |
 | `sha256` | string | yes | Lowercase 64-hex of the artifact. |
 | `size` | integer | yes | 1–536870912 bytes (512 MiB); must match download. |
-| `signature` | string | conditional | Base64 artifact signature. Required for every official curated artifact (`trust.level: verified`), both bundle and ipk. Optional for a future community tier; if present, must verify. |
+| `signature` | string | conditional | Base64 artifact signature. Required for every official curated artifact (`trust.level: verified`) and every `community` version, both bundle and ipk. Optional only for `unverified` beta artifacts; if present, must verify. |
 | `key_id` | string | conditional | Required with `signature`; must have `artifact` role. |
 | `dependencies` | array | no | Direct pinned deps, max 64; see §15. |
 | `dependency_lock` | object | conditional | Required when deps exist; signed inline closure. |
@@ -300,19 +306,26 @@ A failure at steps 1–6 leaves the previous index and serial untouched.
 ```
 
 `type` is `supervised` or `init` (fixed `start/stop/status` verbs on a signed
-`S*` script). `exec` is relative to the bundle root, no `..`, no absolute path,
-no metacharacters; args are an argv array, never a shell. Optional `env` is a
-map of at most 16 uppercase environment keys to strings; values allow the same
-placeholders. Allowed placeholders are `{{data}}`,
-`{{config}}`, `{{release}}`, `{{port:<name>}}`. `user` is `addon` or `root`.
-`addon` means the manager-allocated **per-add-on numeric UID**, not a shared
-account; the supervisor creates/resolves it and chowns the declared data
-paths. `root` requires the permission. `type: "init"` always requires the
-`root` permission and two-person review because `S*` scripts run as root, even
-if `user` says `addon`. `service.user` must equal the `service.background`
-permission's `run_as`; a mismatch rejects the index. Health is `process`, `tcp`,
-or `http` (localhost, 5 s, no redirects). Restart policy is `always`,
-`on-failure`, or `never`.
+`S*` script inside the bundle). `exec` is relative to the bundle root, no `..`,
+no absolute path, no `/opt/etc/init.d/`, no metacharacters; args are an argv
+array, never a shell. Optional `env` is a map of at most 16 uppercase
+environment keys to strings; values allow the same placeholders. Allowed
+placeholders are `{{data}}`, `{{config}}`, `{{release}}`, `{{port:<name>}}`.
+`user` is `addon` or `root`. `addon` means the manager-allocated **per-add-on
+numeric UID** in the range 10000–59999, not a shared account; the supervisor
+creates/resolves it and chowns the declared data paths. `root` requires the
+permission. `type: "init"` always requires the `root` permission and two-person
+review because `S*` scripts run as root, even if `user` says `addon`. Curated
+bundles MUST NOT install `/opt/etc/init.d/S*`; those scripts belong to the
+legacy ASUS app framework and are outside manager supervision. Raw packages
+that declare `/opt/etc/init.d/S*` in their file list are blocked in v1, but a
+maintainer script can still create one; raw mode never claims a hard boundary. `service.user` and `service.autostart` must equal
+the `service.background` permission's `run_as` and `autostart`; a mismatch
+rejects the index. Health is `process`, `tcp`, or `http` (localhost, 5 s, no
+redirects). Restart policy is `always`, `on-failure`, or `never`. Bounds:
+`args` ≤64 entries, each ≤1024 bytes; `env` values ≤1024 bytes; `max_retries`
+0–10; `backoff_ms` 100–60000; `health.timeout_ms` 100–30000. `exec` must be a
+regular executable file listed in the bundle manifest.
 
 ### 6.2 Config schema
 
@@ -323,11 +336,25 @@ or `http` (localhost, 5 s, no redirects). Restart policy is `always`,
 ```
 
 `type` is `bool`, `int`, `port`, `string`, `enum`, `path`, or `secret`.
+`key` matches `^[a-z][a-z0-9_]{0,63}$` and is unique per add-on.
 `label_i18n` matches `^addons_[a-z0-9_]{1,64}$` and is resolved through
-firmware `.dict`; a missing key falls back to a generic field label. `path` is
-relative to the data root or `scope:"data"` with one component; absolute paths
-and `..` are rejected. Secrets are never returned to
-the browser (`configured: true|false` only).
+firmware `.dict`; a missing key falls back to a generic field label.
+
+| `type` | Type-specific fields | Rule |
+|---|---|---|
+| `bool` | `default` | Boolean. |
+| `int` | `default`, `min`, `max` | Integers; `min` ≤ `default` ≤ `max`. |
+| `port` | `default`, `min`, `max` | 1–65535; defaults to 1–65535 if omitted. |
+| `string` | `default`, `max_len` | `max_len` 1–4096; no control characters or tabs. |
+| `enum` | `default`, `values` | 1–64 unique non-empty strings, each ≤64 chars. |
+| `path` | `default`, `scope`, `writable` | Relative, one component under the data root; absolute paths and `..` are rejected. |
+| `secret` | `required`, `max_len` | Write-only; `max_len` 1–4096; no `default`. |
+
+`default` must match the field type. Secrets are never returned to the browser
+(`configured: true|false` only), never written to manager state or audit, and
+never logged. The manager stores them in the add-on's config with mode 0600
+and ownership matching the service user; an empty submitted value means
+"unset", not "clear". Settings are validated by the manager, not the browser.
 
 ### 6.3 Hooks
 
@@ -412,7 +439,7 @@ Permissions are typed objects, not strings. Common fields plus `params`; the
 | `network.open_port` | `protocol` (`tcp`\|`udp`), `port` 1–65535, `scope` (`lan`\|`wan`) | medium LAN; high WAN | install LAN; step_up WAN |
 | `network.outbound` | `host` (DNS name), `port`, `protocol` (`tcp`\|`udp`\|`tls`), `purpose`, `telemetry` (bool) | medium; high if telemetry | install; opt_in if telemetry |
 | `firewall.forward` | `protocol`, `wan_port`, `lan_port`, `lan_host`, `family` (`ipv4`\|`ipv6`\|`both`) | high | step_up |
-| `dns.record` | `name`, `type` (`A`\|`AAAA`\|`CNAME`) | high | step_up |
+| `dns.record` | `name`, `type` (`A`\|`AAAA`\|`CNAME`), `value`, `ttl` (60–86400) | high | step_up |
 | `dns.upstream` | `domain`, `address`, `port`, `protocol` (`udp`\|`tcp`\|`tls`) | high | step_up |
 | `storage.write` | `path`, `persistent` (bool), `estimate_bytes` | medium | install |
 | `usb` | `min_free_mb`, `filesystems` (`ext4`, `ext3` only) | medium | install |
@@ -421,7 +448,9 @@ Permissions are typed objects, not strings. Common fields plus `params`; the
 - A WAN `network.open_port` requires a matching `open_wan_port` firewall rule.
   `firewall.forward`, `dns.record`, and `dns.upstream` likewise require their
   matching typed objects. The permission and rule must agree on protocol,
-  ports, family, and `lan_host`; a mismatch rejects the index.
+  ports, family, and `lan_host`; a mismatch rejects the index. A
+  `dns.record` permission must match the record's exact name, type, value, and
+  TTL; a value or TTL change is a new permission and requires fresh consent.
 - Ports below 1024 require `root`, except firmware-reserved ports. Port 0 and
   65536 are invalid.
 - `network.outbound` names a destination host and port; no wildcards, CIDR, or
@@ -473,6 +502,9 @@ override `.dict` entries.
 - Ports are bounded integers; protocol and family are enums. Strings such as
   `-A INPUT -j ACCEPT`, `any`, `0:65535`, or `*` are rejected. `purpose` is
   display-only and never passed to iptables.
+- `lan_host` is a literal IPv4/IPv6 address inside the current LAN subnet, or
+  the exact `{{router.lan_ip}}` placeholder. Loopback, link-local, multicast,
+  unspecified, and out-of-subnet addresses are rejected.
 - The manager creates one chain per add-on named
   `MERLIN_ADDON_<8-hex deterministic hash of the id>`, collision-checked and
   within the kernel chain-name limit, and jumps from a manager-owned chain
@@ -510,13 +542,19 @@ override `.dict` entries.
 - `dns.upstream` permission must carry the exact `domain` and match the
   forwarder object; a broad permission cannot authorize an arbitrary domain.
 - DNS record names and forward domains are restricted to private/internal
-  zones (`.lan`, `.local`, `.home.arpa`) or a domain explicitly delegated by
-  the admin. Public suffixes and public registrable domains (for example
-  `com`, `bank.com`) are rejected in v1 to prevent split-horizon hijacking.
+  zones (`.lan`, `.local`, `.home.arpa`). Public suffixes, public registrable
+  domains (for example `com`, `bank.com`), and delegated public domains are
+  rejected in v1 to prevent split-horizon hijacking. Public-domain delegation
+  is a follow-up with its own admin setting and consent.
+- `dns.record` permissions must match the record's exact name, type, value, and
+  TTL. A value or TTL change requires fresh consent; a broad name-only
+  permission is invalid.
+- `records[].op` must agree with `type`: `host_record` uses `A` or `AAAA`;
+  `cname` uses `CNAME`. A mismatch rejects the index.
 - Upstream addresses must be literal IPs and must not be loopback, link-local,
-  multicast, unspecified, or the router's own LAN address (unless the manifest
-  explicitly documents a local resolver). DNS protocols are limited to
-  UDP/TCP port 53 and TLS port 853; other ports are rejected.
+  multicast, unspecified, or the router's own LAN address. Local-resolver
+  upstreams are a follow-up; v1 does not allow the exception. DNS protocols
+  are limited to UDP/TCP port 53 and TLS port 853; other ports are rejected.
 - Reserved/platform names are rejected: `router.asus.com`, `asus.com`,
   `asuscomm.com`, `localhost`, `local`, `arpa`, plus names already used by
   firmware static hosts, DHCP hostnames, or another add-on.
@@ -626,7 +664,11 @@ is part of the index signature. `dependency_mode` selects how it is installed.
 ```json
 {"lock_version":1,"generated":"2026-11-20T09:00:00Z","arch":"aarch64","install_mode":"embedded-in-bundle","mirrors":[],
  "closure":[{"name":"libevent","version":"2.1.12-1","arch":"aarch64","kind":"ipk",
-   "embedded_path":"files/lib/libevent.so","size":187334,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","depends":[]}]}
+   "size":187334,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   "bundle_dir":"files/deps/libevent-2.1.12-1",
+   "files":[{"path":"lib/libevent-2.1.so.7","size":187334,"sha256":"1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+            {"path":"lib/libevent_core-2.1.so.7","size":187334,"sha256":"1133456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}],
+   "depends":[]}]}
 ```
 
 - `closure` is the full transitive set. Every `depends` edge resolves to
@@ -634,15 +676,22 @@ is part of the index signature. `dependency_mode` selects how it is installed.
   `>=`, wildcards, virtual-only providers, and alternatives are rejected.
   Cycles, >256 entries, or >512 MiB total are rejected.
 - `private-bundle` requires `install_mode: "embedded-in-bundle"`; every entry
-  has `embedded_path`, `size`, and `sha256`, and the manager verifies the
-  embedded bytes against the bundle manifest. No opkg mutation occurs.
-  Embedded libraries live under `files/lib`; the service manifest must set an
-  explicit `LD_LIBRARY_PATH={{release}}/files/lib` (or use RPATH) and must not
-  fall back to the shared `/opt/lib` copy. The add-on must not declare a
-  same-name shared-opkg dependency.
-- `shared-opkg` requires `install_mode: "local-ipk-only"`; every entry has an
-  exact URL, size, and hash. The manager writes a temporary opkg config with
-  no `src/gz` feeds and installs verified local files.
+  has package `size`/`sha256`, plus `bundle_dir` and a non-empty `files` list
+  of `{path,size,sha256}`. Each path is relative to `bundle_dir`, unique, and
+  free of `..`; the manager verifies every file against the bundle manifest.
+  No opkg mutation occurs. Embedded libraries live under
+  `files/deps/<name>-<version>/lib`; the service manifest must set an explicit
+  `LD_LIBRARY_PATH` (or use RPATH) and must not fall back to the shared
+  `/opt/lib` copy. The add-on must not declare a same-name shared-opkg
+  dependency.
+- `shared-opkg` requires `install_mode: "local-ipk-only"`; every entry has
+  package `size`/`sha256`, an exact `url`, and artifact `signature`/`key_id` for
+  `verified` and `community` versions. `unverified` beta entries may omit the
+  signature but are then hash-pinned only. Each entry MAY declare
+  `script_paths` (≤32 paths) for files that reviewed maintainer scripts create
+  or modify; any installed path outside the data.tar file list and
+  `script_paths` blocks. The manager writes a temporary opkg config with no
+  `src/gz` feeds and installs verified local files.
 - Direct `dependencies` must appear in the closure with matching version and
   SHA-256, and `dependency_lock.arch` must equal the version's only `arch`.
   No "latest" resolution and no remote opkg feed during a curated install.
@@ -650,12 +699,18 @@ is part of the index signature. `dependency_mode` selects how it is installed.
   manager tries primary then mirrors, verifying size/hash every time.
   Redirects stay on the allowlist and never downgrade to HTTP. If pinned bytes
   are unavailable, fail with `E_DEPENDENCY`; never substitute a newer version.
-- `shared-opkg` only: after opkg installs, the manager hashes the `.ipk`
-  `data.tar` contents before install and compares that file list and each hash
-  with the installed files. It rejects extra paths and symlinks escaping
-  `/opt`, and records `installed_digest` per package. `opkg status` is parsed
-  as the package database, not scraped from logs. Control scripts still run as
-  root; the hash pins bytes but does not make an unreviewed script safe.
+- `shared-opkg` only: after opkg installs, the manager parses the `.ipk`
+  `data.tar` file list and hashes before install, then compares the list and
+  hashes with the installed files. It rejects extra paths not declared in
+  `script_paths` and symlinks escaping `/opt`, and records `installed_digest`
+  per package. The comparison excludes the opkg database, lock, and
+  `info/*.list` metadata, which opkg owns; it also parses `conffiles` so an
+  unchanged conffile is not mistaken for a mismatch. This comparison is
+  best-effort because reviewed maintainer scripts may legitimately create
+  files; the signed `script_paths` list is the review boundary. `opkg status`
+  is parsed as the package database, not scraped from logs. Control scripts
+  still run as root; the hash pins bytes but does not make an unreviewed script
+  safe.
 
 ## 16. Revocation feed
 
@@ -692,9 +747,10 @@ is part of the index signature. `dependency_mode` selects how it is installed.
   | `high` | Block affected version | Allow with strong warning | Block affected version; fixed version allowed | `block_update` |
   | `critical` | Block affected version | Stop service | Block affected version; fixed version allowed | `stop_and_block` |
 
-- `action` must be at least the default action for its severity. A fixed
-  version is always allowed after signature, hash, compatibility, and consent
-  checks.
+- `action` must be at least the default action for its severity. Regardless of
+  `action`, every listed affected version is blocked for new installs; `action`
+  controls existing use and update behavior. A fixed version is always allowed
+  after signature, hash, compatibility, and consent checks.
 - Installed add-ons show `Revoked`; user data is never deleted. An expired
   feed may still enforce cached known-bad versions with a stale warning.
   Revoking an unknown id/version is stored and applied if it later appears.
@@ -722,11 +778,34 @@ semver          ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$
 locale          ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
 dns_label       ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$
 i18n_key        ^addons_[a-z0-9_]{1,64}$
+config_key      ^[a-z][a-z0-9_]{0,63}$
+env_key         ^[A-Z][A-Z0-9_]{0,63}$
 ```
 
 Add-on id labels must not start/end with `-`. `package_name` is for Entware
 packages, separate from add-on ids. `version` is permissive for Entware
-revisions but rejects spaces, slashes, and shell metacharacters.
+revisions but rejects spaces, slashes, and shell metacharacters. `config_key`
+and `env_key` are unique per object.
+
+Additional cross-document rules:
+
+- A `stable` index rejects `community` and `unverified` add-ons.
+- A `verified` or `community` version requires a valid artifact `signature`
+  and `key_id`; an `unverified` stable version is impossible. `community` is
+  hidden in v1 but still validates.
+- `service.type: "init"` requires a bundle-relative script, not
+  `/opt/etc/init.d/S*`; any bundle path mapping to `/opt/etc/init.d/S*`
+  rejects.
+- `service.autostart` matches the `service.background` permission.
+- A `dns.record` permission matches name, type, value, and TTL; a mismatch or
+  missing value/TTL rejects.
+- Both closure shapes carry package `size`/`sha256`; `private-bundle` adds
+  `bundle_dir` plus `files`, while `shared-opkg` adds `url` plus signature/key
+  for verified/community and optional `script_paths`. Mixing the two shapes
+  rejects.
+- `script_paths` paths are relative, normalized, unique, and under `/opt`;
+  they do not grant permission to overwrite manager state or another add-on's
+  data.
 
 | Item | Limit |
 |---|---|
@@ -738,6 +817,7 @@ revisions but rejects spaces, slashes, and shell metacharacters.
 | DNS records / ownership names | 128 / 64 |
 | Direct deps / closure entries | 64 / 256 |
 | Config fields / hooks / backup paths | 64 / 6 / 16 |
+| `script_paths` per shared-opkg dependency | 32 |
 | Icon / artifact | 64 KiB, 512×512 / 512 MiB |
 
 **Plain text:** reject `<` and `>` anywhere in display text (blocks HTML, SVG,
@@ -820,7 +900,7 @@ illustrative, not real. Transmission is `GPL-2.0-or-later`, matching upstream.
           "signature": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB==",
           "key_id": "merlin-3006-release-2026",
           "dependencies": [{"name": "libevent", "version": "2.1.12-1", "sha256": "3333333333333333333333333333333333333333333333333333333333333333"}],
-          "dependency_lock": {"lock_version": 1, "generated": "2026-11-20T09:00:00Z", "arch": "aarch64", "install_mode": "embedded-in-bundle", "mirrors": [], "closure": [{"name": "libevent", "version": "2.1.12-1", "arch": "aarch64", "kind": "ipk", "embedded_path": "files/lib/libevent.so", "size": 187334, "sha256": "3333333333333333333333333333333333333333333333333333333333333333", "depends": []}]},
+          "dependency_lock": {"lock_version": 1, "generated": "2026-11-20T09:00:00Z", "arch": "aarch64", "install_mode": "embedded-in-bundle", "mirrors": [], "closure": [{"name": "libevent", "version": "2.1.12-1", "arch": "aarch64", "kind": "ipk", "size": 187334, "sha256": "3333333333333333333333333333333333333333333333333333333333333333", "bundle_dir": "files/deps/libevent-2.1.12-1", "files": [{"path": "lib/libevent-2.1.so.7", "size": 187334, "sha256": "3533333333333333333333333333333333333333333333333333333333333333"}, {"path": "lib/libevent_core-2.1.so.7", "size": 120000, "sha256": "3543333333333333333333333333333333333333333333333333333333333333"}], "depends": []}]},
           "conflicts": ["transmission-daemon"],
           "provides": ["transmission"],
           "permissions": [
@@ -829,9 +909,9 @@ illustrative, not real. Transmission is `GPL-2.0-or-later`, matching upstream.
             {"id": "network.open_port", "risk": "high", "consent": "step_up", "i18n": "addons_perm_open_wan_port", "purpose": "Incoming BitTorrent peer connections.", "params": {"protocol": "udp", "port": 51413, "scope": "wan"}},
             {"id": "storage.write", "risk": "medium", "consent": "install", "i18n": "addons_perm_storage_write", "purpose": "Stores downloads and configuration on USB storage.", "params": {"path": "/opt/addons/data/merlin.transmission", "persistent": true, "estimate_bytes": 1073741824}},
             {"id": "usb", "risk": "medium", "consent": "install", "i18n": "addons_perm_usb", "purpose": "Requires a mounted USB filesystem.", "params": {"min_free_mb": 512, "filesystems": ["ext4", "ext3"]}},
-            {"id": "dns.record", "risk": "high", "consent": "step_up", "i18n": "addons_perm_dns_record", "purpose": "Publishes transmission.lan on the LAN.", "params": {"name": "transmission.lan", "type": "A"}}
+            {"id": "dns.record", "risk": "high", "consent": "step_up", "i18n": "addons_perm_dns_record", "purpose": "Publishes transmission.lan on the LAN.", "params": {"name": "transmission.lan", "type": "A", "value": "{{router.lan_ip}}", "ttl": 300}}
           ],
-          "service": {"type": "supervised", "exec": "files/bin/transmission-daemon", "args": ["-f", "-g", "{{data}}/config"], "env": {"LD_LIBRARY_PATH": "{{release}}/files/lib"}, "user": "addon", "autostart": true, "health": {"type": "tcp", "host": "127.0.0.1", "port": 9091, "timeout_ms": 2000}, "restart": {"policy": "on-failure", "max_retries": 3, "backoff_ms": 2000}},
+          "service": {"type": "supervised", "exec": "files/bin/transmission-daemon", "args": ["-f", "-g", "{{data}}/config"], "env": {"LD_LIBRARY_PATH": "{{release}}/files/deps/libevent-2.1.12-1/lib"}, "user": "addon", "autostart": true, "health": {"type": "tcp", "host": "127.0.0.1", "port": 9091, "timeout_ms": 2000}, "restart": {"policy": "on-failure", "max_retries": 3, "backoff_ms": 2000}},
           "config_schema": [{"key": "rpc_port", "type": "port", "label_i18n": "addons_tx_rpc_port", "default": 9091, "min": 1024, "max": 65535, "restart": true}, {"key": "download_dir", "type": "path", "label_i18n": "addons_tx_download_dir", "default": "downloads", "scope": "data", "writable": true}],
           "firewall": {"wan_exposure": true, "rules": [{"op": "open_lan_port", "protocol": "tcp", "port": 9091, "family": "ipv4", "purpose": "Web UI"}, {"op": "open_wan_port", "protocol": "udp", "port": 51413, "family": "ipv4", "purpose": "BitTorrent peer traffic", "consent": "step_up"}, {"op": "join_chain", "chain": "ADDONS_INPUT"}]},
           "dns": {"ownership": ["transmission.lan"], "records": [{"op": "host_record", "name": "transmission.lan", "type": "A", "value": "{{router.lan_ip}}", "ttl": 300}], "forwarders": []},
@@ -886,8 +966,15 @@ read.
 5. **Publisher delegation:** may a verified publisher sign its own versions,
    or must every version use the Merlin release key?
 
+Decided in this revision: community and verified artifacts require signatures;
+stable is verified-only; v1 DNS is private-zone-only; shared-opkg dependency
+`.ipk` files are signed for verified/community; maintainer-script-created paths
+must be declared in `script_paths`. The gate tasks and decision owners are in
+[phase-0-plan.md](phase-0-plan.md).
+
 ## 21. References
 
+- [Phase 0 execution plan](phase-0-plan.md)
 - [Secure Software Center design](secure-software-center.md)
 - [WebUI specification](webui-spec.md)
 - [Add-ons and Entware index](README.md)
@@ -896,3 +983,4 @@ read.
 - [RC service catalog](../rc-services.md)
 - [Software Center architecture diagram](../diagrams/addons/software-center-architecture.mmd)
 - [Install transaction diagram](../diagrams/addons/install-transaction.mmd)
+- [USB start gate diagram](../diagrams/addons/usb-start-gate.mmd)

@@ -31,7 +31,8 @@ The proposed Secure Software Center design for signed add-ons and Entware
 management is available in [addons/secure-software-center.md](addons/secure-software-center.md).
 It covers the WebUI, local `addon-manager`, signing model, package lifecycle,
 and the 3004 backport path. Detailed screen and schema specifications are
-linked from [addons/README.md](addons/README.md).
+linked from [addons/README.md](addons/README.md), and the gated execution
+sequence is in [addons/phase-0-plan.md](addons/phase-0-plan.md).
 
 ## 1) System Architecture
 

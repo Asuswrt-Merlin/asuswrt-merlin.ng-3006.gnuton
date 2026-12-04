@@ -75,14 +75,30 @@ These are design-level blockers, not editorial nits:
   does not claim to solve it.
 - **Curated dependency model A/B is not selected.** The schema supports both,
   but phase 0 must prove one and remove the other from the supported path.
-- **`/opt/etc/init.d` bypass.** The firmware integration that prevents
-  `app_init_run.sh` from starting unverified manager-owned scripts is a
-  required change, not an optional hardening.
-- **DNS/firewall policy needs a gate.** Public-domain DNS forwarding is
-  restricted in v1, WAN exposure needs a global setting and UI, and the native
-  dnsmasq include must be implemented.
+- **Start-path ordering.** `rc/usb.c` runs `.asusrouter` (which calls
+  `app_init_run.sh allpkg start`) before the current `post-mount` user-script
+  hook. A post-mount-only notification is too late to verify manifests before
+  auto-start. Phase 0 must prove a manager gate before `.asusrouter` and a stop
+  path before unmount; the phase-0 plan records this as finding F1.
+- **App-framework ownership.** `app_base_link.sh` recursively `chmod 777` and
+  `chown`s the Entware root to the configured admin user (default
+  `admin`):root on non-fuseblk filesystems, including `/opt/addons`,
+  `/opt/lib/opkg`, and `/opt/etc/init.d`. Manager releases cannot be
+  root-owned/read-only and opkg cannot trust a world-writable package database
+  unless this is patched or re-asserted after mount. Phase 0 must prove the fix
+  without breaking amtm/Diversion; finding F3.
+- **External init-script preservation.** Gating unknown
+  `/opt/etc/init.d/S*` scripts would break adopted amtm/Diversion services.
+  Curated services must stay outside the ASUS app framework; legacy external
+  scripts must keep their current behavior. This replaces the earlier
+  “skip unknown scripts” rule; finding F2.
+- **DNS/firewall policy needs a gate.** v1 DNS is restricted to private
+  zones, WAN exposure needs a global setting and UI, and the native dnsmasq
+  include must be implemented.
 - **No implementation authorization.** A green CI run or merged design does
-  not authorize daemon/UI code until the phase-0 gates close.
+  not authorize daemon/UI code until the phase-0 gates close or the design is
+  changed. The execution sequence is in
+  [phase-0-plan.md](phase-0-plan.md).
 
 The practical target is:
 
@@ -234,21 +250,40 @@ Rules:
   directory `fsync` where the filesystem supports it.
 - Use `flock` for the manager lock. Determine and use opkg's actual lock
   primitive; `flock` alone does not necessarily serialize with opkg.
-- Use `O_NOFOLLOW` and descriptor-relative path handling throughout.
+- Resolve `/opt` once through the real mount table. `/opt` is a symlink chain,
+  not a mount. Open the resolved directory with `O_DIRECTORY`, verify device,
+  mount point, ownership, and writability, then use `openat()` and
+  `O_NOFOLLOW` for untrusted components **below** that validated root. Do not
+  apply `O_NOFOLLOW` to `/opt` itself, or the normal symlink chain is rejected.
 - Keep transactional state on JFFS, not in nvram or `custom_settings.txt`.
 - Keep bulk artifacts, backups, and service data on USB, not JFFS.
-- Preflight JFFS: enabled, mounted, writable, and enough free space. Initial
-  proposal: warn below 8 MiB free, block destructive operations below 4 MiB
-  free, 256 KiB per-add-on JFFS config quota, 2 MiB icon-cache cap, and
-  rotating audit/job logs capped at 1 MiB x 3. The 4 MiB block floor covers
-  old+new index writes. Phase 0 validates the values.
+- Preflight JFFS: enabled, mounted, writable, and enough free space. Phase 0
+  validates the values. Initial proposal: warn below 16 MiB free, block
+  destructive operations below 12 MiB free, and always require
+  `2 * new_index_size + 2 * revocation_size + 2 MiB` headroom before writing
+  a catalog update. The 12 MiB floor covers the 4 MiB index maximum twice,
+  the 1 MiB revocation maximum twice, and 2 MiB of state/audit headroom.
+  256 KiB per-add-on JFFS config quota, 2 MiB icon-cache cap, and rotating
+  audit/job logs capped at 1 MiB x 3. Phase 0 validates the values.
+- Commit state in this order: write the staged manifest and installed record
+  to temporary files, `fsync`, rename the manifest, rename the installed
+  record, then append the journal commit record. A release is trusted only
+  when both its manifest and installed record are committed. Recovery
+  reconciles an uncommitted journal against `current/<id>`, the manifest, and
+  the release directory; it removes orphaned staging directories and never
+  auto-starts an uncommitted release.
 - Do not assume ext4-style directory `fsync` semantics on JFFS2. Use
   checksummed journals and explicit recovery rather than relying on a single
   atomic rename.
 - Version the state schema and define migration/downgrade behavior.
 - On state corruption, fail closed, preserve files, and offer repair/export;
-  never choose a destructive default.
+  never choose a destructive default. A reset stops managed services, removes
+  or reports manager-owned firewall/DNS rules, and only then clears state;
+  packages and data are not deleted.
 - Rotate audit logs and cap backup/log retention.
+- If the manifest HMAC key is lost with JFFS state, mark installed add-ons
+  untrusted/needs review and do not auto-start. Re-adoption rebuilds manifests
+  from a verified source; it does not invent trust.
 
 ### 6.4 Boot, USB, and storage lifecycle
 
@@ -263,16 +298,35 @@ Correct behaviour:
   exFAT, and other filesystems that cannot support ownership, symlinks, and
   permissions. New bootstrap requires ext4; existing ext3 may be adopted with a
   warning.
-- Native `post-mount` / `unmount` hooks in `rc/usb.c` notify the manager when
-  the Entware storage appears or disappears.
+- Before `.asusrouter` runs `app_init_run.sh allpkg start`, `rc/usb.c` calls a
+  manager **start gate**. The gate validates the mount, `/opt`, state, and
+  manifests, and may patch or re-assert manager-owned ownership. This is
+  required because the current `.asusrouter` path runs before the
+  `post-mount` user-script hook. A post-mount-only notification cannot prevent
+  auto-start.
+- After `.asusrouter`, a native `post-mount` hook notifies the manager that
+  storage is settled. The manager re-asserts ownership, verifies manifests,
+  and starts curated services in dependency order. User `post-mount` scripts
+  run after the manager notification.
+- `app_base_link.sh` currently recursively `chmod 777` and `chown`s the
+  Entware root to the configured admin user (default `admin`):root on
+  non-fuseblk filesystems. The start path must either patch it to skip
+  `/opt/addons` or re-assert ownership and modes after it runs. Verification
+  before auto-start must not be defeated by the mount scripts.
 - If `/opt` is absent, the manager stays up in degraded mode and the UI shows
   `USB storage disconnected`.
-- On USB removal, managed services are stopped as soon as possible and
-  add-ons are marked offline. On reconnect, state and file manifests are
-  validated before services restart.
+- On USB removal, the manager stop hook runs before `stop_app()` and
+  `umount()`: curated services are stopped and add-ons are marked offline.
+  The existing `unmount` user-script hook is too late for this. On reconnect,
+  state and file manifests are validated before services restart.
 - A watchdog restarts `addon-managerd` with backoff if it crashes.
 - A pre-firmware-upgrade stop path is defined; if the upgrade helper does not
   call it, the manager must recover safely after boot.
+- Curated services are manager-supervised and are not registered in
+  `/opt/etc/init.d`. Legacy external `S*` scripts remain under the ASUS app
+  framework and keep their current behavior; v1 does not skip unknown external
+  scripts because that would break adopted amtm/Diversion installations.
+  Raw packages that install `/opt/etc/init.d/S*` are blocked in v1.
 
 ## 7. Package model and transaction semantics
 
@@ -377,7 +431,8 @@ declared safe points; the UI must not offer a general "Cancel safely" action.
     to the staged release.
 13. Atomically switch `current/<id>`.
 14. Start the service and run the declarative health check.
-15. On success: commit state and write audit.
+15. On success: commit the installed record and journal in the order defined
+    in section 6.3, then write audit.
 16. On failure: switch back, remove the staged manifest, restore config,
     restart the old service, report `rolled_back`.
 
@@ -404,9 +459,15 @@ the rollback guarantee.
 - Store the manifest on JFFS and bind it to the device/install with an HMAC key
   where possible.
 - Before auto-start, and before a rollback restarts the previous release,
-  verify the manifest. A tampered rollback target must not execute.
+  verify the manifest. A tampered rollback target must not execute. If the
+  manifest HMAC key was lost with JFFS state, mark the add-on
+  `needs_review`/untrusted and do not auto-start.
 - Release directories are root-owned and read-only to the service UID; the
-  service cannot modify its own binaries.
+  service cannot modify its own binaries. The start path must verify ownership
+  and modes after mount. `app_base_link.sh` currently makes the Entware root
+  world-writable and admin-owned on ext4, so either patch it to skip
+  `/opt/addons` or re-assert ownership before verification; do not claim
+  root-owned releases while that behavior is unchanged.
 - Reject or strip setuid/setgid bits and file capabilities.
 - Model B: after opkg install, scan the installed file set for setuid/setgid,
   capabilities, device nodes, and unsafe symlinks; block if they cannot be
@@ -423,6 +484,11 @@ the rollback guarantee.
 - The manager must use the same lock primitive as opkg, not merely a separate
   `flock`.
 - Determine the opkg lock path and lock ordering in phase 0.
+- Before any opkg operation, require `/opt/lib/opkg/status` and the opkg lock
+  to be root-owned and not group/world-writable. The ASUS app framework
+  currently chmods the whole Entware root 777 and chowns it to the configured
+  admin user; patch that behavior or repair the critical paths before opkg.
+  Do not trust a world-writable package database.
 - The manager can hold the opkg lock for the duration of an opkg operation,
   but not across unrelated jobs without deadlock analysis. Do not hold the
   same lock while execing opkg if opkg will re-open and lock it; prove the
@@ -446,8 +512,19 @@ the rollback guarantee.
   between review and install.
 - Best-effort denylist by package name and `.ipk` file-list inspection. This is
   not a security boundary.
-- Block v1 packages whose `.ipk` installs `/opt/etc/init.d/S*`; those scripts
-  would bypass the manager's manifest, revocation, and pause controls.
+- Curated services are manager-supervised and must not install
+  `/opt/etc/init.d/S*`; the validator rejects bundle paths that map there.
+  Block v1 raw packages whose `.ipk` file list installs
+  `/opt/etc/init.d/S*`; those scripts would bypass the manager's manifest,
+  revocation, and pause controls. This pre-install check is not a hard boundary
+  against a maintainer script that creates `S*` later; raw mode's warning must
+  say so, and phase 0 decides whether a post-install scan/quarantine is
+  feasible.
+- Legacy external `S*` scripts installed by amtm/Diversion remain under the
+  ASUS app framework. They are outside manager supervision and may keep
+  running when add-ons are paused; the UI must say so. A marker-based
+  allow/deny guard may be added as defense-in-depth, but v1 must not skip
+  unknown external scripts.
 - Scan for setuid/setgid/capability files and warn; raw packages cannot be
   safely stripped in all cases.
 - No automatic updates.
@@ -561,14 +638,39 @@ not sufficient. The implementation must:
 
 ### 8.5 Service privilege and root code
 
-- Default to a dedicated numeric UID per add-on, allocated by the manager and
-  persisted in state.
+- Default to a dedicated numeric UID per add-on in the 10000–59999 range,
+  allocated by the manager and persisted in state. Avoid system UIDs and
+  existing `/etc/passwd` entries.
 - Do not use a shared `addon` user for all services.
 - Drop supplementary groups, set `no_new_privs`, and apply basic resource
   limits where possible.
-- A service that runs an init script is root code even if its `run_as` field
-  says otherwise. Classify root add-ons by their hooks/init scripts, not only
-  by the service user.
+- Curated services are manager-supervised. `service.type: "init"` runs a
+  signed script from the bundle, not from `/opt/etc/init.d`; curated bundles
+  must not install `/opt/etc/init.d/S*`. Raw packages that install `S*` are
+  blocked in v1 because they would bypass the manifest, revocation, and pause
+  controls.
+- Legacy external `S*` scripts installed by amtm/Diversion keep their current
+  ASUS app-framework behavior. They are outside manager supervision; the UI
+  lists them as external/not supervised and Pause all does not claim to stop
+  them. Do not skip unknown external scripts; that would break adopted
+  installations.
+- Optionally add a marker-based check in `run_app_script()` /
+  `app_init_run.sh` for scripts that carry a manager allow entry. This is
+  defense-in-depth for manager-owned scripts, not a replacement for keeping
+  curated services out of the app framework.
+- Patch `app_base_link.sh` so its recursive `chmod 777`/`chown <http
+  user>:root` does not touch `/opt/addons`, or re-assert ownership and modes
+  after mount and verify them before start. Otherwise release directories are
+  not root-owned/read-only.
+- The same recursive change affects `/opt/lib/opkg` and `/opt/etc/init.d`. A
+  world-writable opkg database or root-run init script is not a trust
+  boundary. Before raw/shared opkg operations, verify or repair the package
+  database and lock ownership; if that cannot be done safely, refuse the
+  operation. Phase 0 decides whether the app framework is patched globally or
+  the manager narrows raw support.
+- A service that runs a root init script is root code even if its `run_as`
+  field says otherwise. Classify root add-ons by their hooks/init scripts, not
+  only by the service user.
 - Root add-ons are official-catalog only and require a recorded two-person
   review.
 - Some permissions are declarations, not enforcement: LAN bind, outbound
@@ -577,14 +679,6 @@ not sufficient. The implementation must:
   rules, root classification, and UID separation are enforced. The UI must
   label which is which and must not imply stronger control than the backend
   provides.
-- Do not let the existing `/opt/etc/init.d` ASUS app framework bypass manager
-  supervision. Add a native check in `run_app_script()` /
-  `app_init_run.sh`: manager-owned `S*` scripts start only when the add-on is
-  verified, not revoked, not paused, and has a root-owned allow entry under
-  `/jffs/addons/.manager/init-allow/`. Unknown or unverified `S*` scripts are
-  skipped with an audit entry. Raw packages that install
-  `/opt/etc/init.d/S*` are blocked in v1 because they would bypass the
-  manifest, revocation, and pause controls.
 
 ### 8.6 Firewall and DNS
 
@@ -603,9 +697,11 @@ Use typed, manager-owned objects; see [catalog-schema.md](catalog-schema.md).
   only; multi-WAN is a follow-up with an explicit target interface.
 - DNS: typed record or forwarder objects only. No arbitrary dnsmasq
   directives. Domain ownership/conflict checks apply. v1 restricts records and
-  forwarders to private/internal zones (`.lan`, `.local`, `.home.arpa`) or an
-  explicitly delegated domain; public suffixes and public registrable domains
-  are rejected. `dns.upstream` permissions bind the exact domain.
+  forwarders to private/internal zones (`.lan`, `.local`, `.home.arpa`).
+  Public suffixes, public registrable domains, and delegated public domains
+  are rejected in v1; delegation is a follow-up with its own consent and
+  settings key. `dns.record` permissions bind name, type, value, and TTL, and
+  `dns.upstream` permissions bind the exact domain and upstream.
 - The current firmware does not generate a manager-owned `conf-dir`. Add a
   native include (for example `conf-dir=/jffs/addons/.manager/dnsmasq.d,*.conf`)
   to generated `/etc/dnsmasq.conf` in `rc/services.c`; do not claim an existing
@@ -665,15 +761,23 @@ Phase 0 must close this before implementation.
 ## 10. Service and host integration
 
 - Start the manager during `start_services()` in degraded mode.
-- Add native `post-mount`/`unmount` hooks in `rc/usb.c`.
+- Add a manager start gate in `rc/usb.c` **before** `.asusrouter` runs
+  `app_init_run.sh allpkg start`; add a second `post-mount` notification after
+  `.asusrouter`, and a stop hook before `stop_app()`/`umount()`.
+- Patch or re-assert `app_base_link.sh` ownership/modes for `/opt/addons`; do
+  not let its recursive `chmod 777`/`chown <http user>:root` invalidate
+  manifests. Protect `/opt/lib/opkg` and `/opt/etc/init.d` before opkg or
+  verify that raw operations can be refused safely.
 - Add firewall hooks in `rc/firewall.c` and NAT hooks in `rc/services.c`.
 - Add a manager watchdog.
 - Add a pre-firmware-upgrade stop path.
 - Define service PID files, parent-death handling, restart-after-manager-crash
   behavior, log ownership, and resource-limit failures.
-- Resolve the conflict with the existing `/opt/etc/init.d` app framework.
+- Keep curated services out of the `/opt/etc/init.d` ASUS app framework; keep
+  legacy external `S*` scripts working and label them as unsupervised.
 - Define CLI recovery when the daemon is down; the CLI and daemon must share
-  the same core logic and lock.
+  the same core logic and lock. The execution sequence is in
+  [phase-0-plan.md](phase-0-plan.md).
 
 ## 11. WebUI
 
@@ -828,14 +932,16 @@ The detailed schema is in [catalog-schema.md](catalog-schema.md).
 - Do not store binary artifacts in Git. Use GitHub Releases, object storage,
   or a CDN with immutable URLs and a redirect allowlist.
 - The index is signed; artifacts are hash-pinned. Detached artifact signatures
-  are mandatory for official curated add-ons (bundle and ipk), optional for a
-  future community tier, and always verified when present.
+  are mandatory for official curated add-ons and community add-ons (bundle and
+  ipk), and always verified when present. Only `unverified` beta artifacts may
+  omit a signature, and they never carry a trust badge or ship in stable.
 - CI builds, generates SBOMs, runs license/vulnerability scans, and produces
   unsigned manifests. Stable signing is offline and separate from CI.
 - Define key ceremony, custody, rotation, revocation, and incident runbooks
   before phase 0 exits.
 - Channels: `stable`, `beta`. Lines: `3006`, `3004`, each with its own
-  channel set.
+  channel set. A stable index contains only `verified` add-ons; `community`
+  and `unverified` are beta-only until a separate community channel exists.
 - Per-line/per-channel serials.
 - GPL/source-offer compliance for redistributed Entware binaries.
 - Catalog review checklist: source/license, install/remove behavior,
@@ -863,13 +969,15 @@ No implementation phase is committed until these close:
 
 1. **Package transaction spike** on a real ext4 Entware install:
    dependency upgrade, partial failure, postinst failure, power loss, stale
-   lock, concurrent amtm invocation. Prove Model A bundle/private-dependency
-   linking and atomic switch, or Model B local-ipk install and its limited
-   rollback. Prove the exact opkg lock protocol without self-deadlock.
+   lock, concurrent amtm invocation, and opkg database/lock ownership. Prove
+   Model A bundle/private-dependency linking and atomic switch, or Model B
+   local-ipk install and its limited rollback. Prove the exact opkg lock
+   protocol without self-deadlock.
 2. **Signed bootstrap and adoption spike**: build/reproduce the bootstrap,
-   handle `/opt`/post-mount and user `post-mount` ordering, detect Download
-   Master, adopt existing amtm/Entware, prove GPL/source compliance, and
-   define change-storage behavior for shared/external packages.
+   handle `/opt`, `.asusrouter`, post-mount, and user `post-mount` ordering,
+   detect Download Master, adopt existing amtm/Entware, prove GPL/source
+   compliance, and define change-storage behavior for shared/external
+   packages.
 3. **HTTP/UI integration spike**: `httpd.c` header capture, source-owned CSRF,
    the prebuilt `auth_check` interaction, response-status dispatch before
    headers, JSON input/output, `no-store`, login-redirect handling, CSP, icon
@@ -883,17 +991,22 @@ No implementation phase is committed until these close:
    explicitly narrow the guarantee. Define how the patch survives an upstream
    amtm update.
 6. **USB trust and start-path spike**: mount validation, actual `nosuid,nodev`
-   flags, installed-file manifest before switch/start, rollback-target
-   verification, backup integrity, opkg setuid/capability scanning,
-   `/opt/etc/init.d` and `app_init_run.sh` bypass prevention, and USB yank
-   behavior.
+   flags, `app_base_link.sh` chmod/chown behavior across `/opt/addons`,
+   `/opt/lib/opkg`, and `/opt/etc/init.d`, a manager gate before
+   `.asusrouter`, post-mount ownership re-assert, stop-before-unmount,
+   installed-file manifest before switch/start, rollback-target verification,
+   backup integrity, opkg setuid/capability scanning, manager-owned vs legacy
+   external `/opt/etc/init.d` behavior, and USB yank behavior.
 7. **Firewall/DNS integration spike**: reserved-port set, `lan_host` binding,
    WAN global setting, multi-WAN/IPv6, DNS domain binding/private-zone policy,
-   upstream validation, native `conf-dir` include, reapply after dnsmasq
-   regeneration, and rollback.
+   `dns.record` value/TTL binding, upstream validation, native `conf-dir`
+   include, reapply after dnsmasq regeneration, and rollback.
 8. **JFFS/state durability spike**: concrete free-space thresholds, index old+
    new atomic-write budget, per-add-on JFFS quota, audit/job rotation, state
-   corruption recovery, and power-loss tests.
+   commit order, corruption recovery, reset cleanup, and power-loss tests.
+
+The detailed gate tasks, evidence, and decision register are in
+[phase-0-plan.md](phase-0-plan.md).
 
 ### 15.2 Delivery phases
 
@@ -925,7 +1038,23 @@ depends on the phase-1 state schema.
 - Install, update, rollback, remove, purge, reinstall.
 - Model A and Model B dependency behavior.
 - Auto-start, service crash, restart policy, port conflict.
-- Coexistence with `/opt/etc/init.d` and `app_init_run.sh`.
+- Boot path: manager gate before `.asusrouter`; curated services do not start
+  before manifest verification; external amtm/Diversion services still start;
+  unmount stops curated services before `stop_app()`.
+- `app_base_link.sh` leaves `/opt/addons` root-owned/read-only (patched or
+  re-asserted); a world-writable release is detected before start.
+- World-writable `/opt/lib/opkg/status` or lock is detected and repaired or
+  refuses opkg; a tampered package database is not trusted.
+- Coexistence with `/opt/etc/init.d` and `app_init_run.sh`: legacy external
+  `S*` scripts keep running; curated bundles with `S*` are rejected; raw
+  packages with `S*` are blocked.
+- `O_NOFOLLOW` and `openat()` with the `/opt` symlink chain.
+- JFFS budget with maximum-size index and revocation; old+new catalog write.
+- State commit crash after each rename; recovery and orphaned staging cleanup.
+- Reset manager state removes or reports manager-owned firewall/DNS rules
+  without deleting packages or data.
+- `dns.record` value/TTL change requires fresh consent; public/delegated DNS
+  names are rejected in v1.
 - Disk/JFFS full, icon-cache quota, audit rotation.
 - Package manager busy, stale opkg lock, concurrent amtm.
 - Multiple browser tabs and admins.
@@ -938,8 +1067,10 @@ depends on the phase-1 state schema.
 - Key rotation, key rollback, revocation, old index/key/revocation replay
   after JFFS reset (expected limitation/re-anchor path).
 - Clock unsynchronized / far future / far past.
-- `/opt/etc/init.d` unverified script skipped; raw package with `S*` blocked.
-- Public-domain DNS forwarder rejected; reserved-port forward rejected.
+- Legacy external `/opt/etc/init.d/S*` script keeps running; curated bundle
+  with `S*` rejected; raw package declaring `S*` blocked.
+- Public/delegated domain DNS forwarder rejected; reserved-port forward
+  rejected.
 - Raw package install/remove/update and maintainer-script failure.
 - External package state loss.
 - `allow_wan_exposure` off/on and WAN rule refusal.
@@ -1022,10 +1153,16 @@ Implement the dedicated CSRF/token logic in new source.
 release/src/router/rc/services.c            # start/stop manager; NAT hooks;
                                             # native DNS conf-dir include
 release/src/router/rc/firewall.c            # firewall-start/reapply hooks
-release/src/router/rc/usb.c                 # post-mount/unmount events
+release/src/router/rc/usb.c                 # manager gate before .asusrouter;
+                                            # post-mount re-assert; stop before
+                                            # stop_app()/umount()
 release/src/router/rc/init.c                # boot ordering verification
-release/src/router/rom/apps_scripts/app_init_run.sh  # skip manager-owned S*
-                                            # scripts unless allowlisted
+release/src/router/rom/apps_scripts/app_init_run.sh  # marker guard for
+                                            # manager-owned S* only; leave legacy
+                                            # external scripts unchanged
+release/src/router/rom/apps_scripts/app_base_link.sh # protect /opt/addons,
+                                            # /opt/lib/opkg, /opt/etc/init.d
+                                            # from recursive chmod/chown
 release/src/router/rc/rc.h
 release/src/router/others/amtm              # coordination only; not a fork
 release/src/router/rom/rom/addons/trusted-keys/  # root public key(s)
@@ -1080,9 +1217,12 @@ Artifacts are published to a release/CDN host, not stored in Git.
 | Signed bootstrap not available. | Phase-0 gate; do not claim the generic installer is secure. |
 | Artifact hosting/key custody unresolved. | Phase-0 gate with named owner and runbook. |
 | USB tampering. | Validated mount, file manifest, setuid stripping; document root/physical limits. |
-| JFFS exhaustion. | Preflight, quotas, USB backups, rotation, fail closed. |
+| Boot path starts services before verification. | Manager gate before `.asusrouter`; stop before unmount; test on hardware. |
+| `app_base_link.sh` chmod/chowns the Entware root. | Patch to skip `/opt/addons` and protect `/opt/lib/opkg`/`/opt/etc/init.d`, or re-assert ownership; verify modes before start/opkg. |
+| Over-broad init gating breaks external packages. | Gate manager-owned scripts only; keep curated services out of `/opt/etc/init.d`; adoption tests. |
+| JFFS exhaustion. | Preflight, 12 MiB floor, dynamic index+revocation budget, quotas, rotation, fail closed. |
 | HTTP auth/CSRF integration. | Source-owned token, `httpd.c` changes, security review. |
-| Firewall/DNS abuse. | Typed rules, reserved ports, domain ownership, validation, rollback. |
+| Firewall/DNS abuse. | Typed rules, reserved ports, private-zone DNS, validation, rollback. |
 | Raw package root scripts. | Advanced mode, re-auth, explicit non-transactional warning, no auto-update. |
 | Menu variants/UI4. | Default+ROG v1; separate follow-up for TUF/BUSINESS/UI4/GS. |
 | ABI break after firmware upgrade. | Compatibility fingerprint and needs-review gate. |
@@ -1095,10 +1235,17 @@ Artifacts are published to a release/CDN host, not stored in Git.
 - Advanced raw Entware install/remove/update works from the WebUI with explicit
   non-transactional warnings.
 - Existing Entware/amtm installations are adopted without data loss.
+- Existing amtm/Diversion/external services continue to start after adoption
+  and firmware upgrade.
+- No curated service starts before its manifest is verified.
+- Manager release directories remain root-owned and read-only after USB mount.
 - External packages are never automatically removed or updated.
+- Manager state loss never deletes external packages or data.
 - Every curated artifact is signature- and SHA-256-verified before execution.
 - Installed files are verified before auto-start; setuid/capabilities are
   rejected or stripped.
+- Raw/shared opkg operations refuse to run with a world-writable package
+  database or lock.
 - No mutation endpoint accepts shell commands, paths, or arbitrary URLs from
   the browser.
 - No third-party HTML/JS executes in the router origin.
@@ -1122,12 +1269,15 @@ Artifacts are published to a release/CDN host, not stored in Git.
 5. **3004 timing** — separate plan after 3006 stable; confirm target models and
    UI variants.
 
-Menu placement, raw-mode visibility, the transaction guarantee boundary, and
-the v1 UI scope are decided in this document. The exact curated dependency
-model (A or B) remains a phase-0 gate.
+Menu placement, raw-mode visibility, the transaction guarantee boundary,
+v1 DNS private-zone scope, external init-script pass-through, and the v1 UI
+scope are decided in this document. The exact curated dependency model (A or
+B) remains a phase-0 gate. The gate tasks, evidence, and decision register are
+in [phase-0-plan.md](phase-0-plan.md).
 
 ## 21. References
 
+- [Phase 0 execution plan](phase-0-plan.md)
 - [WebUI specification](webui-spec.md)
 - [Catalog schema](catalog-schema.md)
 - [Architecture overview](../ARCHITECTURE.md)
@@ -1135,3 +1285,4 @@ model (A or B) remains a phase-0 gate.
 - [RC service catalog](../rc-services.md)
 - [Software Center architecture diagram](../diagrams/addons/software-center-architecture.mmd)
 - [Install transaction diagram](../diagrams/addons/install-transaction.mmd)
+- [USB start gate diagram](../diagrams/addons/usb-start-gate.mmd)
