@@ -1152,11 +1152,16 @@ json_t *am_catalog_detail(am_ctx *ctx, const char *id, const char *version,
         int revoked = 0;
         char phash[65];
         json_t *perms = json_object_get(ver, "permissions");
-        if (!perms)
-            perms = json_array();
+        json_t *empty_perms = NULL;
+        if (!perms) {
+            empty_perms = json_array();
+            perms = empty_perms;
+        }
         am_error_clear(&e);
         if (am_json_sha256_hex(perms, phash, &e) == 0)
             json_object_set_new(out, "permissions_hash", json_string(phash));
+        if (empty_perms)
+            json_decref(empty_perms);
         json_object_set_new(out, "manifest_hash",
                             json_string(am_json_str(ver, "sha256") ?
                                         am_json_str(ver, "sha256") : ""));

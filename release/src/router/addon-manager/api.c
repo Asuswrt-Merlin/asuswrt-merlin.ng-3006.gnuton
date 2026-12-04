@@ -1201,13 +1201,18 @@ json_t *am_api_updates(am_ctx *ctx, am_error *err)
                 int64_t psize = am_json_int_default(best, "size", 0);
                 int64_t csize = am_json_int_default(doc, "size", 0);
                 json_t *perms = json_object_get(best, "permissions");
+                json_t *empty_perms = NULL;
                 am_error perr;
-                if (!perms)
-                    perms = json_array();
+                if (!perms) {
+                    empty_perms = json_array();
+                    perms = empty_perms;
+                }
                 am_error_clear(&perr);
                 if (am_json_sha256_hex(perms, phash, &perr) == 0)
                     json_object_set_new(item, "permissions_hash",
                                         json_string(phash));
+                if (empty_perms)
+                    json_decref(empty_perms);
                 json_object_set_new(item, "manifest_hash",
                                     json_string(am_json_str(best, "sha256") ?
                                                 am_json_str(best, "sha256") : ""));

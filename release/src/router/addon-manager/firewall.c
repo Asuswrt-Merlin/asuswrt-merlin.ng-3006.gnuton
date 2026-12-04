@@ -348,7 +348,10 @@ static int apply_one(am_ctx *ctx, const char *chain, json_t *rule,
             append_argv(argv, &argc, wanbuf);
             append_argv(argv, &argc, "-j");
             append_argv(argv, &argc, "DNAT");
-            snprintf(dest, sizeof(dest), "%s:%s", host, lanbuf);
+            if (strchr(host, ':'))
+                snprintf(dest, sizeof(dest), "[%s]:%s", host, lanbuf);
+            else
+                snprintf(dest, sizeof(dest), "%s:%s", host, lanbuf);
             append_argv(argv, &argc, "--to-destination");
             append_argv(argv, &argc, dest);
         } else {
