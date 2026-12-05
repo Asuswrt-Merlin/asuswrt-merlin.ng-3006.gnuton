@@ -1,0 +1,204 @@
+{
+  "_comment": [
+    "Profiles for tools/webui-preview/preview.py.",
+    "Each profile mirrors one build in .github/workflows/github-actions.yml plus",
+    "the file overlays that release/src/router/www/Makefile applies for that",
+    "build.  Overlay entries are applied in build order (later entries win).",
+    "An entry may be an object with 'path' and 'map': files under 'path' are",
+    "served under 'map' instead (the build's cp of images/new into images).",
+    "'bands' drives the generated wl*_* nvram values and wl_nband_info().",
+    "'features' is merged into the get_ui_support() object (isSupport()).",
+    "'nvram' overrides the shared mock nvram values."
+  ],
+  "default": "rt-be82u",
+  "profiles": {
+    "gt-be98": {
+      "label": "GT-BE98 (default UI)",
+      "model": "GT-BE98",
+      "ui": "default",
+      "menuTree": "menuTree.js",
+      "bands": [
+        "2g1",
+        "5g1",
+        "5g2",
+        "6g1"
+      ],
+      "overlays": [
+        "sysdep/FUNCTION/QIS_V3",
+        "sysdep/GT-BE98/www",
+        {
+          "path": "images/new",
+          "map": "images"
+        },
+        "sysdep/FUNCTION/SITE_SURVEY",
+        "sysdep/FUNCTION/VPNC_V2",
+        "sysdep/FUNCTION/VPNS_V2",
+        "sysdep/FUNCTION/SDN",
+        "sysdep/FUNCTION/RWD_UI"
+      ],
+      "nvram": {
+        "productid": "GT-BE98",
+        "odmpid": ""
+      },
+      "features": {
+        "6G": 1,
+        "triband": 1,
+        "open_nat": 1,
+        "captivePortal": 1,
+        "5G-2": 1,
+        "quadband": 1
+      }
+    },
+    "gt-be98-rog": {
+      "label": "GT-BE98 (ROG UI)",
+      "model": "GT-BE98",
+      "ui": "rog",
+      "menuTree": "menuTree_ROG.js",
+      "bands": [
+        "2g1",
+        "5g1",
+        "5g2",
+        "6g1"
+      ],
+      "overlays": [
+        "sysdep/FUNCTION/QIS_V3",
+        "sysdep/GT-BE98/www",
+        {
+          "path": "images/new",
+          "map": "images"
+        },
+        "sysdep/FUNCTION/ROG_UI",
+        "sysdep/FUNCTION/SITE_SURVEY",
+        "sysdep/FUNCTION/VPNC_V2",
+        "sysdep/FUNCTION/VPNS_V2",
+        "sysdep/FUNCTION/SDN",
+        "sysdep/FUNCTION/RWD_UI",
+        {
+          "path": "css/ROG",
+          "map": "css"
+        }
+      ],
+      "nvram": {
+        "productid": "GT-BE98",
+        "odmpid": ""
+      },
+      "features": {
+        "6G": 1,
+        "triband": 1,
+        "open_nat": 1,
+        "captivePortal": 1,
+        "rog": 1,
+        "ROG_UI": 1,
+        "5G-2": 1,
+        "quadband": 1
+      }
+    },
+    "rt-be58u": {
+      "label": "RT-BE58U (default UI)",
+      "model": "RT-BE58U",
+      "ui": "default",
+      "menuTree": "menuTree.js",
+      "bands": [
+        "2g1",
+        "5g1"
+      ],
+      "overlays": [
+        "sysdep/FUNCTION/QIS_V3",
+        "sysdep/RT-BE58U/www",
+        {
+          "path": "images/new",
+          "map": "images"
+        },
+        "sysdep/FUNCTION/SITE_SURVEY",
+        "sysdep/FUNCTION/VPNC_V2",
+        "sysdep/FUNCTION/VPNS_V2",
+        "sysdep/FUNCTION/SDN",
+        "sysdep/FUNCTION/RWD_UI"
+      ],
+      "nvram": {
+        "productid": "RT-BE58U",
+        "odmpid": ""
+      },
+      "features": {
+        "6G": 0,
+        "triband": 0,
+        "open_nat": 0,
+        "MULTISERVICE_WAN": 0,
+        "SMART_HOME_MASTER_UI": 1,
+        "dualband": 1
+      }
+    },
+    "rt-be82u": {
+      "label": "RT-BE82U (default UI)",
+      "model": "RT-BE82U",
+      "ui": "default",
+      "menuTree": "menuTree.js",
+      "bands": [
+        "2g1",
+        "5g1"
+      ],
+      "overlays": [
+        "sysdep/FUNCTION/QIS_V3",
+        "sysdep/RT-BE82U/www",
+        {
+          "path": "images/new",
+          "map": "images"
+        },
+        "sysdep/FUNCTION/SITE_SURVEY",
+        "sysdep/FUNCTION/VPNC_V2",
+        "sysdep/FUNCTION/VPNS_V2",
+        "sysdep/FUNCTION/SDN",
+        "sysdep/FUNCTION/RWD_UI",
+        "sysdep/FUNCTION/MULTISERVICE_WAN"
+      ],
+      "nvram": {
+        "productid": "RT-BE82U",
+        "odmpid": ""
+      },
+      "features": {
+        "6G": 0,
+        "triband": 0,
+        "open_nat": 1,
+        "MULTISERVICE_WAN": 1,
+        "SMART_HOME_MASTER_UI": 1,
+        "dualband": 1
+      }
+    },
+    "rt-be82m": {
+      "label": "RT-BE82M (default UI)",
+      "model": "RT-BE82M",
+      "ui": "default",
+      "menuTree": "menuTree.js",
+      "bands": [
+        "2g1",
+        "5g1"
+      ],
+      "overlays": [
+        "sysdep/FUNCTION/QIS_V3",
+        "sysdep/RT-BE82M/www",
+        {
+          "path": "images/new",
+          "map": "images"
+        },
+        "sysdep/FUNCTION/SITE_SURVEY",
+        "sysdep/FUNCTION/VPNC_V2",
+        "sysdep/FUNCTION/VPNS_V2",
+        "sysdep/FUNCTION/SDN",
+        "sysdep/FUNCTION/RWD_UI"
+      ],
+      "nvram": {
+        "productid": "RT-BE82M",
+        "odmpid": ""
+      },
+      "features": {
+        "6G": 0,
+        "triband": 0,
+        "open_nat": 0,
+        "MULTISERVICE_WAN": 0,
+        "noiptv": 1,
+        "SMART_HOME_MASTER_UI": 1,
+        "dualband": 1
+      }
+    }
+  }
+}

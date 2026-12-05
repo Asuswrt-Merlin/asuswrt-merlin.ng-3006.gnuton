@@ -1,0 +1,1567 @@
+#!/usr/bin/env python3
+"""Real-page assertions for the Legacy/Modern Web UI theme (issue #49).
+
+Drives ``tools/webui-preview/preview.py --probe`` over the real ASP pages with
+mock router state and checks the JSON report for each page.  Chrome is
+optional: when it is missing the check prints SKIP and exits 0, matching the
+``visual`` check.  Stdlib only; no jq, npm or pip.
+
+The probe starts a temporary preview server per invocation, injects the error
+collector and prints one JSON object per page.  Keep the scenarios here in
+sync with the pages documented in ``docs/webui-theme-mode.md``.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PREVIEW = ROOT / "tools/webui-preview/preview.py"
+
+MODERN = "modern"
+MODERN_LIGHT = "modern-light"
+LEGACY = "legacy"
+ANY_THEME = "any"
+
+# Light palette values from webui-modern-light.css.
+LIGHT_BG = "rgb(245, 247, 250)"
+LIGHT_SURFACE = "rgb(255, 255, 255)"
+LIGHT_SURFACE_ALT = "rgb(240, 242, 245)"
+LIGHT_TEXT = "rgb(26, 26, 26)"
+LIGHT_TEXT_MUTED = "rgb(92, 92, 92)"
+LIGHT_ACCENT = "rgb(0, 96, 200)"
+LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
+LIGHT_WARNING = "rgb(122, 91, 0)"
+DARK_MUTED = "rgb(179, 179, 179)"
+
+
+def selector(**spec):
+    return spec
+
+
+def page(path, selectors=None, theme=None, modern_links=None, banner=None,
+         allow_errors=()):
+    """Describe one probed page.
+
+    ``theme=None`` means "use the scenario theme"; ``ANY_THEME`` skips the
+    theme-attribute assertion (branded login overlays), and ``theme=False``
+    requires that the page sets no ``data-webui-theme`` attribute at all.
+    """
+    return {
+        "path": path,
+        "selectors": selectors or {},
+        "theme": theme,
+        "modern_links": modern_links,
+        "banner": banner,
+        "allow_errors": allow_errors,
+    }
+
+
+def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True,
+             window_size="1280,900", styles=None, evals=None,
+             navigation_baseline=None, allow_out_of_bounds=(), dom_theme=None):
+    """Describe one probe scenario.
+
+    ``theme`` is the value passed to ``preview.py --theme`` (the cookie/nvram
+    value).  ``dom_theme`` is the ``data-webui-theme`` attribute it renders:
+    modern-light sets the attribute to "modern" and adds the light variant.
+    """
+    return {
+        "name": name,
+        "kind": kind,
+        "profile": profile,
+        "theme_arg": theme,
+        "dom_theme": dom_theme or (MODERN if theme == MODERN_LIGHT else theme),
+        "args": args or [],
+        "pages": pages,
+        "banner_overlap": banner_overlap,
+        "window_size": window_size,
+        "styles": styles or [],
+        "evals": evals or [],
+        "navigation_baseline": navigation_baseline,
+        "allow_out_of_bounds": allow_out_of_bounds,
+    }
+
+
+PARENTAL_RULES = [
+    "--nvram", "MULTIFILTER_ALL=1",
+    "--nvram", "MULTIFILTER_ENABLE=1",
+    "--nvram", "MULTIFILTER_MAC=AA:BB:CC:DD:EE:01",
+    "--nvram", "MULTIFILTER_DEVICENAME=Test-Laptop",
+    "--nvram", "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>",
+]
+
+PARENTAL_EMPTY = [
+    "--nvram", "MULTIFILTER_ALL=1",
+    "--nvram", "MULTIFILTER_ENABLE=",
+    "--nvram", "MULTIFILTER_MAC=",
+    "--nvram", "MULTIFILTER_DEVICENAME=",
+]
+
+IPV6_ENABLED = [
+    "--asp",
+    "get_ipv6net_array=var ipv6cfgarray = "
+    '[["IPv6 Connection Type","Native"],["LAN IPv6 Prefix","2001:db8::/64"],[]]; '
+    "var ipv6clientarray = [[]];",
+    "--asp", "ipv6_pinholes=var pinholesarray = [[]];",
+]
+
+VPN_STATUS = (
+    "TITLE,OpenVPN 2.6.3"
+    ">HEADER,CLIENT_LIST,Common Name,Real Address,Virtual Address,"
+    "Virtual IPv6 Address,Bytes Received,Bytes Sent,Connected Since,"
+    "Connected Since (time_t),Username,Client ID,Peer ID,Data Channel Cipher"
+    ">CLIENT_LIST,test-client,192.0.2.10:1194,10.8.0.2,,1024,2048,"
+    "2026-01-01 00:00:00,1767225600,test-user,1,0,AES-256-GCM"
+    ">END"
+)
+
+VPN_CONFIGURED = [
+    "--feature", "openvpnd=1",
+    "--sysinfo", "pid.vpnserver1=1",
+    "--sysinfo", "vpnstatus.server.1=" + VPN_STATUS,
+]
+
+WAN_MASK = "webui-modern/icons/wan.svg"
+ROUTER_MASK = "webui-modern/icons/router.svg"
+USERS_MASK = "webui-modern/icons/users.svg"
+SHIELD_MASK = "webui-modern/icons/shield.svg"
+ACCENT_BG = "rgb(97, 173, 255)"
+DARK_SURFACE = "rgb(24, 24, 24)"
+LEGACY_INPUT_GREYS = ("rgb(204, 204, 204)", "rgb(89, 110, 116)")
+
+# index.asp paints the network-map glyphs with an inline sprite background;
+# modern mode replaces them with line-icon masks on the accent fill.
+INDEX_ICON_SELECTORS = {
+    "#iconInternet": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=WAN_MASK,
+        background_color=ACCENT_BG,
+    ),
+    "#iconRouter": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=ROUTER_MASK,
+        background_color=ACCENT_BG,
+    ),
+    "#iconClient": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=USERS_MASK,
+        background_color=ACCENT_BG,
+    ),
+}
+
+# The language menu is a hover dropdown; force it open with --style.  The
+# closed pass supplies the navigation baseline so the open pass can prove the
+# bar does not move.
+NAVIGATION_SELECTORS = {
+    "ul.navigation": selector(count=1, visible=True),
+    "ul.navigation li dt": selector(count=1, visible=True),
+}
+
+LANGUAGE_OPEN_SELECTORS = {
+    "ul.navigation": selector(count=1, visible=True),
+    "ul.navigation li dd": selector(min_count=2, min_visible=1, below_banner=True),
+}
+LANGUAGE_OPEN_STYLE = "ul.navigation li dd{display:block !important}"
+
+# AiProtection_HomeProtection.asp renders one .AiProtection_01 hero card and
+# two .AiProtection_02 cards.  Their legacy PNG backgrounds are replaced by
+# the router/shield masks on the accent fill.
+AIPROTECTION_SELECTORS = {
+    ".AiProtection_01": selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        mask_contains=ROUTER_MASK,
+        background_color=ACCENT_BG,
+    ),
+    ".AiProtection_02": selector(
+        count=2,
+        min_visible=2,
+        background_image="none",
+        mask_contains=SHIELD_MASK,
+        background_color=ACCENT_BG,
+    ),
+}
+
+# inputCtrl() writes an inline grey on the prefix-length inputs.  The disabled
+# IPv6 (unit 0) settings scenario hides the input (#CCCCCC) and the IPv61 dhcp6
+# scenario keeps its table visible (#596E74); both computed backgrounds must be
+# the dark surface token.
+IPV6_DISABLED_SELECTORS = {
+    'input[name="ipv6_prefix_len_wan"]': selector(
+        count=1,
+        visible=False,
+        background_image="none",
+        background_color=DARK_SURFACE,
+        background_color_not=LEGACY_INPUT_GREYS,
+        background_dark=True,
+    ),
+}
+
+IPV61_INPUT_SELECTORS = {
+    'input[name="ipv61_prefix_len_wan"]': selector(
+        count=1,
+        visible=True,
+        background_image="none",
+        background_color=DARK_SURFACE,
+        background_color_not=LEGACY_INPUT_GREYS,
+        background_dark=True,
+    ),
+}
+
+IPV61_HIDDEN_SELECTORS = {
+    'input[name="ipv61_prefix_len_wan"]': selector(
+        count=1,
+        visible=False,
+        background_image="none",
+        background_color=DARK_SURFACE,
+        background_color_not=LEGACY_INPUT_GREYS,
+        background_dark=True,
+    ),
+}
+
+PARENTAL_EVALS = [
+    (
+        "typeof addRow_main === 'function' && "
+        "typeof deleteRow_main === 'function' && "
+        "typeof gen_lantowanTable === 'function'",
+        "true",
+    ),
+    (
+        "Array.from(document.querySelectorAll('#mainMenu .menu')).every("
+        "function (e, i, all) { return i === 0 || "
+        "e.getBoundingClientRect().top >= "
+        "all[i - 1].getBoundingClientRect().bottom; })",
+        "true",
+    ),
+]
+
+APP_SELECTORS = {
+    ".app_list": selector(min_count=3, min_visible=3),
+    ".app_list::after": selector(
+        min_count=3,
+        min_visible=3,
+        content_present=True,
+        mask_contains="webui-modern/icons/",
+        background_color_not="rgba(0, 0, 0, 0)",
+    ),
+    ".app_list::before": selector(
+        min_count=3,
+        min_visible=3,
+        background_contains="circle.svg",
+    ),
+}
+
+PARENTAL_SELECTORS = {
+    ".parental_table": selector(count=1, visible=True),
+    ".parental_table > tbody > tr": selector(min_count=3, min_visible=3),
+    ".parental_table .edit_btn": selector(visible=True),
+    ".parental_table .remove_btn": selector(visible=True),
+    ".parental_table .add_btn": selector(visible=True),
+}
+
+PARENTAL_EMPTY_SELECTORS = {
+    ".parental_table": selector(count=1, visible=True),
+    ".parental_table > tbody > tr > td[colspan]": selector(
+        visible=True, text_contains="No data in table."
+    ),
+}
+
+LOGIN_SELECTORS = {
+    "#login_filed": selector(count=1, visible=True),
+}
+
+# The light login card keeps data-webui-theme="modern" and adds the light
+# variant; the page/card/title/body colours come from the light login file.
+# Hidden states (.nologin, captcha) still report computed colours.
+LIGHT_LOGIN_SELECTORS = {
+    "body.wrapper": selector(count=1, background_color=LIGHT_BG),
+    "#login_filed": selector(count=1, visible=True),
+    ".div_table.main_field_gap": selector(
+        count=1, visible=True, background_color=LIGHT_SURFACE
+    ),
+    ".title_name": selector(count=1, visible=True, color=LIGHT_ACCENT),
+    ".signin_hint": selector(count=1, visible=True, color=LIGHT_ACCENT),
+    "#login_filed .p1": selector(min_count=1, min_visible=1, color=LIGHT_TEXT),
+    ".nologin": selector(
+        min_count=2, background_color=LIGHT_SURFACE_ALT, color=LIGHT_TEXT
+    ),
+    "#captcha_img_div": selector(count=1, background_color=LIGHT_SURFACE),
+    "input.button": selector(
+        count=1, visible=True, background_color=LIGHT_ACCENT, color=LIGHT_SURFACE
+    ),
+}
+
+LOGIN_SHORT_SELECTORS = {
+    ".div_table.main_field_gap": selector(visible=True, max_top=20),
+    "#login_filed": selector(count=1, visible=True),
+    "#error_status_field": selector(
+        visible=True, text_contains="Invalid username or password"
+    ),
+    "body.wrapper::after": selector(display="none"),
+}
+
+IPV6_EMPTY_SELECTORS = {
+    "#ipv6config": selector(text_contains="IPv6 Not enabled."),
+    "#ipv6config tr": selector(min_count=2),
+}
+
+IPV6_ENABLED_SELECTORS = {
+    "#ipv6config": selector(text_contains="Native"),
+    "#ipv6config tr": selector(min_count=3),
+    '#ipv6clientsblock span[style*="color:#FFCC00"]': selector(
+        min_count=1,
+        visible=True,
+        color="rgb(179, 179, 179)",
+        color_not="rgb(255, 204, 0)",
+    ),
+}
+
+VPN_SECTION_TABLES = (
+    "#pptpserver",
+    "#ovpnserver1",
+    "#ovpnserver2",
+    "#ipsecsrv",
+    "#wgserver",
+    "#ovpnclient1",
+    "#ovpnclient2",
+    "#ovpnclient3",
+    "#ovpnclient4",
+    "#ovpnclient5",
+    "#vpnc",
+    "#wgclient1",
+    "#wgclient2",
+    "#wgclient3",
+    "#wgclient4",
+    "#wgclient5",
+)
+VPN_SECTION_SELECTOR = ", ".join(VPN_SECTION_TABLES)
+
+VPN_INACTIVE_SELECTORS = {
+    "#ovpnserver1": selector(count=1, visible=False),
+    "#pptpserver": selector(count=1, visible=False),
+    "#pptp_Block": selector(count=1, visible=False),
+    "#ovpnserver2": selector(count=1, visible=False),
+    "#ovpnclient1": selector(count=1, visible=False),
+    "#ovpnclient2": selector(count=1, visible=False),
+    "#ovpnclient3": selector(count=1, visible=False),
+    "#ovpnclient4": selector(count=1, visible=False),
+    "#ovpnclient5": selector(count=1, visible=False),
+    # The whole page must have no visible VPN section when nothing is running.
+    VPN_SECTION_SELECTOR: selector(count=len(VPN_SECTION_TABLES), visible=False),
+}
+
+VPN_CONFIGURED_SELECTORS = {
+    "#ovpnserver1": selector(visible=True),
+    "#ovpnserver1_Block .FormTable_table:first-of-type tr": selector(
+        min_count=2, min_visible=2
+    ),
+}
+
+# The tab bar overlaps the form's top edge; the first tab covers the form's
+# top-left corner, so it must stay square to avoid a stray border sliver.
+TAB_CORNER_EVAL = (
+    "getComputedStyle(document.querySelector('#tabMenu + table .FormTitle'))"
+    ".borderTopLeftRadius",
+    "0px",
+)
+
+FIREWALL_SELECTORS = {
+    "#FormTitle": selector(count=1, visible=True),
+    "#tabMenu .tabClicked": selector(count=1, visible=True),
+}
+
+# Dense rule grids must not widen the 760px form and squeeze the menu column.
+FIREWALL_GRID_EVAL = (
+    "(function () {"
+    "var f = document.querySelector('#FormTitle').getBoundingClientRect();"
+    "var t = document.querySelector('#tabMenu .tabClicked').getBoundingClientRect();"
+    "var n = document.querySelector('#tabMenu').getBoundingClientRect();"
+    "var m = document.querySelector('#mainMenu').getBoundingClientRect();"
+    "return f.width <= 760.5 && Math.abs(f.x - t.x) < 1"
+    " && Math.abs(f.right - n.right) < 1 && m.width >= 201.5;"
+    "})()",
+    "true",
+)
+
+ADVANCED_SYSTEM_SELECTORS = {
+    "#webui_theme_mode_tr": selector(visible=True),
+    "#webui_theme_mode": selector(selected_value=MODERN),
+}
+
+# Light shell palette: body canvas and the white banner surface. Every light
+# admin page gets these; the text/title/muted contrast is asserted in the
+# visual fixture, while the real pages assert the opaque surfaces.
+LIGHT_SHELL_SELECTORS = {
+    "body": selector(
+        count=1,
+        background_color=LIGHT_BG,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+    ".banner1": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+}
+
+# The Network Map centre cards are presentational td[bgcolor="#444f53"]
+# fills; light repaints them on --wm-surface-alt.
+LIGHT_INDEX_CARD_SELECTORS = {
+    "#single_wan_status": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE_ALT,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+    "#clients_td": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE_ALT,
+    ),
+}
+
+# APP_Installation.asp builds #FormTitle.app_table; light repaints the legacy
+# #4d595d panel and its description text.
+LIGHT_APP_SELECTORS = {
+    ".app_table": selector(
+        count=1,
+        visible=True,
+        background_color=LIGHT_SURFACE,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+    ".app_name a": selector(min_count=2, min_visible=2, color=LIGHT_ACCENT),
+    ".app_desc": selector(min_count=2, min_visible=2, color=LIGHT_TEXT_MUTED),
+}
+
+# Parental Controls keeps the legacy warning yellow outside #mainTable_table,
+# and its read-only System Time input uses the light input surface.
+LIGHT_PARENTAL_SELECTORS = {
+    "#desc_note": selector(count=1, visible=True, color=LIGHT_WARNING),
+    "#desc_note_item a": selector(count=1, color=LIGHT_WARNING),
+    "#system_time": selector(
+        count=1,
+        background_color=LIGHT_SURFACE_ALT,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+}
+
+# The System page's FormTable is the shared light table surface.
+LIGHT_SYSTEM_SELECTORS = {
+    ".FormTable tbody td": selector(
+        min_count=3,
+        min_visible=3,
+        background_color=LIGHT_SURFACE,
+        color=LIGHT_TEXT,
+        min_contrast=4.5,
+    ),
+}
+
+# Configured VPN rows write inline color: cyan on a white table surface.
+LIGHT_VPN_SELECTORS = {
+    ".FormTable_table span[style*='color: cyan']": selector(
+        min_count=3,
+        min_visible=1,
+        color=LIGHT_TEXT_MUTED,
+        min_contrast=4.5,
+        contrast_background=LIGHT_SURFACE,
+    ),
+}
+
+LIGHT_PAGE_EXTRA_SELECTORS = {
+    "/index.asp": LIGHT_INDEX_CARD_SELECTORS,
+    "/APP_Installation.asp": LIGHT_APP_SELECTORS,
+    "/ParentalControl.asp": LIGHT_PARENTAL_SELECTORS,
+    "/Advanced_System_Content.asp": LIGHT_SYSTEM_SELECTORS,
+}
+
+# Selectors that only apply to one modern scenario's light twin.
+LIGHT_SCENARIO_PAGE_SELECTORS = {
+    ("modern-vpn-configured", "/Advanced_VPNStatus.asp"): LIGHT_VPN_SELECTORS,
+}
+
+LIGHT_CAPTCHA_EVAL = (
+    "getComputedStyle(document.getElementById('reCaptcha')).filter",
+    "brightness(0)",
+)
+
+REGRESSION_SELECTORS = {
+    "#mainTable_table": selector(count=1, visible=True),
+    "#mainTable_table tr": selector(min_count=1),
+}
+
+SCENARIOS = [
+    scenario(
+        "modern-admin", "modern", "rt-be82u", MODERN,
+        [
+            page(
+                "/index.asp",
+                dict(INDEX_ICON_SELECTORS, **{
+                    ".banner1": selector(count=1, visible=True),
+                }),
+            ),
+            page("/APP_Installation.asp", APP_SELECTORS),
+            page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
+            page("/Main_Login.asp", LOGIN_SELECTORS, banner=False),
+        ],
+    ),
+    # Fixed 998px shell at 1024: the network map and System page must fit
+    # without a horizontal scrollbar.  The page spec for /index.asp also gives
+    # the open-language-menu scenario its closed navigation baseline.
+    scenario(
+        "modern-1024", "modern", "rt-be82u", MODERN,
+        [
+            page(
+                "/index.asp",
+                dict(NAVIGATION_SELECTORS, **{
+                    ".banner1": selector(count=1, visible=True),
+                }),
+            ),
+            page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
+        ],
+        window_size="1024,900",
+    ),
+    # Hover menus do not open in headless Chrome; --style forces every dd
+    # open.  The navigation top must not move and a dd must paint below the
+    # 54px banner.
+    scenario(
+        "modern-1024-language", "modern", "rt-be82u", MODERN,
+        [page("/index.asp", LANGUAGE_OPEN_SELECTORS)],
+        styles=[LANGUAGE_OPEN_STYLE],
+        window_size="1024,900",
+        navigation_baseline="modern-1024",
+        # The forced-open dropdown intentionally extends below the 54px bar;
+        # the dd below-banner assertion is the replacement for containment.
+        allow_out_of_bounds=(".navigation",),
+    ),
+    # Short-viewport error state. Chrome clamps the requested 320x480 window to
+    # an effective 500x393 viewport; the separate 320x480 screenshot is the
+    # 320px visual check. The fixed pseudo-footer must not paint over the card.
+    scenario(
+        "modern-login-short-viewport", "modern", "rt-be82u", MODERN,
+        [page("/Main_Login.asp", LOGIN_SHORT_SELECTORS, banner=False)],
+        args=[
+            "--asp",
+            'login_error_info={"error_num":0,"error_status":"3",'
+            '"last_time_lock_warning":0,"lock_time":0,"page":""}',
+        ],
+        window_size="320,480",
+    ),
+    scenario(
+        "modern-parental", "modern", "rt-be82u", MODERN,
+        [page("/ParentalControl.asp", PARENTAL_SELECTORS)],
+        args=PARENTAL_RULES,
+        evals=PARENTAL_EVALS,
+    ),
+    scenario(
+        "modern-parental-empty", "modern", "rt-be82u", MODERN,
+        [page("/ParentalControl.asp", PARENTAL_EMPTY_SELECTORS)],
+        args=PARENTAL_EMPTY,
+    ),
+    scenario(
+        "modern-ipv6-empty", "modern", "rt-be82u", MODERN,
+        [page("/Main_IPV6Status_Content.asp", IPV6_EMPTY_SELECTORS)],
+    ),
+    scenario(
+        "modern-ipv6-enabled", "modern", "rt-be82u", MODERN,
+        [page("/Main_IPV6Status_Content.asp", IPV6_ENABLED_SELECTORS)],
+        args=IPV6_ENABLED,
+    ),
+    scenario(
+        "modern-ipv6-advanced-disabled", "modern", "rt-be82u", MODERN,
+        [page(
+            "/Advanced_IPv6_Content.asp",
+            dict(IPV6_DISABLED_SELECTORS, **{
+                "#ipv6_service": selector(selected_value="disabled"),
+            }),
+        )],
+        args=["--nvram", "ipv6_service=disabled"],
+    ),
+    scenario(
+        "modern-ipv6-advanced-dhcp6", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_IPv6_Content.asp",
+              {"#ipv6_service": selector(selected_value="dhcp6")})],
+        args=["--nvram", "ipv6_service=dhcp6"],
+    ),
+    # Advanced_IPv61_Content.asp keeps the WAN table visible in the default
+    # dhcp6 state and inputCtrl() writes the legacy #596E74 inline grey; the
+    # modern surface rule must replace it.  A second scenario sets
+    # ipv61_dhcp_pd=0, which hides the table, to keep the hidden-state coverage.
+    scenario(
+        "modern-ipv61-dhcp6", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_IPv61_Content.asp", IPV61_INPUT_SELECTORS)],
+        args=["--nvram", "ipv61_service=dhcp6"],
+    ),
+    scenario(
+        "modern-ipv61-dhcp6-hidden", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_IPv61_Content.asp", IPV61_HIDDEN_SELECTORS)],
+        args=["--nvram", "ipv61_service=dhcp6",
+              "--nvram", "ipv61_dhcp_pd=0"],
+    ),
+    scenario(
+        "modern-vpn-inactive", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_VPNStatus.asp", VPN_INACTIVE_SELECTORS)],
+        evals=[TAB_CORNER_EVAL],
+    ),
+    scenario(
+        "modern-vpn-configured", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_VPNStatus.asp", VPN_CONFIGURED_SELECTORS)],
+        args=VPN_CONFIGURED,
+        evals=[TAB_CORNER_EVAL],
+    ),
+    scenario(
+        "modern-firewall-grid", "modern", "rt-be82u", MODERN,
+        [page("/Advanced_BasicFirewall_Content.asp", FIREWALL_SELECTORS)],
+        evals=[FIREWALL_GRID_EVAL],
+    ),
+    # Advanced_System_Content.asp has no #mainTable_table (that id belongs to
+    # ParentalControl/AiProtection/YandexDNS).  Its page assertion is the live
+    # theme row; the table row count is checked on the two regression pages.
+    scenario(
+        "modern-regressions", "modern", "rt-be82u", MODERN,
+        [
+            page("/AiProtection_WebProtector.asp", REGRESSION_SELECTORS),
+            page("/YandexDNS.asp", REGRESSION_SELECTORS),
+        ],
+        args=["--nvram", "wrs_enable=1", "--nvram", "yadns_enable_x=1"],
+    ),
+    # AiProtection home cards: legacy 34x34 PNG heroes, modern router/shield
+    # masks on the accent fill.  Both cards are visible on rt-be82u because
+    # dpi_mals/dpi_vp are enabled in the profile.
+    scenario(
+        "modern-aiprotection-home", "modern", "rt-be82u", MODERN,
+        [page("/AiProtection_HomeProtection.asp", AIPROTECTION_SELECTORS)],
+        args=["--nvram", "wrs_enable=1"],
+    ),
+    scenario(
+        "legacy-admin", "legacy", "rt-be82u", LEGACY,
+        [
+            page("/index.asp"),
+            page("/APP_Installation.asp"),
+            page("/Advanced_System_Content.asp"),
+            page("/Advanced_VPNStatus.asp"),
+            page("/Main_IPV6Status_Content.asp"),
+            page("/Advanced_IPv6_Content.asp"),
+            page("/Main_Login.asp", LOGIN_SELECTORS, banner=False),
+        ],
+    ),
+    scenario(
+        "legacy-regressions", "legacy", "rt-be82u", LEGACY,
+        [
+            page("/ParentalControl.asp"),
+            page("/AiProtection_WebProtector.asp"),
+            page("/YandexDNS.asp"),
+        ],
+        args=[
+            "--nvram", "MULTIFILTER_ALL=1",
+            "--nvram", "MULTIFILTER_ENABLE=1",
+            "--nvram", "MULTIFILTER_MAC=AA:BB:CC:DD:EE:01",
+            "--nvram", "MULTIFILTER_DEVICENAME=Test-Laptop",
+            "--nvram", "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>",
+            "--nvram", "wrs_enable=1",
+            "--nvram", "yadns_enable_x=1",
+        ],
+    ),
+    # The ROG builds keep the branded legacy header; its absolute-positioned
+    # navigation is a pre-existing layout, so only the standard rt-be82u pages
+    # assert banner child overlap.  The ROG login overlay does not set
+    # data-webui-theme and logs one preview-only chdom.json error.
+    scenario(
+        "branded-rog", "branded", "gt-be98-rog", MODERN,
+        [
+            page("/index.asp", theme=LEGACY),
+            page("/Advanced_System_Content.asp", theme=LEGACY),
+            page(
+                "/Main_Login.asp",
+                LOGIN_SELECTORS,
+                theme=ANY_THEME,
+                modern_links=0,
+                banner=False,
+                allow_errors=(r"chdom\.json",),
+            ),
+        ],
+        banner_overlap=False,
+    ),
+    # The same branded gate with modern-light stored must still render legacy
+    # login with no variant and zero modern stylesheets.
+    scenario(
+        "branded-rog-light", "branded", "gt-be98-rog", MODERN_LIGHT,
+        [
+            page(
+                "/Main_Login.asp",
+                LOGIN_SELECTORS,
+                theme=False,
+                modern_links=0,
+                banner=False,
+                allow_errors=(r"chdom\.json",),
+            ),
+        ],
+        banner_overlap=False,
+    ),
+]
+
+for feature in ("tuf", "TS_UI", "UI4", "business", "proart"):
+    for theme in (MODERN, MODERN_LIGHT):
+        suffix = "-light" if theme == MODERN_LIGHT else ""
+        SCENARIOS.append(
+            scenario(
+                "branded-feature-" + feature + suffix, "branded", "rt-be82u",
+                theme,
+                [page("/Main_Login.asp", LOGIN_SELECTORS, theme=LEGACY,
+                      banner=False)],
+                args=["--feature", feature + "=1"],
+            )
+        )
+
+for name, key, value in (
+    ("branded-cobrand", "CoBrand", "1"),
+    ("branded-gd", "territory_code", "GD/01"),
+):
+    for theme in (MODERN, MODERN_LIGHT):
+        suffix = "-light" if theme == MODERN_LIGHT else ""
+        SCENARIOS.append(
+            scenario(
+                name + suffix, "branded", "rt-be82u", theme,
+                [page("/Main_Login.asp", LOGIN_SELECTORS, theme=LEGACY,
+                      banner=False)],
+                args=["--nvram", key + "=" + value],
+            )
+        )
+
+
+def light_selector_spec(spec):
+    """Translate a dark modern selector expectation to the light palette."""
+    result = dict(spec)
+    if result.get("background_color") == ACCENT_BG:
+        result["background_color"] = LIGHT_ACCENT_STRONG
+    if result.get("background_color") == DARK_SURFACE:
+        result["background_color"] = LIGHT_SURFACE_ALT
+        result.pop("background_dark", None)
+        result["background_light"] = True
+    if result.get("color") == DARK_MUTED:
+        result["color"] = LIGHT_TEXT_MUTED
+    if result.get("selected_value") == MODERN:
+        result["selected_value"] = MODERN_LIGHT
+    return result
+
+
+def light_page_spec(page_spec, scenario_name):
+    """Clone one modern page for the light pass, keeping its scenario args."""
+    path = page_spec["path"]
+    base = (
+        LIGHT_LOGIN_SELECTORS
+        if path == "/Main_Login.asp"
+        else LIGHT_SHELL_SELECTORS
+    )
+    selectors = {name: dict(spec) for name, spec in base.items()}
+    for name, spec in page_spec["selectors"].items():
+        spec = light_selector_spec(spec)
+        if name in selectors:
+            selectors[name].update(spec)
+        else:
+            selectors[name] = spec
+    extras = dict(LIGHT_PAGE_EXTRA_SELECTORS.get(path, {}))
+    extras.update(
+        LIGHT_SCENARIO_PAGE_SELECTORS.get((scenario_name, path), {})
+    )
+    for name, spec in extras.items():
+        if name in selectors:
+            selectors[name].update(spec)
+        else:
+            selectors[name] = dict(spec)
+    return page(
+        path,
+        selectors,
+        theme=page_spec["theme"],
+        modern_links=page_spec["modern_links"],
+        banner=page_spec["banner"],
+        allow_errors=page_spec["allow_errors"],
+    )
+
+
+def light_scenario(spec):
+    """Clone a modern scenario with the light theme value and selectors."""
+    pages = [light_page_spec(item, spec["name"]) for item in spec["pages"]]
+    evals = list(spec["evals"])
+    if pages and all(item["path"] == "/Main_Login.asp" for item in pages):
+        evals.append(LIGHT_CAPTCHA_EVAL)
+    baseline = spec.get("navigation_baseline")
+    if baseline:
+        baseline += "-light"
+    return scenario(
+        spec["name"] + "-light",
+        "light",
+        spec["profile"],
+        MODERN_LIGHT,
+        pages,
+        args=list(spec["args"]),
+        banner_overlap=spec["banner_overlap"],
+        window_size=spec["window_size"],
+        styles=list(spec["styles"]),
+        evals=evals,
+        navigation_baseline=baseline,
+        allow_out_of_bounds=tuple(spec["allow_out_of_bounds"]),
+    )
+
+
+# Every modern scenario gets a light twin, not a hand-picked subset.
+for modern_spec in [item for item in SCENARIOS if item["kind"] == "modern"]:
+    SCENARIOS.append(light_scenario(modern_spec))
+
+
+def find_chrome():
+    for candidate in (
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+    ):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    return None
+
+
+def default_modern_links(expected_theme, path, theme_arg):
+    if expected_theme != MODERN:
+        return 0
+    if theme_arg == MODERN_LIGHT:
+        return 2 if path == "/Main_Login.asp" else 4
+    return 1 if path == "/Main_Login.asp" else 3
+
+
+def add_failure(failures, where, message):
+    failures.append(f"{where}: {message}")
+
+
+def parse_css_rgb(value):
+    match = re.fullmatch(
+        r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"
+        r"(?:\s*,\s*([0-9.]+))?\s*\)",
+        value or "",
+    )
+    if match is None:
+        raise ValueError(f"not an rgb() colour: {value!r}")
+    channels = [int(channel) for channel in match.groups()[:3]]
+    alpha = float(match.group(4)) if match.group(4) is not None else 1.0
+    return channels, alpha
+
+
+def relative_luminance(channels):
+    linear = []
+    for channel in channels:
+        value = channel / 255.0
+        linear.append(
+            value / 12.92
+            if value <= 0.04045
+            else ((value + 0.055) / 1.055) ** 2.4
+        )
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast_ratio(foreground, background):
+    fg, fg_alpha = parse_css_rgb(foreground)
+    bg, bg_alpha = parse_css_rgb(background)
+    if fg_alpha != 1 or bg_alpha != 1:
+        raise ValueError("contrast requires opaque colours")
+    light = max(relative_luminance(fg), relative_luminance(bg))
+    dark = min(relative_luminance(fg), relative_luminance(bg))
+    return (light + 0.05) / (dark + 0.05)
+
+
+def check_selector(failures, where, name, report, spec, banner_bottom=None):
+    if not isinstance(report, dict):
+        add_failure(failures, where, f"selector {name!r} has no report")
+        return
+    if report.get("error"):
+        add_failure(failures, where, f"selector {name!r} errored: {report['error']}")
+        return
+
+    count = report.get("count")
+    visible = report.get("visibleCount")
+    if "count" in spec and count != spec["count"]:
+        add_failure(failures, where, f"{name!r} count {count} != {spec['count']}")
+    if "min_count" in spec and (count or 0) < spec["min_count"]:
+        add_failure(
+            failures, where,
+            f"{name!r} count {count} < {spec['min_count']}",
+        )
+    if spec.get("visible") is True and (visible or 0) < 1:
+        add_failure(failures, where, f"{name!r} is not visible")
+    if spec.get("visible") is False and (visible or 0) != 0:
+        add_failure(
+            failures, where,
+            f"{name!r} visibleCount {visible}, expected 0",
+        )
+    if "min_visible" in spec and (visible or 0) < spec["min_visible"]:
+        add_failure(
+            failures, where,
+            f"{name!r} visibleCount {visible} < {spec['min_visible']}",
+        )
+    if "display" in spec and report.get("display") != spec["display"]:
+        add_failure(
+            failures, where,
+            f"{name!r} display {report.get('display')!r} != {spec['display']!r}",
+        )
+    if "max_top" in spec:
+        top = (report.get("rect") or {}).get("top")
+        if not isinstance(top, (int, float)) or top > spec["max_top"]:
+            add_failure(
+                failures, where,
+                f"{name!r} top {top!r} > {spec['max_top']!r}",
+            )
+    if spec.get("below_banner"):
+        bottom = (report.get("rect") or {}).get("bottom")
+        if not isinstance(banner_bottom, (int, float)):
+            add_failure(
+                failures, where,
+                f"{name!r} cannot be checked below the banner: no banner rect",
+            )
+        elif not isinstance(bottom, (int, float)) or bottom <= banner_bottom + 1:
+            add_failure(
+                failures, where,
+                f"{name!r} bottom {bottom!r} is not below the banner "
+                f"bottom {banner_bottom!r}",
+            )
+    if "text_contains" in spec:
+        text = report.get("innerText") or ""
+        if spec["text_contains"] not in text:
+            add_failure(
+                failures, where,
+                f"{name!r} text does not contain {spec['text_contains']!r}",
+            )
+    if "background_contains" in spec:
+        value = report.get("backgroundImage") or ""
+        if spec["background_contains"] not in value:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundImage does not contain "
+                f"{spec['background_contains']!r} (got {value!r})",
+            )
+    if "background_image" in spec:
+        value = report.get("backgroundImage")
+        if value != spec["background_image"]:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundImage {value!r} != "
+                f"{spec['background_image']!r}",
+            )
+    if "mask_contains" in spec:
+        value = report.get("maskImage") or ""
+        if spec["mask_contains"] not in value or value == "none":
+            add_failure(
+                failures, where,
+                f"{name!r} maskImage does not contain {spec['mask_contains']!r} "
+                f"(got {value!r})",
+            )
+    if "content_present" in spec:
+        value = report.get("content")
+        if value in (None, "none"):
+            add_failure(failures, where, f"{name!r} has no generated content")
+    if "background_color" in spec:
+        value = report.get("backgroundColor")
+        if value != spec["background_color"]:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor {value!r} != "
+                f"{spec['background_color']!r}",
+            )
+    if "background_color_not" in spec:
+        excluded = spec["background_color_not"]
+        if isinstance(excluded, str):
+            excluded = (excluded,)
+        value = report.get("backgroundColor")
+        if value in excluded:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor is the excluded value {value!r}",
+            )
+    if spec.get("background_dark"):
+        value = report.get("backgroundColor") or ""
+        match = re.fullmatch(
+            r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)"
+            r"(?:\s*,\s*([0-9.]+))?\s*\)",
+            value,
+        )
+        if match is None:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor {value!r} is not an rgb() colour",
+            )
+        else:
+            alpha = float(match.group(4)) if match.group(4) is not None else 1.0
+            red, green, blue = (int(channel) for channel in match.groups()[:3])
+            if alpha <= 0:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is fully transparent",
+                )
+            elif (red + green + blue) / 3 >= 64:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is not a dark surface",
+                )
+    if spec.get("background_light"):
+        value = report.get("backgroundColor") or ""
+        try:
+            channels, alpha = parse_css_rgb(value)
+        except ValueError:
+            add_failure(
+                failures, where,
+                f"{name!r} backgroundColor {value!r} is not an rgb() colour",
+            )
+        else:
+            if alpha <= 0:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is fully transparent",
+                )
+            elif sum(channels) / 3 < 192:
+                add_failure(
+                    failures, where,
+                    f"{name!r} backgroundColor {value!r} is not a light surface",
+                )
+    if "min_contrast" in spec:
+        try:
+            ratio = contrast_ratio(
+                report.get("color") or "",
+                spec.get("contrast_background")
+                or report.get("backgroundColor")
+                or "",
+            )
+        except ValueError as error:
+            add_failure(
+                failures, where,
+                f"{name!r} contrast cannot be computed: {error}",
+            )
+        else:
+            if ratio < spec["min_contrast"]:
+                add_failure(
+                    failures, where,
+                    f"{name!r} contrast {ratio:.2f}:1 < "
+                    f"{spec['min_contrast']}:1",
+                )
+    if "color" in spec and report.get("color") != spec["color"]:
+        add_failure(
+            failures, where,
+            f"{name!r} color {report.get('color')!r} != {spec['color']!r}",
+        )
+    if "color_not" in spec and report.get("color") == spec["color_not"]:
+        add_failure(
+            failures, where,
+            f"{name!r} color {report.get('color')!r} is the excluded value",
+        )
+    if "selected_value" in spec:
+        value = report.get("selectedValue")
+        if value != spec["selected_value"]:
+            add_failure(
+                failures, where,
+                f"{name!r} selectedValue {value!r} != "
+                f"{spec['selected_value']!r}",
+            )
+
+
+def check_page(failures, scenario_spec, page_spec, report):
+    where = f"{scenario_spec['name']} {page_spec['path']}"
+    if not isinstance(report, dict):
+        add_failure(failures, where, "missing probe report")
+        return
+    if report.get("error"):
+        add_failure(failures, where, f"probe error: {report['error']}")
+        return
+
+    schema_errors = []
+    if "overflow" not in report or not isinstance(report["overflow"], bool):
+        schema_errors.append("overflow must be a boolean")
+    if ("brokenImages" not in report
+            or not isinstance(report["brokenImages"], list)
+            or not all(isinstance(item, dict) for item in report["brokenImages"])):
+        schema_errors.append("brokenImages must be a list of objects")
+    if ("errors" not in report
+            or not isinstance(report["errors"], list)
+            or not all(isinstance(item, dict) for item in report["errors"])):
+        schema_errors.append("errors must be a list of objects")
+    if ("evals" not in report
+            or not isinstance(report["evals"], list)
+            or not all(isinstance(item, dict) for item in report["evals"])):
+        schema_errors.append("evals must be a list of objects")
+    if "variant" not in report:
+        schema_errors.append("variant must be present (null for legacy)")
+    if schema_errors:
+        add_failure(
+            failures, where,
+            "malformed probe report: " + "; ".join(schema_errors),
+        )
+        return
+
+    actual_theme = report.get("theme")
+    actual_variant = report.get("variant")
+    expected_theme = None
+    if page_spec["theme"] == ANY_THEME:
+        expected_theme = ANY_THEME
+    elif page_spec["theme"] is False:
+        if actual_theme is not None:
+            add_failure(
+                failures, where,
+                f"theme attribute {actual_theme!r}, expected none",
+            )
+    else:
+        expected_theme = page_spec["theme"]
+        if expected_theme is None:
+            expected_theme = scenario_spec["dom_theme"]
+        if actual_theme != expected_theme:
+            add_failure(
+                failures, where,
+                f"theme {actual_theme!r} != {expected_theme!r}",
+            )
+
+    if expected_theme == ANY_THEME:
+        pass
+    elif expected_theme == MODERN:
+        expected_variant = (
+            "light" if scenario_spec["theme_arg"] == MODERN_LIGHT else "dark"
+        )
+        if actual_variant != expected_variant:
+            add_failure(
+                failures, where,
+                f"variant {actual_variant!r} != {expected_variant!r}",
+            )
+    elif actual_variant is not None:
+        add_failure(
+            failures, where,
+            f"variant attribute {actual_variant!r}, expected none",
+        )
+
+    expected_links = page_spec["modern_links"]
+    if expected_links is None:
+        if page_spec["theme"] == ANY_THEME:
+            add_failure(
+                failures, where,
+                "ANY_THEME page must set modern_links explicitly; "
+                "the implicit 0 fallback is not allowed",
+            )
+        else:
+            expected_links = default_modern_links(
+                expected_theme, page_spec["path"], scenario_spec["theme_arg"]
+            )
+    if expected_links is not None and report.get("modernLinks") != expected_links:
+        add_failure(
+            failures, where,
+            f"modernLinks {report.get('modernLinks')} != {expected_links}",
+        )
+
+    if report["overflow"]:
+        add_failure(
+            failures, where,
+            "horizontal overflow "
+            f"(scrollWidth {report.get('scrollWidth')} > "
+            f"clientWidth {report.get('clientWidth')})",
+        )
+
+    broken = report["brokenImages"]
+    if broken:
+        sources = ", ".join(item.get("src", "?") for item in broken)
+        add_failure(failures, where, f"broken visible images: {sources}")
+
+    allowed = page_spec.get("allow_errors") or ()
+    for error in report["errors"]:
+        message = error.get("message", "")
+        if any(re.search(pattern, message) for pattern in allowed):
+            continue
+        add_failure(
+            failures, where,
+            f"uncaught {error.get('type', 'error')}: {message}",
+        )
+
+    expected_evals = scenario_spec.get("evals") or []
+    expected_by_expression = {
+        expression: expected for expression, expected in expected_evals
+    }
+    actual_items = report["evals"]
+    actual_expressions = [item.get("expression") for item in actual_items]
+    if len(actual_expressions) != len(set(actual_expressions)):
+        add_failure(
+            failures, where,
+            "duplicate eval result(s): " + ", ".join(
+                expression
+                for expression in actual_expressions
+                if actual_expressions.count(expression) > 1
+            ),
+        )
+    for expression in actual_expressions:
+        if expression not in expected_by_expression:
+            add_failure(
+                failures, where,
+                f"unexpected eval result for {expression!r}",
+            )
+    for expression, expected in expected_evals:
+        item = next(
+            (
+                entry for entry in actual_items
+                if entry.get("expression") == expression
+            ),
+            None,
+        )
+        if item is None:
+            add_failure(
+                failures, where,
+                f"eval result for {expression!r} is missing",
+            )
+        elif item.get("error"):
+            add_failure(
+                failures, where,
+                f"eval {expression!r} errored: {item['error']}",
+            )
+        elif item.get("value") != expected:
+            add_failure(
+                failures, where,
+                f"eval {expression!r} is {item.get('value')!r}, "
+                f"expected {expected!r}",
+            )
+
+    banner_expected = page_spec["banner"]
+    if banner_expected is None:
+        banner_expected = page_spec["path"] != "/Main_Login.asp"
+    banner = report.get("banner") or {}
+    if banner_expected:
+        if not banner.get("present"):
+            add_failure(failures, where, "banner .banner1 is missing")
+        else:
+            out_of_bounds = [
+                label
+                for label in banner.get("outOfBounds") or []
+                if label not in (scenario_spec.get("allow_out_of_bounds") or ())
+            ]
+            if out_of_bounds:
+                add_failure(
+                    failures, where,
+                    "banner children out of bounds: "
+                    + ", ".join(out_of_bounds),
+                )
+            if scenario_spec["banner_overlap"] and banner.get("overlaps"):
+                pairs = ", ".join(
+                    "/".join(pair) for pair in banner.get("overlaps") or []
+                )
+                add_failure(failures, where, f"banner child overlap: {pairs}")
+
+    selectors = report.get("selectors") or {}
+    banner_rect = banner.get("rect") or {}
+    for name, spec in page_spec["selectors"].items():
+        check_selector(
+            failures,
+            where,
+            name,
+            selectors.get(name),
+            spec,
+            banner_bottom=banner_rect.get("bottom"),
+        )
+
+
+def run_scenario(scenario_spec):
+    selectors = []
+    for page_spec in scenario_spec["pages"]:
+        for name in page_spec["selectors"]:
+            if name not in selectors:
+                selectors.append(name)
+
+    command = [
+        sys.executable,
+        str(PREVIEW),
+        "--profile", scenario_spec["profile"],
+        "--theme", scenario_spec["theme_arg"],
+        "--window-size", scenario_spec.get("window_size", "1280,900"),
+    ]
+    command.extend(scenario_spec["args"])
+    for name in selectors:
+        command.extend(["--selector", name])
+    for style in scenario_spec.get("styles") or []:
+        command.extend(["--style", style])
+    for expression, _expected in scenario_spec.get("evals") or []:
+        command.extend(["--eval", expression])
+    command.append("--probe")
+    command.extend(page_spec["path"] for page_spec in scenario_spec["pages"])
+
+    try:
+        proc = subprocess.run(
+            command,
+            cwd=str(ROOT),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=900,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        return False, [], f"could not run preview.py: {error}"
+
+    reports = {}
+    skip = False
+    noise = []
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("SKIP probe:"):
+            skip = True
+            continue
+        if line.startswith("{"):
+            try:
+                payload = json.loads(line)
+            except ValueError:
+                noise.append(line)
+                continue
+            path = payload.get("page")
+            if path in reports:
+                noise.append("duplicate report for " + str(path))
+            else:
+                reports[path] = payload
+            continue
+        noise.append(line)
+
+    if skip and not reports:
+        return True, [], "skip"
+    if noise:
+        return False, reports, "unexpected preview output: " + "; ".join(noise[:3])
+    if proc.returncode != 0:
+        detail = (proc.stderr or "").strip().splitlines()
+        return False, reports, (
+            f"preview.py exited {proc.returncode}"
+            + (": " + detail[-1] if detail else "")
+        )
+    return True, reports, None
+
+
+def self_check_helpers():
+    """Fast checks for the preview helper rules, independent of page probes."""
+    problems = []
+
+    def fake_report(color, text="rgb(0, 0, 0)"):
+        return {
+            "count": 1,
+            "visibleCount": 1,
+            "rect": {"top": 0, "bottom": 1},
+            "backgroundColor": color,
+            "color": text,
+        }
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_dark", fake_report("rgba(0, 0, 0, 0)"),
+        selector(background_dark=True),
+    )
+    if not failures:
+        problems.append(
+            "background_dark accepted fully transparent rgba(0, 0, 0, 0)"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_dark", fake_report(DARK_SURFACE),
+        selector(background_dark=True),
+    )
+    if failures:
+        problems.append(
+            f"background_dark rejected {DARK_SURFACE}: {failures[0]}"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_dark", fake_report("rgb(204, 204, 204)"),
+        selector(background_dark=True),
+    )
+    if not failures:
+        problems.append("background_dark accepted the legacy light grey")
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_light",
+        fake_report(LIGHT_SURFACE_ALT),
+        selector(background_light=True),
+    )
+    if failures:
+        problems.append(
+            f"background_light rejected {LIGHT_SURFACE_ALT}: {failures[0]}"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "background_light", fake_report(DARK_SURFACE),
+        selector(background_light=True),
+    )
+    if not failures:
+        problems.append(f"background_light accepted {DARK_SURFACE}")
+
+    failures = []
+    check_selector(
+        failures, "self-check", "min_contrast",
+        fake_report("rgb(255, 255, 255)", "rgb(0, 0, 0)"),
+        selector(min_contrast=4.5),
+    )
+    if failures:
+        problems.append(
+            f"min_contrast rejected black on white: {failures[0]}"
+        )
+
+    failures = []
+    check_selector(
+        failures, "self-check", "min_contrast",
+        fake_report("rgb(255, 255, 255)", "rgb(255, 255, 255)"),
+        selector(min_contrast=4.5),
+    )
+    if not failures:
+        problems.append("min_contrast accepted white on white")
+
+    guard_cases = (
+        (
+            "--style without --probe/--shot",
+            ["--style", "body{}", "--audit"],
+            "--style requires --probe or --shot",
+        ),
+        (
+            "--eval with --audit",
+            ["--eval", "1+1", "--audit"],
+            "--eval requires --probe",
+        ),
+        (
+            "--eval with --audit --probe",
+            ["--eval", "1+1", "--audit", "--probe", "/index.asp"],
+            "--eval requires --probe",
+        ),
+    )
+    for label, arguments, message in guard_cases:
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(PREVIEW)] + arguments,
+                cwd=str(ROOT),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            problems.append(f"could not run the {label} self-check: {error}")
+            continue
+        output = (proc.stdout or "") + (proc.stderr or "")
+        if proc.returncode != 2 or message not in output:
+            problems.append(
+                f"preview.py {label} did not exit 2 with {message!r} "
+                f"(rc={proc.returncode})"
+            )
+
+    return problems
+
+
+def main():
+    if not PREVIEW.is_file():
+        print(f"FAIL preview: missing {PREVIEW}")
+        return 1
+
+    self_check_problems = self_check_helpers()
+    if self_check_problems:
+        for problem in self_check_problems:
+            print(f"FAIL preview: self-check: {problem}")
+        return 1
+
+    if not find_chrome():
+        print("SKIP preview: no headless Chrome")
+        return 0
+
+    failures = []
+    counts = {"modern": 0, "light": 0, "legacy": 0, "branded": 0}
+    pages_checked = 0
+    navigation_tops = {}
+
+    for scenario_spec in SCENARIOS:
+        ok, reports, error = run_scenario(scenario_spec)
+        if error == "skip":
+            print("SKIP preview: no headless Chrome")
+            return 0
+        if error:
+            add_failure(failures, scenario_spec["name"], error)
+        if not ok and not reports:
+            continue
+
+        for page_spec in scenario_spec["pages"]:
+            pages_checked += 1
+            counts[scenario_spec["kind"]] += 1
+            check_page(
+                failures,
+                scenario_spec,
+                page_spec,
+                reports.get(page_spec["path"]),
+            )
+        extra = sorted(set(reports) - {
+            page_spec["path"] for page_spec in scenario_spec["pages"]
+        })
+        if extra:
+            add_failure(
+                failures, scenario_spec["name"],
+                "unexpected page report(s): " + ", ".join(extra),
+            )
+
+        for page_spec in scenario_spec["pages"]:
+            report = reports.get(page_spec["path"]) or {}
+            navigation = (report.get("selectors") or {}).get("ul.navigation")
+            if isinstance(navigation, dict):
+                top = (navigation.get("rect") or {}).get("top")
+                if isinstance(top, (int, float)):
+                    navigation_tops[scenario_spec["name"]] = top
+
+        baseline = scenario_spec.get("navigation_baseline")
+        if baseline:
+            where = f"{scenario_spec['name']} navigation"
+            baseline_top = navigation_tops.get(baseline)
+            open_top = navigation_tops.get(scenario_spec["name"])
+            if not isinstance(baseline_top, (int, float)):
+                add_failure(
+                    failures, where,
+                    f"baseline scenario {baseline!r} reported no navigation top",
+                )
+            elif not isinstance(open_top, (int, float)):
+                add_failure(
+                    failures, where,
+                    "open-language-menu pass reported no navigation top",
+                )
+            elif abs(open_top - baseline_top) > 1:
+                add_failure(
+                    failures, where,
+                    f"top moved from {baseline_top!r} to {open_top!r} "
+                    "when the language menu opened",
+                )
+
+    if failures:
+        for failure in failures:
+            print(f"FAIL preview: {failure}")
+        print(
+            f"FAIL preview: {len(failures)} failure(s) across "
+            f"{pages_checked} real pages"
+        )
+        return 1
+
+    print(
+        f"PASS preview: {pages_checked} real pages in {len(SCENARIOS)} "
+        f"scenarios (modern {counts['modern']}, light {counts['light']}, "
+        f"legacy {counts['legacy']}, "
+        f"branded {counts['branded']}); theme/variant, CSS links, banner, "
+        "overflow, images, selectors, eval results and console clean"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
