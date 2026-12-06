@@ -1274,6 +1274,20 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .bottom_help_FAQ_icon:ac
 	background-image: none;
 }
 
+/* White-on-white AiMesh tabs and YandexDNS logo. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .aimesh_tab {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .aimesh_tab > span.clicked:before {
+	border-bottom-color: var(--wm-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #yadns_desc img {
+	filter: brightness(0);
+	opacity: .8;
+}
+
 @media screen and (max-width: 1024px) {
 	html[data-webui-theme="modern"][data-webui-skin="wrt6"] .menu {
 		min-height: 40px;
