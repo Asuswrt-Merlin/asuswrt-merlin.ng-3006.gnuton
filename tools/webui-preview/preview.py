@@ -46,11 +46,12 @@ ARTIFACTS = Path(__file__).with_name(".artifacts")
 
 COOKIE_PROFILE = "preview_profile"
 COOKIE_THEME = "preview_theme"
-THEMES = ("legacy", "modern", "modern-light")
+THEMES = ("legacy", "modern", "modern-light", "wrt6")
 THEME_LABELS = {
     "legacy": "Legacy",
     "modern": "Modern (dark)",
     "modern-light": "Modern (light)",
+    "wrt6": "Asuswrt 6",
 }
 
 # Files the build removes from the installed www tree.  Do not serve them.
@@ -1703,6 +1704,11 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 			result.content = null;
 			result.maskImage = null;
 			result.zIndex = null;
+			result.borderRadius = null;
+			result.borderColor = null;
+			result.fontSize = null;
+			result.fontFamily = null;
+			result.boxShadow = null;
 			return result;
 		}
 		var element = elements[0];
@@ -1716,6 +1722,11 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 		result.color = style.color;
 		result.backgroundImage = style.backgroundImage;
 		result.maskImage = style.maskImage || style.webkitMaskImage || "none";
+		result.borderRadius = style.borderRadius;
+		result.borderColor = style.borderColor;
+		result.fontSize = style.fontSize;
+		result.fontFamily = style.fontFamily;
+		result.boxShadow = style.boxShadow;
 		result.innerText = text.length > 2000 ? text.slice(0, 2000) : text;
 		result.innerTextTruncated = text.length > 2000;
 		var tag = element.tagName ? element.tagName.toLowerCase() : "";
@@ -1754,6 +1765,7 @@ PROBE_REPORTER_TEMPLATE = r"""<script>
 			title: document.title,
 			theme: root.getAttribute("data-webui-theme"),
 			variant: root.getAttribute("data-webui-variant"),
+			skin: root.getAttribute("data-webui-skin"),
 			modernLinks: document.querySelectorAll('link[href*="/css/webui-modern/"]').length,
 			scrollWidth: root.scrollWidth,
 			clientWidth: root.clientWidth,
@@ -1873,7 +1885,8 @@ CLIENT_JS = r"""
 		var bits = ['Preview', state.model || state.profile];
 		if (state.ui && state.ui !== 'default') bits.push(state.ui.toUpperCase());
 		bits.push(state.theme === 'modern' ? 'Modern dark' :
-			state.theme === 'modern-light' ? 'Modern light' : 'Legacy');
+			state.theme === 'modern-light' ? 'Modern light' :
+			state.theme === 'wrt6' ? 'Asuswrt 6' : 'Legacy');
 		return bits.join(' \u00b7 ');
 	}
 

@@ -349,6 +349,7 @@ else if(isEva){
 /* nvram_match() writes only "1" or "" (never user data); String() keeps both expansions valid JS */
 var _webuiThemeRequestedModern = String(<% nvram_match("webui_theme_mode", "modern", "1"); %>) === "1";
 var _webuiThemeRequestedLight = String(<% nvram_match("webui_theme_mode", "modern-light", "1"); %>) === "1";
+var _webuiThemeRequestedWrt6 = String(<% nvram_match("webui_theme_mode", "wrt6", "1"); %>) === "1";
 /* WEBUI_THEME_START */
 var webuiTheme = (function(){
 	var supported = !isSupport("rog") && !isSupport("tuf") && !isSupport("TS_UI") &&
@@ -361,14 +362,23 @@ var webuiTheme = (function(){
 		supported = false;
 	}
 	var requestedMode = _webuiThemeRequestedModern ? "modern" :
-	                    _webuiThemeRequestedLight ? "modern-light" : null;
+	                    _webuiThemeRequestedLight ? "modern-light" :
+	                    _webuiThemeRequestedWrt6 ? "wrt6" : null;
 	var mode = (supported && requestedMode) ? "modern" : "legacy";
-	var variant = requestedMode === "modern-light" ? "light" : "dark";
+	var variant = requestedMode === "modern" ? "dark" : "light";
+	var skin = (mode === "modern" && requestedMode === "wrt6") ? "wrt6" : null;
 
 	document.documentElement.setAttribute("data-webui-theme", mode);
 
 	if(mode === "modern"){
 		document.documentElement.setAttribute("data-webui-variant", variant);
+		if(skin){
+			document.documentElement.setAttribute("data-webui-skin", skin);
+		}
+		try {
+			if(window.frameElement && window.frameElement.id === "statusframe")
+				document.documentElement.setAttribute("data-webui-embedded", "status");
+		} catch(e) {}
 		webuiThemeAddCss("/css/color-table.css");
 		webuiThemeAddCss("/css/webui-modern/webui-modern.css");
 		webuiThemeAddCss("/css/webui-modern/webui-modern-icons.css");
@@ -376,13 +386,17 @@ var webuiTheme = (function(){
 		if(variant === "light"){
 			webuiThemeAddCss("/css/webui-modern/webui-modern-light.css");
 		}
+		if(skin){
+			webuiThemeAddCss("/css/webui-modern/webui-modern-wrt6.css");
+		}
 	}
 
 	return {
 		mode: mode,
 		variant: variant,
+		skin: skin,
 		supported: supported,
-		requested: _webuiThemeRequestedModern || _webuiThemeRequestedLight,
+		requested: _webuiThemeRequestedModern || _webuiThemeRequestedLight || _webuiThemeRequestedWrt6,
 		requestedMode: requestedMode
 	};
 })();

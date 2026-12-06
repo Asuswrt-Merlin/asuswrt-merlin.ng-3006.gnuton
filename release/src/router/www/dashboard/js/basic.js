@@ -415,6 +415,9 @@ let theme = (function () {
         else
             return "dark";
     })();
+    let current_theme = (urlParameter.get("current_theme") || "").toLowerCase();
+    return array.indexOf(current_theme) !== -1 ? current_theme : default_theme;
+})();
 
 let asuswrtStyle = (function () {
     let asuswrtStyleStorage = '';

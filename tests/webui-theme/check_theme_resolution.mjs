@@ -23,8 +23,10 @@ const LOGIN_START = '/* WEBUI_THEME_LOGIN_START';
 const LOGIN_END = '/* WEBUI_THEME_LOGIN_END */';
 const LOGIN_CSS = '/css/webui-modern/webui-modern-login.css';
 const LOGIN_LIGHT_CSS = '/css/webui-modern/webui-modern-login-light.css';
+const LOGIN_WRT6_CSS = '/css/webui-modern/webui-modern-login-wrt6.css';
 const MODERN = 'modern';
 const MODERN_LIGHT = 'modern-light';
+const WRT6 = 'wrt6';
 const MODERN_HREFS = [
   '/css/color-table.css',
   '/css/webui-modern/webui-modern.css',
@@ -34,6 +36,10 @@ const MODERN_HREFS = [
 const MODERN_LIGHT_HREFS = [
   ...MODERN_HREFS,
   '/css/webui-modern/webui-modern-light.css',
+];
+const MODERN_WRT6_HREFS = [
+  ...MODERN_LIGHT_HREFS,
+  '/css/webui-modern/webui-modern-wrt6.css',
 ];
 const GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart', 'webWrapper', 'webWrapperThrow', 'gundam', 'kimetsu', 'eva'];
 const LOGIN_SUPPORT_GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart'];
@@ -114,6 +120,7 @@ function runBlock(block, config) {
   const sandbox = {
     _webuiThemeRequestedModern: config.requested === MODERN,
     _webuiThemeRequestedLight: config.requested === MODERN_LIGHT,
+    _webuiThemeRequestedWrt6: config.requested === WRT6,
     isSupport(name) {
       return config.flags.includes(name) ? 1 : 0;
     },
@@ -190,6 +197,11 @@ function replaceLoginAspTags(block, config) {
     '<% nvram_match("webui_theme_mode","modern-light","1"); %>',
     config.requested === MODERN_LIGHT ? '"1"' : '""',
   );
+  rendered = replace(
+    rendered,
+    '<% nvram_match("webui_theme_mode","wrt6","1"); %>',
+    config.requested === WRT6 ? '"1"' : '""',
+  );
   for (const value of ['1', '2', '3']) {
     rendered = replace(
       rendered,
@@ -235,6 +247,9 @@ function runLoginBlock(block, config) {
     variantAttributes: attributes
       .filter(([name]) => name === 'data-webui-variant')
       .map(([, value]) => value),
+    skinAttributes: attributes
+      .filter(([name]) => name === 'data-webui-skin')
+      .map(([, value]) => value),
     hrefs: hrefsFromWrites(written),
   };
 }
@@ -262,7 +277,8 @@ function checkLoginCase(block, config) {
   }
 
   if (config.expected === 'modern') {
-    const expectedVariant = config.requested === MODERN_LIGHT ? 'light' : 'dark';
+    const expectedVariant = config.requested === MODERN ? 'dark' : 'light';
+    const expectedSkin = config.requested === WRT6 ? 'wrt6' : null;
     if (result.variantAttributes.length !== 1) {
       problems.push(
         `${config.name}: data-webui-variant was set ` +
@@ -275,8 +291,31 @@ function checkLoginCase(block, config) {
           `expected ${JSON.stringify(expectedVariant)}`,
       );
     }
-    const expectedHrefs =
-      expectedVariant === 'light' ? [LOGIN_CSS, LOGIN_LIGHT_CSS] : [LOGIN_CSS];
+    if (expectedSkin) {
+      if (result.skinAttributes.length !== 1) {
+        problems.push(
+          `${config.name}: data-webui-skin was set ` +
+            `${result.skinAttributes.length} times, expected once`,
+        );
+      } else if (result.skinAttributes[0] !== expectedSkin) {
+        problems.push(
+          `${config.name}: data-webui-skin=` +
+            `${JSON.stringify(result.skinAttributes[0])}, ` +
+            `expected ${JSON.stringify(expectedSkin)}`,
+        );
+      }
+    } else if (result.skinAttributes.length > 0) {
+      problems.push(
+        `${config.name}: non-wrt6 mode set data-webui-skin=` +
+          `${JSON.stringify(result.skinAttributes)}`,
+      );
+    }
+    let expectedHrefs = [LOGIN_CSS];
+    if (config.requested === MODERN_LIGHT) {
+      expectedHrefs = [LOGIN_CSS, LOGIN_LIGHT_CSS];
+    } else if (config.requested === WRT6) {
+      expectedHrefs = [LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS];
+    }
     if (!arraysEqual(result.hrefs, expectedHrefs)) {
       problems.push(
         `${config.name}: document.write hrefs ${JSON.stringify(result.hrefs)} ` +
@@ -288,6 +327,12 @@ function checkLoginCase(block, config) {
       problems.push(
         `${config.name}: legacy mode set data-webui-variant=` +
           `${JSON.stringify(result.variantAttributes)}`,
+      );
+    }
+    if (result.skinAttributes.length > 0) {
+      problems.push(
+        `${config.name}: legacy mode set data-webui-skin=` +
+          `${JSON.stringify(result.skinAttributes)}`,
       );
     }
     if (result.hrefs.length > 0) {
@@ -318,9 +363,14 @@ function loginCases() {
       name: 'modern-light: all support keys false, no CoBrand, non-GD territory',
       requested: MODERN_LIGHT,
     },
+    {
+      ...base,
+      name: 'wrt6: all support keys false, no CoBrand, non-GD territory',
+      requested: WRT6,
+    },
     { ...base, name: 'legacy requested', requested: 'legacy', expected: 'legacy' },
   ];
-  for (const mode of [MODERN, MODERN_LIGHT]) {
+  for (const mode of [MODERN, MODERN_LIGHT, WRT6]) {
     for (const gate of LOGIN_SUPPORT_GATES) {
       cases.push({
         ...base,
@@ -412,7 +462,7 @@ function runLoginMatrix(block) {
     ],
     [
       'force the dark variant',
-      (source) => source.replace('requestedLight ? "light" : "dark"', '"dark"'),
+      (source) => source.replace('requested ? "dark" : "light"', '"dark"'),
       'modern-light: all support keys false, no CoBrand, non-GD territory',
     ],
   ];
@@ -445,7 +495,7 @@ function runLoginMatrix(block) {
 function requestedMatches(value, requested) {
   return (
     typeof value === 'boolean' &&
-    value === (requested === MODERN || requested === MODERN_LIGHT)
+    value === (requested === MODERN || requested === MODERN_LIGHT || requested === WRT6)
   );
 }
 
@@ -454,11 +504,20 @@ function checkCase(block, config) {
     `${config.supported ? 'supported' : `unsupported(${config.gate})`} ` +
     `requested=${JSON.stringify(config.requested)} readyState=${config.readyState}`;
   const modernRequested =
-    config.requested === MODERN || config.requested === MODERN_LIGHT;
+    config.requested === MODERN ||
+    config.requested === MODERN_LIGHT ||
+    config.requested === WRT6;
   const expectedMode = config.supported && modernRequested ? MODERN : 'legacy';
-  const expectedVariant = config.requested === MODERN_LIGHT ? 'light' : 'dark';
+  const expectedVariant = config.requested === MODERN ? 'dark' : 'light';
+  const expectedSkin =
+    config.supported && config.requested === WRT6 ? 'wrt6' : null;
   const expectedRequestedMode = modernRequested ? config.requested : null;
-  const expectedHrefs = expectedVariant === 'light' ? MODERN_LIGHT_HREFS : MODERN_HREFS;
+  const expectedHrefs =
+    config.requested === WRT6
+      ? MODERN_WRT6_HREFS
+      : expectedVariant === 'light'
+        ? MODERN_LIGHT_HREFS
+        : MODERN_HREFS;
   const problems = [];
 
   let result;
@@ -473,7 +532,14 @@ function checkCase(block, config) {
   if (!theme || typeof theme !== 'object') {
     problems.push('window.webuiTheme is not an object');
   } else {
-    for (const key of ['mode', 'supported', 'requested', 'requestedMode', 'variant']) {
+    for (const key of [
+      'mode',
+      'supported',
+      'requested',
+      'requestedMode',
+      'variant',
+      'skin',
+    ]) {
       if (!(key in theme)) {
         problems.push(`window.webuiTheme.${key} is missing`);
       }
@@ -501,6 +567,12 @@ function checkCase(block, config) {
       problems.push(
         `window.webuiTheme.variant=${JSON.stringify(theme.variant)}, ` +
           `expected ${JSON.stringify(expectedVariant)}`,
+      );
+    }
+    if (theme.skin !== expectedSkin) {
+      problems.push(
+        `window.webuiTheme.skin=${JSON.stringify(theme.skin)}, ` +
+          `expected ${JSON.stringify(expectedSkin)}`,
       );
     }
   }
@@ -531,6 +603,26 @@ function checkCase(block, config) {
   } else if (variantAttributes.length > 0) {
     problems.push(
       `legacy mode set data-webui-variant=${JSON.stringify(variantAttributes)}`,
+    );
+  }
+
+  const skinAttributes = result.attributes
+    .filter(([name]) => name === 'data-webui-skin')
+    .map(([, value]) => value);
+  if (expectedSkin) {
+    if (skinAttributes.length !== 1) {
+      problems.push(
+        `data-webui-skin was set ${skinAttributes.length} times, expected once`,
+      );
+    } else if (skinAttributes[0] !== expectedSkin) {
+      problems.push(
+        `data-webui-skin=${JSON.stringify(skinAttributes[0])}, ` +
+          `expected ${JSON.stringify(expectedSkin)}`,
+      );
+    }
+  } else if (skinAttributes.length > 0) {
+    problems.push(
+      `non-wrt6 mode set data-webui-skin=${JSON.stringify(skinAttributes)}`,
     );
   }
 
@@ -593,18 +685,29 @@ function main() {
   cases.push(makeCase(null, MODERN, 'complete'));
   cases.push(makeCase(null, MODERN_LIGHT, 'loading'));
   cases.push(makeCase(null, MODERN_LIGHT, 'complete'));
+  cases.push(makeCase(null, WRT6, 'loading'));
+  cases.push(makeCase(null, WRT6, 'complete'));
   cases.push(makeCase(null, '', 'loading'));
   cases.push(makeCase(null, 'MODERN', 'loading'));
   cases.push(makeCase(null, 'bogus', 'complete'));
 
   // Branded / wrapper builds must always fall back to legacy, whatever is stored.
   for (const gate of GATES) {
-    for (const requested of ['legacy', MODERN, MODERN_LIGHT, '', 'MODERN', 'bogus']) {
+    for (const requested of [
+      'legacy',
+      MODERN,
+      MODERN_LIGHT,
+      WRT6,
+      '',
+      'MODERN',
+      'bogus',
+    ]) {
       cases.push(makeCase(gate, requested, 'loading'));
     }
   }
   cases.push(makeCase('rog', MODERN, 'complete'));
   cases.push(makeCase('rog', MODERN_LIGHT, 'complete'));
+  cases.push(makeCase('rog', WRT6, 'complete'));
 
   let passed = 0;
   for (const testCase of cases) {
@@ -646,12 +749,12 @@ function main() {
   }
 
   console.log(
-    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/invalid ` +
-      'requests, boolean requested + requestedMode, variant attribute, link order, ' +
+    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/wrt6/invalid ` +
+      'requests, boolean requested + requestedMode, variant + skin attributes, link order, ' +
       'document.write + head.appendChild paths, no ?v=, branded no variant); ' +
-      `${loginSummary.count} login cases (modern dark/light, legacy, six build ` +
+      `${loginSummary.count} login cases (modern dark/light, Asuswrt 6, legacy, six build ` +
       'gates, CoBrand 1/2/3, GD/01 and GD\'/01, webWrapper true/throw, two light ' +
-      'links, one dark link); ' +
+      'links, three Asuswrt 6 links, one dark link); ' +
       `${loginSummary.mutations} mutation self-tests`,
   );
 }

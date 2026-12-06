@@ -19,6 +19,7 @@ ASP = WWW / "Advanced_System_Content.asp"
 LOGIN = WWW / "Main_Login.asp"
 LOGIN_CSS = "/css/webui-modern/webui-modern-login.css"
 LOGIN_LIGHT_CSS = "/css/webui-modern/webui-modern-login-light.css"
+LOGIN_WRT6_CSS = "/css/webui-modern/webui-modern-login-wrt6.css"
 EN_DICT = WWW / "EN.dict"
 DOCS = ROOT / "docs/webui-theme-mode.md"
 README = ROOT / "README-merlin.txt"
@@ -26,6 +27,7 @@ DICT_KEYS = (
     "WebUI_theme_legacy",
     "WebUI_theme_modern",
     "WebUI_theme_modern_light",
+    "WebUI_theme_wrt6",
     "WebUI_theme_mode_desc",
 )
 DOC_TERMS = (
@@ -43,6 +45,7 @@ DOC_TERMS = (
     "No remote",
     "Admin-only",
     "color-table.css",
+    "Asuswrt 6",
 )
 DOC_SECTIONS = (
     "## Security",
@@ -54,6 +57,7 @@ README_TERMS = (
     "Web interface:",
     "Legacy/Modern",
     "Modern Light",
+    "Asuswrt 6",
     "Administration - System",
     "standard non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand)",
 )
@@ -130,13 +134,15 @@ def check_contract():
     #    that exist and load dark before light.
     login_css_count = 0
     login_light_count = 0
+    login_wrt6_count = 0
     if not LOGIN.is_file():
         problems.append(f"missing {rel(LOGIN)}")
     else:
         login_text = read_text(LOGIN)
         login_css_count = login_text.count(LOGIN_CSS)
         login_light_count = login_text.count(LOGIN_LIGHT_CSS)
-        for path in (LOGIN_CSS, LOGIN_LIGHT_CSS):
+        login_wrt6_count = login_text.count(LOGIN_WRT6_CSS)
+        for path in (LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS):
             if path not in login_text:
                 problems.append(
                     f"{rel(LOGIN)} does not reference {path} in its pre-auth gate"
@@ -150,15 +156,19 @@ def check_contract():
                 problems.append(
                     f"{rel(LOGIN)} must inject {path} with document.write()"
                 )
-        dark_pos = login_text.find(LOGIN_CSS)
-        light_pos = login_text.find(LOGIN_LIGHT_CSS)
-        if dark_pos >= 0 and light_pos >= 0 and dark_pos > light_pos:
+        positions = [
+            login_text.find(path)
+            for path in (LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS)
+        ]
+        if all(position >= 0 for position in positions) and positions != sorted(positions):
             problems.append(
-                f"{rel(LOGIN)} must reference {LOGIN_CSS} before {LOGIN_LIGHT_CSS}"
+                f"{rel(LOGIN)} must reference {LOGIN_CSS}, then "
+                f"{LOGIN_LIGHT_CSS}, then {LOGIN_WRT6_CSS}"
             )
         detail += (
-            f", login gate references {LOGIN_CSS} ({login_css_count}x) and "
-            f"{LOGIN_LIGHT_CSS} ({login_light_count}x)"
+            f", login gate references {LOGIN_CSS} ({login_css_count}x), "
+            f"{LOGIN_LIGHT_CSS} ({login_light_count}x) and "
+            f"{LOGIN_WRT6_CSS} ({login_wrt6_count}x)"
         )
 
     return problems, detail

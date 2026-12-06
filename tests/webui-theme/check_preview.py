@@ -23,6 +23,7 @@ PREVIEW = ROOT / "tools/webui-preview/preview.py"
 
 MODERN = "modern"
 MODERN_LIGHT = "modern-light"
+WRT6 = "wrt6"
 LEGACY = "legacy"
 ANY_THEME = "any"
 
@@ -36,6 +37,17 @@ LIGHT_ACCENT = "rgb(0, 96, 200)"
 LIGHT_ACCENT_STRONG = "rgb(0, 81, 168)"
 LIGHT_WARNING = "rgb(122, 91, 0)"
 DARK_MUTED = "rgb(179, 179, 179)"
+# Asuswrt 6 skin palette from webui-modern-wrt6.css.
+WRT6_BG = "rgb(245, 245, 245)"
+WRT6_SURFACE = "rgb(255, 255, 255)"
+WRT6_SURFACE_ALT = "rgb(245, 247, 250)"
+WRT6_TEXT = "rgb(26, 26, 26)"
+WRT6_TEXT_STRONG = "rgb(16, 24, 40)"
+WRT6_TEXT_MUTED = "rgb(92, 102, 112)"
+WRT6_TEXT_SUBTLE = "rgb(102, 112, 133)"
+WRT6_TEXT_BODY = "rgb(52, 64, 84)"
+WRT6_ACCENT = "rgb(0, 108, 225)"
+WRT6_BORDER = "rgb(228, 232, 239)"
 
 
 def selector(**spec):
@@ -714,11 +726,27 @@ SCENARIOS = [
         ],
         banner_overlap=False,
     ),
+    scenario(
+        "branded-rog-wrt6", "branded", "gt-be98-rog", WRT6,
+        [
+            page("/index.asp", theme=LEGACY),
+            page("/Advanced_System_Content.asp", theme=LEGACY),
+            page(
+                "/Main_Login.asp",
+                LOGIN_SELECTORS,
+                theme=False,
+                modern_links=0,
+                banner=False,
+                allow_errors=(r"chdom\.json",),
+            ),
+        ],
+        banner_overlap=False,
+    ),
 ]
 
 for feature in ("tuf", "TS_UI", "UI4", "business", "proart"):
-    for theme in (MODERN, MODERN_LIGHT):
-        suffix = "-light" if theme == MODERN_LIGHT else ""
+    for theme in (MODERN, MODERN_LIGHT, WRT6):
+        suffix = "-light" if theme == MODERN_LIGHT else "-wrt6" if theme == WRT6 else ""
         SCENARIOS.append(
             scenario(
                 "branded-feature-" + feature + suffix, "branded", "rt-be82u",
@@ -733,8 +761,8 @@ for name, key, value in (
     ("branded-cobrand", "CoBrand", "1"),
     ("branded-gd", "territory_code", "GD/01"),
 ):
-    for theme in (MODERN, MODERN_LIGHT):
-        suffix = "-light" if theme == MODERN_LIGHT else ""
+    for theme in (MODERN, MODERN_LIGHT, WRT6):
+        suffix = "-light" if theme == MODERN_LIGHT else "-wrt6" if theme == WRT6 else ""
         SCENARIOS.append(
             scenario(
                 name + suffix, "branded", "rt-be82u", theme,
@@ -820,6 +848,169 @@ def light_scenario(spec):
     )
 
 
+# Asuswrt 6 skin: the palette is checked statically by check_static.py, and
+# these real-page probes prove the same colours actually reach the DOM.
+WRT6_INDEX_SELECTORS = {
+    ".banner1": selector(
+        count=1,
+        visible=True,
+        background_color=WRT6_SURFACE,
+        border_radius="18px 18px 0px 0px",
+    ),
+    ".content > tbody > tr > td:nth-child(3)": selector(
+        count=1,
+        visible=True,
+        background_color=WRT6_BG,
+        border_radius="0px 18px 18px 0px",
+    ),
+    ".menuClicked": selector(
+        background_color=WRT6_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
+        min_contrast=4.5,
+    ),
+    ".menu_Split": selector(
+        color=WRT6_TEXT_SUBTLE,
+        min_contrast=4.5,
+        contrast_background=WRT6_SURFACE,
+    ),
+    ".button_gen": selector(
+        background_color=WRT6_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
+        min_contrast=4.5,
+    ),
+    ".radio_hint": selector(
+        background_color="rgb(255, 246, 232)",
+        color="rgb(138, 90, 0)",
+    ),
+    "#single_wan_status": selector(
+        background_color=WRT6_SURFACE,
+        border_radius="16px",
+    ),
+    ".statusTitle": selector(
+        background_color=WRT6_SURFACE,
+        color=WRT6_TEXT_STRONG,
+    ),
+    ".copyright": selector(
+        color=WRT6_TEXT_SUBTLE,
+        min_contrast=4.5,
+        contrast_background=WRT6_BG,
+    ),
+}
+
+WRT6_SYSTEM_SELECTORS = {
+    ".formfonttitle": selector(
+        color=WRT6_TEXT_STRONG,
+        font_size="20px",
+        font_family_contains="Roboto",
+    ),
+    ".FormTable": selector(
+        background_color=WRT6_SURFACE,
+        border_radius="12px",
+        font_family_contains="Roboto",
+    ),
+    "select[name=webui_theme_mode]": selector(
+        selected_value=WRT6,
+        background_color=WRT6_SURFACE,
+        border_radius="8px",
+    ),
+    ".button_gen": selector(
+        background_color=WRT6_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
+    ),
+    ".FormTable td span[style*='width: 250px']": selector(
+        color=WRT6_TEXT_BODY,
+        min_contrast=4.5,
+        contrast_background=WRT6_SURFACE,
+    ),
+}
+
+WRT6_LOGIN_SELECTORS = {
+    ".div_table.main_field_gap": selector(
+        background_color=WRT6_SURFACE,
+        border_radius="20px",
+    ),
+    "input.button": selector(
+        background_color=WRT6_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
+    ),
+    "input[name=login_passwd]": selector(
+        background_color="rgb(255, 255, 255)",
+        border_color="rgb(208, 213, 221)",
+        border_radius="10px",
+        font_family_contains="Roboto",
+    ),
+    ".title_name": selector(
+        color=WRT6_TEXT_STRONG,
+        font_family_contains="Roboto",
+    ),
+}
+
+SCENARIOS.append(
+    scenario(
+        "wrt6-admin",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page("/index.asp", WRT6_INDEX_SELECTORS),
+            page("/Advanced_System_Content.asp", WRT6_SYSTEM_SELECTORS),
+            page(
+                "/APP_Installation.asp",
+                {
+                    ".radio_hint": selector(
+                        background_color="rgb(255, 246, 232)",
+                        color="rgb(138, 90, 0)",
+                    ),
+                    ".app_table": selector(visible=True),
+                    "#app_table > table": selector(max_left=390),
+                },
+            ),
+            page(
+                "/ParentalControl.asp",
+                {
+                    ".radio_hint": selector(
+                        background_color="rgb(255, 246, 232)",
+                        color="rgb(138, 90, 0)",
+                    ),
+                },
+            ),
+            page("/Main_Login.asp", WRT6_LOGIN_SELECTORS, banner=False),
+        ],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-1024",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page("/index.asp", {".content": selector(visible=True)}),
+            page("/Advanced_System_Content.asp", {".FormTable": selector(visible=True)}),
+        ],
+        window_size="1024,900",
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-gt-be98",
+        "wrt6",
+        "gt-be98",
+        WRT6,
+        [
+            page("/index.asp", {".banner1": selector(visible=True)}),
+            page("/Advanced_System_Content.asp", {".FormTable": selector(visible=True)}),
+        ],
+        dom_theme=MODERN,
+    )
+)
+
 # Every modern scenario gets a light twin, not a hand-picked subset.
 for modern_spec in [item for item in SCENARIOS if item["kind"] == "modern"]:
     SCENARIOS.append(light_scenario(modern_spec))
@@ -841,6 +1032,8 @@ def find_chrome():
 def default_modern_links(expected_theme, path, theme_arg):
     if expected_theme != MODERN:
         return 0
+    if theme_arg == WRT6:
+        return 3 if path == "/Main_Login.asp" else 5
     if theme_arg == MODERN_LIGHT:
         return 2 if path == "/Main_Login.asp" else 4
     return 1 if path == "/Main_Login.asp" else 3
@@ -925,6 +1118,13 @@ def check_selector(failures, where, name, report, spec, banner_bottom=None):
             add_failure(
                 failures, where,
                 f"{name!r} top {top!r} > {spec['max_top']!r}",
+            )
+    if "max_left" in spec:
+        left = (report.get("rect") or {}).get("left")
+        if not isinstance(left, (int, float)) or left > spec["max_left"]:
+            add_failure(
+                failures, where,
+                f"{name!r} left {left!r} > {spec['max_left']!r}",
             )
     if spec.get("below_banner"):
         bottom = (report.get("rect") or {}).get("bottom")
@@ -1067,6 +1267,37 @@ def check_selector(failures, where, name, report, spec, banner_bottom=None):
             failures, where,
             f"{name!r} color {report.get('color')!r} is the excluded value",
         )
+    if "border_radius" in spec and report.get("borderRadius") != spec["border_radius"]:
+        add_failure(
+            failures, where,
+            f"{name!r} borderRadius {report.get('borderRadius')!r} != "
+            f"{spec['border_radius']!r}",
+        )
+    if "border_color" in spec and report.get("borderColor") != spec["border_color"]:
+        add_failure(
+            failures, where,
+            f"{name!r} borderColor {report.get('borderColor')!r} != "
+            f"{spec['border_color']!r}",
+        )
+    if "font_size" in spec and report.get("fontSize") != spec["font_size"]:
+        add_failure(
+            failures, where,
+            f"{name!r} fontSize {report.get('fontSize')!r} != "
+            f"{spec['font_size']!r}",
+        )
+    if "font_family_contains" in spec:
+        value = report.get("fontFamily") or ""
+        if spec["font_family_contains"].lower() not in value.lower():
+            add_failure(
+                failures, where,
+                f"{name!r} fontFamily {value!r} does not contain "
+                f"{spec['font_family_contains']!r}",
+            )
+    if "box_shadow_not" in spec and report.get("boxShadow") == spec["box_shadow_not"]:
+        add_failure(
+            failures, where,
+            f"{name!r} boxShadow is the excluded value",
+        )
     if "selected_value" in spec:
         value = report.get("selectedValue")
         if value != spec["selected_value"]:
@@ -1103,6 +1334,8 @@ def check_page(failures, scenario_spec, page_spec, report):
         schema_errors.append("evals must be a list of objects")
     if "variant" not in report:
         schema_errors.append("variant must be present (null for legacy)")
+    if "skin" not in report:
+        schema_errors.append("skin must be present (null unless Asuswrt 6)")
     if schema_errors:
         add_failure(
             failures, where,
@@ -1112,6 +1345,7 @@ def check_page(failures, scenario_spec, page_spec, report):
 
     actual_theme = report.get("theme")
     actual_variant = report.get("variant")
+    actual_skin = report.get("skin")
     expected_theme = None
     if page_spec["theme"] == ANY_THEME:
         expected_theme = ANY_THEME
@@ -1131,22 +1365,38 @@ def check_page(failures, scenario_spec, page_spec, report):
                 f"theme {actual_theme!r} != {expected_theme!r}",
             )
 
+    expected_skin = None
     if expected_theme == ANY_THEME:
         pass
     elif expected_theme == MODERN:
         expected_variant = (
-            "light" if scenario_spec["theme_arg"] == MODERN_LIGHT else "dark"
+            "dark"
+            if scenario_spec["theme_arg"] == MODERN
+            else "light"
         )
         if actual_variant != expected_variant:
             add_failure(
                 failures, where,
                 f"variant {actual_variant!r} != {expected_variant!r}",
             )
-    elif actual_variant is not None:
-        add_failure(
-            failures, where,
-            f"variant attribute {actual_variant!r}, expected none",
-        )
+        if scenario_spec["theme_arg"] == WRT6:
+            expected_skin = WRT6
+        if actual_skin != expected_skin:
+            add_failure(
+                failures, where,
+                f"skin {actual_skin!r} != {expected_skin!r}",
+            )
+    else:
+        if actual_variant is not None:
+            add_failure(
+                failures, where,
+                f"variant attribute {actual_variant!r}, expected none",
+            )
+        if actual_skin is not None:
+            add_failure(
+                failures, where,
+                f"skin attribute {actual_skin!r}, expected none",
+            )
 
     expected_links = page_spec["modern_links"]
     if expected_links is None:
@@ -1482,7 +1732,7 @@ def main():
         return 0
 
     failures = []
-    counts = {"modern": 0, "light": 0, "legacy": 0, "branded": 0}
+    counts = {"modern": 0, "light": 0, "wrt6": 0, "legacy": 0, "branded": 0}
     pages_checked = 0
     navigation_tops = {}
 
@@ -1556,8 +1806,8 @@ def main():
     print(
         f"PASS preview: {pages_checked} real pages in {len(SCENARIOS)} "
         f"scenarios (modern {counts['modern']}, light {counts['light']}, "
-        f"legacy {counts['legacy']}, "
-        f"branded {counts['branded']}); theme/variant, CSS links, banner, "
+        f"wrt6 {counts['wrt6']}, legacy {counts['legacy']}, "
+        f"branded {counts['branded']}); theme/variant/skin, CSS links, banner, "
         "overflow, images, selectors, eval results and console clean"
     )
     return 0

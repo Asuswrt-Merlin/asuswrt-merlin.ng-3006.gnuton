@@ -12,9 +12,9 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-VALID_CHECKS=(static nvram asp dict dict-static dict-pipeline state matrix css tokens icons contract docs visual preview)
+VALID_CHECKS=(static nvram asp dict dict-static dict-pipeline state matrix css tokens skin icons contract docs visual preview)
 DEFAULT_CHECKS=(static dict matrix contract docs visual)
-STATIC_CHECKS=(nvram asp state css tokens icons dict-static)
+STATIC_CHECKS=(nvram asp state css tokens skin icons dict-static)
 
 usage() {
 	cat <<EOF
@@ -29,6 +29,7 @@ Check names:
   state          state.js markers, prelude and injected CSS paths
   css            css/webui-modern/*.css layer (scoping, urls, size)
   tokens         CSS custom properties and font families
+  skin           Asuswrt 6 palette alignment and WCAG contrast
   icons          images/webui-modern/icons/*.svg pack
   dict           dict-static + dict-pipeline
   dict-static    static *.dict scan (25 files, 4 keys, no duplicates)
@@ -43,7 +44,7 @@ Check names:
 --only may be repeated and accepts comma-separated lists, e.g.:
   $0 --only matrix
   $0 --only asp,dict
-  $0 --only css --only tokens
+  $0 --only css --only tokens --only skin
   $0 --only visual
   $0 --only preview
 

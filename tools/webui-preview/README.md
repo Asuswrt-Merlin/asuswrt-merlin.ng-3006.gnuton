@@ -18,7 +18,7 @@ python3 tools/webui-preview/preview.py
 Open <http://127.0.0.1:8099/__preview/>.
 
 ```sh
-# Start on a specific build/appearance (legacy, modern, modern-light)
+# Start on a specific build/appearance (legacy, modern, modern-light, wrt6)
 python3 tools/webui-preview/preview.py --profile gt-be98-rog --theme modern
 
 # List the available profiles
@@ -104,12 +104,14 @@ is merged into the `get_ui_support()` object read by `isSupport()`.
 list of every page. The selections are stored in cookies:
 
 * `preview_profile` - profile id from `profiles.json`
-* `preview_theme` - `legacy`, `modern` (dark) or `modern-light`
+* `preview_theme` - `legacy`, `modern` (dark), `modern-light` or `wrt6` (Asuswrt 6)
 
-The appearance selector offers all three values. `modern-light` stores
+The appearance selector offers all four values. `modern-light` stores
 `webui_theme_mode=modern-light`; admin and login pages then set
 `data-webui-theme="modern"` plus `data-webui-variant="light"` and load the
-light admin or login stylesheet after the dark layer.
+light admin or login stylesheet after the dark layer. `wrt6` stores
+`webui_theme_mode=wrt6`, sets the same light variant plus
+`data-webui-skin="wrt6"`, and loads the Asuswrt 6 skin stylesheet last.
 
 They can also be set with a redirect, which is handy in scripts:
 
