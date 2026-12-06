@@ -1130,6 +1130,24 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] #desc_note {
 }
 
 /* -------------------------------------------------------------------------
+ * Internet Speed iframe
+ * ---------------------------------------------------------------------- */
+
+/* Legacy white headings and yellow notice; keep .bg_internetSpeed white so
+ * the dark widget labels keep their inherited light text. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.function_title_pc, .function_title_m, #history_desc, .history_desc) {
+	color: var(--wrt6-text-strong);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .function_desc {
+	color: var(--wrt6-text-subtle);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .wan_notice {
+	color: var(--wm-warning);
+}
+
+/* -------------------------------------------------------------------------
  * Footer and help
  * ---------------------------------------------------------------------- */
 
