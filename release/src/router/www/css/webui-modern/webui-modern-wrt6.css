@@ -16,6 +16,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	--wm-on-accent: #FFFFFF;
 	--wm-accent-soft: rgba(0, 108, 225, 0.10);
 	--wm-warning: #8A5A00;
+	--wrt-badge-warning-color: var(--wm-warning); /* master's alias token for inline warnings */
 	--wm-radius: 0.75rem;
 	--wm-radius-sm: 0.5rem;
 	--wm-focus-ring: 0 0 0 3px rgba(0, 108, 225, 0.20);
