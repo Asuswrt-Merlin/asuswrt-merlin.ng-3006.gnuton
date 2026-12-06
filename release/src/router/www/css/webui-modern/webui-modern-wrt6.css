@@ -554,6 +554,29 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable td > span[onc
 	float: right;
 }
 
+/* Inline yellow on light cards. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle :is(
+	[style*="color:#FFCC00" i],
+	[style*="color: #FFCC00" i],
+	[style*="color:#FC0" i],
+	[style*="color: #FC0" i]
+):not(#vulner_table *, .analysis_bg *) {
+	color: var(--wm-warning) !important; /* inline legacy yellow */
+}
+
+/* Inline white anchors vanish on the light card. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle a[style*="color:#FFF" i],
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle a[style*="color: #FFF" i] {
+	color: var(--wm-accent) !important; /* inline legacy white */
+}
+
+/* Legacy dark bgcolor wrappers. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(td, tr, th)[bgcolor="#4D595D" i] {
+	background: var(--wm-surface) !important; /* inline legacy dark panel */
+	background-image: none !important; /* legacy gradient */
+	color: var(--wm-text);
+}
+
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable thead td,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable thead th,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table thead td,
@@ -650,6 +673,15 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_macaddr_table {
 	height: 36px;
 	padding: 0 10px;
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Legacy #ruleForm inputs need the select geometry. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #ruleForm :is(.input_option, .input_option_lang, .input_option_left, .input_32_table, .input_30_table, .input_25_table, .input_22_table, .input_20_table, .input_18_table, .input_15_table, .input_12_table, .input_6_table, .input_3_table, .input_macaddr_table) {
+	background-color: var(--wm-surface);
+	border: 1px solid var(--wrt6-border-strong);
+	color: var(--wrt6-text-strong);
+	height: 36px;
+	padding: 0 10px;
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_option:focus,
@@ -1076,6 +1108,29 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] #desc_note {
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .copyright {
 	color: var(--wrt6-text-subtle);
+}
+
+/* Light help button. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] i.icon_help {
+	background: var(--wm-surface-alt);
+	border: 1px solid var(--wm-border);
+	box-sizing: border-box;
+	color: var(--wrt6-text-subtle);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] i.icon_help::before {
+	background-color: currentColor;
+	content: "";
+	inset: 4px;
+	-webkit-mask: url(/images/New_ui/help_normal.svg) center / contain no-repeat;
+	mask: url(/images/New_ui/help_normal.svg) center / contain no-repeat;
+	position: absolute;
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] i.icon_help:hover {
+	background: var(--wm-accent-soft);
+	border-color: var(--wm-accent);
+	color: var(--wm-accent);
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(#bottom_help_title, #bottom_help_link a, #registration_link, #fb_link, #app_icon, #faq_bottom) {
