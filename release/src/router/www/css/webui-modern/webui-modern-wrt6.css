@@ -686,6 +686,7 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_macaddr_table {
 	background-color: var(--wm-surface);
 	border: 1px solid var(--wrt6-border-strong);
 	border-radius: 8px;
+	box-sizing: border-box; /* keep the 36px height/width from widening the 760px card */
 	color: var(--wrt6-text-strong);
 	font-family: inherit;
 	font-size: 13px;
@@ -698,6 +699,7 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_macaddr_table {
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #ruleForm :is(.input_option, .input_option_lang, .input_option_left, .input_32_table, .input_30_table, .input_25_table, .input_22_table, .input_20_table, .input_18_table, .input_15_table, .input_12_table, .input_6_table, .input_3_table, .input_macaddr_table) {
 	background-color: var(--wm-surface);
 	border: 1px solid var(--wrt6-border-strong);
+	box-sizing: border-box; /* the legacy rule is content-box; border-box keeps dense rows at 760px */
 	color: var(--wrt6-text-strong);
 	height: 36px;
 	padding: 0 10px;
