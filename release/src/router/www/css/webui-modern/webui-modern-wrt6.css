@@ -728,6 +728,16 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .textarea_log_table {
 	font-size: 13px;
 }
 
+/* Network Analysis writes a dark console inline; keep diagnostics aligned. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #textarea {
+	background: var(--wm-surface-alt) !important; /* inline #475A5F */
+	border: 1px solid var(--wrt6-border-strong);
+	border-radius: 10px;
+	box-sizing: border-box; /* 99% width plus border stays inside the card */
+	color: var(--wrt6-text-strong) !important; /* inline #FFFFFF */
+	font-family: "Courier New", Courier, monospace;
+}
+
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] input[type="checkbox"],
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] input[type="radio"] {
 	accent-color: var(--wm-accent);
@@ -1127,6 +1137,48 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(#desc_item, #desc_no
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #desc_note {
 	display: block;
 	margin: 8px 0 0;
+}
+
+/* Traffic Analyzer */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .analysis_bg {
+	background: var(--wm-surface);
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .tm_title_bg {
+	background: var(--wm-surface-alt);
+	color: var(--wrt6-text-body) !important; /* inline white heading */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .block_filter {
+	background: var(--wm-surface-alt);
+	border-color: var(--wm-border);
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .block_filter_pressed {
+	background: var(--wm-accent);
+	border-color: var(--wm-accent);
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.block_filter_name, .block_filter_name_table) {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.block_filter_name, .block_filter_name_table):hover {
+	color: var(--wm-accent);
+}
+
+/* Inline terracotta client chips and top-five panel. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(#top5_info_block, #top5_client_banner > div, div:has(+ #top5_info_block)) {
+	background: var(--wm-surface-alt) !important; /* inline background */
+	box-shadow: none !important; /* inline shadow */
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #top5_info_block :is(th, td) {
+	color: var(--wrt6-text-body) !important; /* inline #ADADAD */
 }
 
 /* -------------------------------------------------------------------------
