@@ -884,9 +884,15 @@ WRT6_INDEX_SELECTORS = {
         background_color="rgb(255, 246, 232)",
         color="rgb(138, 90, 0)",
     ),
+    "#single_wan_icon": selector(
+        count=1,
+        visible=True,
+        background_color=WRT6_SURFACE,
+        border_radius="16px 0px 0px 16px",
+    ),
     "#single_wan_status": selector(
         background_color=WRT6_SURFACE,
-        border_radius="16px",
+        border_radius="0px 16px 16px 0px",
     ),
     ".statusTitle": selector(
         background_color=WRT6_SURFACE,
@@ -898,6 +904,31 @@ WRT6_INDEX_SELECTORS = {
         contrast_background=WRT6_BG,
     ),
 }
+
+# The status header must line up with the iframe body; the map halves must
+# join without an inner border and keep readable padding.  Non-index pages
+# return true so the same eval can ride along with the whole admin scenario.
+WRT6_INDEX_EVAL = (
+    "(function () {"
+    "var status = document.querySelector('#single_wan_status');"
+    "if (!status) return true;"
+    "var title = document.querySelector('.statusTitle').getBoundingClientRect();"
+    "var body = document.querySelector('.NM_radius_bottom_container')"
+    ".getBoundingClientRect();"
+    "var icon = document.querySelector('#single_wan_icon');"
+    "var cs = getComputedStyle(status);"
+    "var ics = getComputedStyle(icon);"
+    "var hint = document.querySelector('.radio_hint');"
+    "var hintFits = !hint || hint.getBoundingClientRect().right <= "
+    "hint.parentElement.getBoundingClientRect().right + 1;"
+    "return Math.abs(title.left - body.left) < 1 && "
+    "Math.abs(title.right - body.right) < 1 && "
+    "parseFloat(cs.paddingLeft) >= 10 && "
+    "cs.borderLeftWidth === '0px' && "
+    "ics.borderRightWidth === '0px' && "
+    "ics.borderTopLeftRadius === '16px' && hintFits;"
+    "})()"
+)
 
 WRT6_SYSTEM_SELECTORS = {
     ".formfonttitle": selector(
@@ -949,6 +980,47 @@ WRT6_LOGIN_SELECTORS = {
     ),
 }
 
+# The hover-only language menu is forced open. Its <dd> rows must read as one
+# panel: trigger-width rows, no gaps between them and rounded panel ends.
+WRT6_LANGUAGE_SELECTORS = {
+    "ul.navigation li dt": selector(
+        count=1,
+        visible=True,
+        background_color=WRT6_SURFACE,
+        border_radius="10px",
+    ),
+    "ul.navigation li dd": selector(
+        min_count=2,
+        min_visible=2,
+        background_color=WRT6_SURFACE,
+        border_radius="10px 10px 0px 0px",
+    ),
+    "ul.navigation li dd:last-of-type": selector(
+        background_color=WRT6_SURFACE,
+        border_radius="0px 0px 10px 10px",
+    ),
+    "ul.navigation li dd a": selector(
+        color=WRT6_TEXT_BODY,
+        min_contrast=4.5,
+        contrast_background=WRT6_SURFACE,
+    ),
+}
+
+WRT6_LANGUAGE_EVAL = (
+    "(function () {"
+    "var dt = document.querySelector('ul.navigation li dt').getBoundingClientRect();"
+    "var rows = Array.prototype.map.call("
+    "document.querySelectorAll('ul.navigation li dd'),"
+    "function (row) { return row.getBoundingClientRect(); });"
+    "var aligned = rows.every(function (row) {"
+    "return Math.abs(row.left - dt.left) < 1 && "
+    "Math.abs(row.width - dt.width) < 1; });"
+    "var flush = rows.every(function (row, i) {"
+    "return i === 0 || Math.abs(row.top - rows[i - 1].bottom) < 1; });"
+    "return aligned + ',' + flush;"
+    "})()"
+)
+
 SCENARIOS.append(
     scenario(
         "wrt6-admin",
@@ -980,6 +1052,20 @@ SCENARIOS.append(
             ),
             page("/Main_Login.asp", WRT6_LOGIN_SELECTORS, banner=False),
         ],
+        evals=[(WRT6_INDEX_EVAL, "true")],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-language",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/index.asp", WRT6_LANGUAGE_SELECTORS)],
+        styles=[LANGUAGE_OPEN_STYLE],
+        evals=[(WRT6_LANGUAGE_EVAL, "true,true")],
+        allow_out_of_bounds=(".navigation",),
         dom_theme=MODERN,
     )
 )

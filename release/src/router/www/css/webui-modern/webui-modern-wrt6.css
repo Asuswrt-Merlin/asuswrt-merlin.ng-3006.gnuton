@@ -1,15 +1,4 @@
-/* webui-modern-wrt6.css
- * Asuswrt 6 skin on top of the Modern Light layer. Loaded only when
- * webui_theme_mode=wrt6, so the Modern and Modern Light palettes stay intact.
- *
- * Design language: light canvas, white cards, ASUS blue #006CE1, soft 10-12px
- * radii, restrained shadows, Roboto. The skin deliberately keeps the classic
- * DOM: it flattens the legacy bevels and gradients instead of shipping the
- * SPA shell.
- *
- * Scope: html[data-webui-theme="modern"][data-webui-variant="light"]
- *        [data-webui-skin="wrt6"]
- */
+/* Asuswrt 6 skin, scoped to modern/light/wrt6. */
 
 /* -------------------------------------------------------------------------
  * Palette
@@ -64,8 +53,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	text-rendering: optimizeLegibility;
 }
 
-/* The Network Map status frame is a panel inside the white shell card, not a
- * top-level page; keep its body flat white so the gradient does not bleed in. */
+/* The status frame is a panel, not a page. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"][data-webui-embedded="status"] body {
 	background: var(--wm-surface);
 	background-image: none;
@@ -82,6 +70,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	.formfontdesc,
 	.formfontcontent,
 	.menu_Desc,
+	.radio_hint,
 	.statusTitle,
 	.tab,
 	.tabClicked,
@@ -223,20 +212,44 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	border-color: var(--wm-border-strong);
 }
 
+/* The <dd> rows are siblings, so shape the panel from the first/last row and
+ * keep the rows flush; spacing or rounding each row makes the list look like
+ * separate cards. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd {
 	background: var(--wm-surface);
 	border: 1px solid var(--wm-border);
+	border-bottom: 0;
+	border-radius: 0;
+	box-shadow: none;
+	box-sizing: border-box;
+	margin: 0;
+	text-align: left;
+	width: 100%;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dl > dd:first-of-type {
+	border-radius: 10px 10px 0 0;
+	margin-top: 8px;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd + dd {
+	border-top-color: var(--wrt6-border-soft);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd:last-of-type {
+	border-bottom: 1px solid var(--wm-border);
 	border-radius: 0 0 10px 10px;
-	border-top: 0;
-	box-shadow: var(--wrt6-shadow);
-	margin: 8px 0 0;
-	overflow: hidden;
-	width: 145px;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd:only-of-type {
+	border-radius: 10px;
 }
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd a,
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd a:visited {
 	color: var(--wrt6-text-body);
+	font-family: inherit;
+	font-weight: 500;
 	padding: 8px 12px;
 }
 
@@ -247,6 +260,26 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dd:hover a {
 	color: var(--wm-accent-hover);
+}
+
+/* The rows are transparent to each other's shadows, so the panel shadow lives
+ * on one box behind them instead of on every row. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dl {
+	position: relative;
+	z-index: 0;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .navigation li dl::after {
+	border-radius: 10px;
+	bottom: 0;
+	box-shadow: var(--wrt6-shadow);
+	content: "";
+	left: 0;
+	pointer-events: none;
+	position: absolute;
+	right: 0;
+	top: 44px; /* 36px trigger + 8px panel gap */
+	z-index: -1;
 }
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #selected_lang {
@@ -276,8 +309,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	background: linear-gradient(90deg, var(--wm-surface) 0 226px, var(--wm-bg) 226px);
 }
 
-/* The legacy firmware/operation-mode strip sits underneath the pulled-up
- * navigation card. The skin keeps the warning strip but drops this line. */
+/* Drop the legacy firmware/operation-mode strip. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .statusBar .titledown {
 	display: none;
 }
@@ -285,8 +317,9 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .radio_hint {
 	background-color: #FFF6E8;
 	border: 1px solid #F5D6A2;
-	border-radius: 8px;
+	border-radius: 8px !important; /* inline 5px */
 	box-shadow: none;
+	box-sizing: border-box;
 	color: #8A5A00;
 }
 
@@ -298,8 +331,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
  * Shell card and left navigation
  * ---------------------------------------------------------------------- */
 
-/* Asuswrt 6 splits the classic single sheet into a white navigation rail and
- * a canvas-coloured content column; page forms/cards stay white. */
+/* White navigation rail, canvas content column. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content {
 	background: transparent;
 	border: 0;
@@ -435,8 +467,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	overflow: hidden;
 }
 
-/* The legacy JS sizes #FormTitle to the viewport; the skin lets cards grow
- * with their content so short pages do not end in a large white void. */
+/* Let cards grow with their content instead of the viewport. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle {
 	height: auto !important; /* legacy JS viewport height */
 	min-height: 0 !important; /* legacy JS viewport height */
@@ -794,6 +825,24 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	color: var(--wrt6-text-body);
 }
 
+/* The map joins .NM_radius_left and .NM_radius_right into one card. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] td[bgcolor="#444f53"].NM_radius_left {
+	border-right: 0;
+	border-radius: 16px 0 0 16px;
+	box-shadow: none; /* the row carries one shadow */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] td[bgcolor="#444f53"].NM_radius_right {
+	border-left: 0;
+	border-radius: 0 16px 16px 0;
+	box-shadow: none; /* the row carries one shadow */
+	padding: 5px 10px !important; /* inline 5px / legacy 0 */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #_NM_table tr:has(#single_wan_icon, #iconRouterLink) {
+	filter: drop-shadow(0 1px 2px rgba(16, 24, 40, 0.04)) drop-shadow(0 8px 24px rgba(16, 24, 40, 0.06));
+}
+
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] td[bgcolor="#444f53"] a {
 	color: var(--wm-accent) !important; /* inline link colours */
 }
@@ -801,6 +850,11 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] td[bgcolor="#444f53"] :is(.index_status, .usb_text, .usb_text.plugin) {
 	color: var(--wrt6-text-body);
 	text-shadow: none;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #iflock {
+	margin-left: 4px;
+	vertical-align: middle;
 }
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .statusTitle {
@@ -813,14 +867,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	font-family: inherit;
 	font-size: 14px;
 	font-weight: 600;
-}
-
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .statusTitle {
-	padding-left: 16px;
-	text-align: left;
-}
-
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .statusTitle #helpname {
+	padding-left: 0;
 	text-align: left;
 }
 
@@ -828,6 +875,8 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	color: var(--wrt6-text-strong);
 	font-family: inherit;
 	font-weight: 600;
+	padding-left: 16px;
+	text-align: left;
 	text-shadow: none;
 }
 
@@ -837,6 +886,15 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	border-top: 0;
 	border-radius: 0 0 16px 16px;
 	box-shadow: var(--wrt6-shadow);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .single_wan_connected {
+	background: var(--wrt6-border-strong);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #line3_img {
+	filter: grayscale(1) brightness(3);
+	opacity: 0.55;
 }
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .bar-container {
@@ -851,6 +909,10 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .svg-block text {
 	fill: var(--wrt6-text-subtle);
 	font-family: inherit;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .svg-block line {
+	stroke: var(--wm-border);
 }
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .unit-block,
