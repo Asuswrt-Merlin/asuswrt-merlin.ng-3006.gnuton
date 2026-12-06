@@ -48,6 +48,7 @@ WRT6_TEXT_SUBTLE = "rgb(102, 112, 133)"
 WRT6_TEXT_BODY = "rgb(52, 64, 84)"
 WRT6_ACCENT = "rgb(0, 108, 225)"
 WRT6_BORDER = "rgb(228, 232, 239)"
+WRT6_WARNING = "rgb(138, 90, 0)"
 
 
 def selector(**spec):
@@ -1093,6 +1094,240 @@ SCENARIOS.append(
             page("/index.asp", {".banner1": selector(visible=True)}),
             page("/Advanced_System_Content.asp", {".FormTable": selector(visible=True)}),
         ],
+        dom_theme=MODERN,
+    )
+)
+
+# Asuswrt 6 control geometry and per-page surfaces. Each eval scenario owns a
+# single page because scenario evals run on every page it contains.
+WRT6_CONTROL_EVAL = (
+    "(()=>{const s=getComputedStyle(document.querySelector("
+    "'#ruleForm input.input_32_table'));return s.height+','+s.padding+','"
+    "+s.boxSizing;})()"
+)
+WRT6_SHELL_EVAL = (
+    "(()=>{const c=document.querySelector('.content').getBoundingClientRect();"
+    "const f=document.querySelector('#FormTitle').getBoundingClientRect();"
+    "return Math.round(f.width)+','+Math.round(c.width);})()"
+)
+WRT6_SPEED_EVAL = (
+    "(()=>{const f=document.getElementById('internetSpeed_iframe');"
+    "const d=f.contentDocument;"
+    "return getComputedStyle(d.querySelector('.function_title_pc')).color+','"
+    "+getComputedStyle(d.querySelector('#history_desc')).color+','"
+    "+getComputedStyle(d.querySelector('.wan_notice')).color;})()"
+)
+WRT6_ICON_EVAL = (
+    "(()=>getComputedStyle(document.querySelector('.AiProtection_01'))"
+    ".maskSize)()"
+)
+WRT6_YANDEX_EVAL = (
+    "(()=>getComputedStyle(document.querySelector('#yadns_desc img'))"
+    ".filter)()"
+)
+
+SCENARIOS.append(
+    scenario(
+        "wrt6-controls",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/Advanced_LAN_Content.asp",
+                {
+                    ".icon_help": selector(
+                        background_color=WRT6_SURFACE_ALT,
+                        border_color=WRT6_BORDER,
+                        border_radius="50%",
+                    ),
+                },
+            ),
+        ],
+        evals=[(WRT6_CONTROL_EVAL, "36px,0px 10px,border-box")],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-pages",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/Advanced_FirmwareUpgrade_Content.asp",
+                {
+                    ".current_fw_release_note": selector(
+                        color=WRT6_ACCENT,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                    "#linkpage_div": selector(
+                        background_color=WRT6_ACCENT,
+                        color="rgb(255, 255, 255)",
+                        border_radius="10px",
+                    ),
+                },
+            ),
+            page(
+                "/Advanced_Firewall_Content.asp",
+                {
+                    ".hint-color": selector(
+                        color=WRT6_WARNING,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                    "#svc_hint_div span": selector(
+                        color=WRT6_WARNING,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
+            page(
+                "/AiProtection_IntrusionPreventionSystem.asp",
+                {
+                    "#vulner_table": selector(
+                        background_color=WRT6_SURFACE,
+                        color=WRT6_TEXT_BODY,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
+            page(
+                "/QoS_EZQoS.asp",
+                {
+                    "#content_title": selector(
+                        color=WRT6_TEXT_STRONG,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
+            page(
+                "/TrafficAnalyzer_Statistic.asp",
+                {
+                    ".analysis_bg:not(#client_all_info_block)": selector(
+                        background_color=WRT6_SURFACE,
+                        color=WRT6_TEXT_BODY,
+                    ),
+                    ".block_filter_pressed": selector(
+                        background_color=WRT6_ACCENT,
+                        color="rgb(255, 255, 255)",
+                    ),
+                    ".block_filter": selector(
+                        background_color=WRT6_SURFACE_ALT,
+                        color=WRT6_TEXT_BODY,
+                    ),
+                    "#top5_info_block": selector(
+                        background_color=WRT6_SURFACE_ALT,
+                        color=WRT6_TEXT_BODY,
+                    ),
+                },
+                # The preview mock serves empty traffic arrays; the page's
+                # chart code then throws while rendering.
+                allow_errors=(
+                    r"all_client_traffic\.sort is not a function",
+                    r"Unexpected token ';'",
+                ),
+            ),
+            page(
+                "/Main_Analysis_Content.asp",
+                {
+                    "#textarea": selector(
+                        background_color=WRT6_SURFACE_ALT,
+                        color=WRT6_TEXT_STRONG,
+                        border_radius="10px",
+                    ),
+                },
+            ),
+            page(
+                "/AiMesh.asp",
+                {
+                    ".aimesh_tab": selector(
+                        color=WRT6_TEXT_BODY,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+                # The mock returns an empty cfg_clientlist; AiMesh expects the
+                # array the real router sends.
+                allow_errors=(
+                    r"aimesh_data\.cfg_clientlist\.filter is not a function",
+                ),
+            ),
+            page(
+                "/Advanced_OpenVPNClient_Content.asp",
+                {
+                    "#ovpnfile": selector(
+                        color=WRT6_TEXT_BODY,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
+            page(
+                "/Advanced_DHCP_Content.asp",
+                {
+                    "span.csv_action": selector(
+                        color=WRT6_ACCENT,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
+        ],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-shell",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/Advanced_Firewall_Content.asp")],
+        evals=[(WRT6_SHELL_EVAL, "760,998")],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-speed",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/AdaptiveQoS_InternetSpeed.asp")],
+        evals=[
+            (
+                WRT6_SPEED_EVAL,
+                "rgb(16, 24, 40),rgb(16, 24, 40),rgb(138, 90, 0)",
+            ),
+        ],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-icons",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/AiProtection_HomeProtection.asp")],
+        evals=[(WRT6_ICON_EVAL, "contain")],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-yandex",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/YandexDNS.asp")],
+        evals=[(WRT6_YANDEX_EVAL, "brightness(0)")],
         dom_theme=MODERN,
     )
 )
