@@ -77,10 +77,10 @@ int check_existed_share(const char *string)
 	FILE *tp;
 	char buf[PATH_MAX], target[256];
 
-	if((tp = fopen(SAMBA_CONF, "r")) == NULL)
+	if(string == NULL || strlen(string) <= 0)
 		return 0;
 
-	if(string == NULL || strlen(string) <= 0)
+	if((tp = fopen(SAMBA_CONF, "r")) == NULL)
 		return 0;
 
 	snprintf(target, sizeof(target), "[%s]", string);
@@ -297,8 +297,12 @@ int main(int argc, char *argv[])
 	strlcpy(p_computer_name, nvram_safe_get("st_samba_workgroup"), sizeof(p_computer_name));
 	if (*p_computer_name == '\0' || !is_valid_netbios_name(p_computer_name)) {
 		strlcpy(p_computer_name, nvram_safe_get("lan_domain"), sizeof(p_computer_name));
-		*strchrnul(p_computer_name, '.') = '\0';
-		toUpperCase(p_computer_name);
+		if (is_valid_domainname(p_computer_name)) {
+			*strchrnul(p_computer_name, '.') = '\0';
+			toUpperCase(p_computer_name);
+		} else {
+			p_computer_name[0] = '\0';
+		}
 	}
 	if (*p_computer_name)
 #if defined(RTCONFIG_TUXERA_SMBD)
@@ -446,8 +450,8 @@ int main(int argc, char *argv[])
 	fprintf(fp, "wide links = no\n"); 		// ASUS add
 	fprintf(fp, "bind interfaces only = yes\n");	// ASUS add
 
-	snprintf(br0_ll, "%s", getifaddr(nvram_safe_get("lan_ifname"), AF_INET6, GIF_LINKLOCAL) ? : "");
-	snprintf(br0_unicast, "%s", getifaddr(nvram_safe_get("lan_ifname"), AF_INET6, 0) ? : "");
+	snprintf(br0_ll, sizeof(br0_ll), "%s", getifaddr(nvram_safe_get("lan_ifname"), AF_INET6, GIF_LINKLOCAL) ? : "");
+	snprintf(br0_unicast, sizeof(br0_unicast), "%s", getifaddr(nvram_safe_get("lan_ifname"), AF_INET6, 0) ? : "");
 
 	if (strlen(br0_ll))
 		snprintf(br0_ll_str, sizeof(br0_ll_str), "%s%%%s/%d", br0_ll, nvram_safe_get("lan_ifname"), ipv6_prefix_len(nvram_safe_get("lan_ifname")));
@@ -495,7 +499,7 @@ int main(int argc, char *argv[])
 	else
 		br0_ll_allow[0] = '\0';
 
-	snprintf(br0_unicast_prefix, "%s", getifaddr(nvram_safe_get("lan_ifname"), AF_INET6, GIF_PREFIX) ? : "");
+	snprintf(br0_unicast_prefix, sizeof(br0_unicast_prefix), "%s", getifaddr(nvram_safe_get("lan_ifname"), AF_INET6, GIF_PREFIX) ? : "");
 	if (strlen(br0_unicast_prefix))
 		sprintf(br0_unicast_allow, "%s/%d", br0_unicast_prefix, ipv6_prefix_len(nvram_safe_get("lan_ifname")));
 	else

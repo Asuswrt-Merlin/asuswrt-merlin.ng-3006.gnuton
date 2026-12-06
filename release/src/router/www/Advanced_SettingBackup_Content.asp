@@ -88,7 +88,8 @@ function saveSetting(mode){
 			flag = 1;
 		}
 		else{	//ASUS DDNS
-			flag = document.getElementById("transfer_ddns").checked ? 1 : 0;
+			flag = (document.getElementById("transfer_ddns_field").style.display != "none" &&
+				document.getElementById("transfer_ddns").checked) ? 1 : 0;
 		}
 	}
 	remove_passwd = document.getElementById("remove_passwd").checked ? 1 : 0;
@@ -297,7 +298,7 @@ function selectSetting() {
 														</div>
 														<div id="transfer_ddns_field" style="display:table-row">
 															<div style="float:left;margin-left:5px;">
-																<input id="transfer_ddns" type="checkbox">
+																<input id="transfer_ddns" type="checkbox" checked>
 															</div>
 															<div style="float:left;width:80%;">
 																<span><label for="transfer_ddns"><#DDNS_transfer#></span></label>
@@ -318,7 +319,7 @@ function selectSetting() {
 																	<input type="button" class="btn_subusage button_gen" onclick="selectSetting();" value="<#CTL_upload#>"/>
 																</td>
 																<td style="display:none;">
-																	<input type="file" name="file" class="input"  accept=".CFG" style="color:#FFCC00;"/>
+																	<input type="file" name="file" class="input"  accept=".CFG" style="color:var(--wrt-badge-warning-color,#FFCC00);"/>
 																</td>
 															</tr>
 														</table>
@@ -352,7 +353,7 @@ function selectSetting() {
 																	<input type="button" class="button_gen" onclick="uploadJFFS();" value="<#CTL_upload#>"/>
 																</td>
 																<td style="border:0px">
-																	<input id="jffsfile" type="file" name="file2" class="input"  accept=".tar" style="color:#FFCC00;"/>
+																	<input id="jffsfile" type="file" name="file2" class="input"  accept=".tar" style="color:var(--wrt-badge-warning-color,#FFCC00);"/>
 																	<span id="jffsstatus" style="display:none;"><img id="LoadingIcon" style="margin-left:5px;margin-right:5px;" src="/images/InternetScan.gif">Uploading, please wait...</span>
 																</td>
 															</tr>
