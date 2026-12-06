@@ -534,13 +534,28 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable td > span[onc
 	float: right;
 }
 
+/* Legacy value chips and list headings. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.current_fw_release_note, .csv_action) {
+	background: transparent;
+	color: var(--wm-accent);
+	text-shadow: none;
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .csv_action {
+	font-weight: 600;
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .addRuleText {
+	color: var(--wrt6-text-body);
+}
+
 /* Inline yellow on light cards. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle :is(
 	[style*="color:#FFCC00" i],
 	[style*="color: #FFCC00" i],
 	[style*="color:#FC0" i],
 	[style*="color: #FC0" i]
-):not(#vulner_table *, .analysis_bg *) {
+):not(#vulner_table *, .analysis_bg *, input[type="file"]) {
 	color: var(--wm-warning) !important; /* inline legacy yellow */
 }
 
@@ -719,6 +734,10 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] input[type="radio"] {
 	accent-color: var(--wm-accent);
 }
 
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] input[type="file"] {
+	color: var(--wrt6-text-body) !important; /* inline legacy yellow */
+}
+
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .modern_switch {
 	background-color: var(--wm-surface-raised);
 	border-color: var(--wrt6-border-strong);
@@ -761,6 +780,26 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .button_gen_dis {
 	border: 1px solid var(--wm-border);
 	box-shadow: none;
 	color: #98A2B3;
+}
+
+/* Legacy firmware Check button. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .button_helplink {
+	background: var(--wm-accent);
+	border-radius: 10px;
+	color: var(--wm-on-accent);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	text-shadow: none;
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .button_helplink:hover {
+	background: var(--wm-accent-hover);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .button_helplink :is(a, a div) {
+	color: var(--wm-on-accent) !important; /* skin anchor rule paints links blue */
+	text-decoration: none;
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .apply_gen {
