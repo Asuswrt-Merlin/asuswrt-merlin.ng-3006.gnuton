@@ -2268,6 +2268,11 @@ def find_chrome() -> Optional[str]:
     return None
 
 
+def connect_host(host: str) -> str:
+    """Return a loopback address for a wildcard listen address."""
+    return "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+
+
 def wait_for_port(host: str, port: int, timeout: float = 10.0) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -2286,8 +2291,7 @@ def shot(app: PreviewApp, server: PreviewHTTPServer, pages: Sequence[str]) -> in
         return 2
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     host, port = server.server_address[:2]
-    if host in ("0.0.0.0", "::", ""):
-        host = "127.0.0.1"
+    host = connect_host(host)
     results = 0
     for index, page in enumerate(pages):
         page_path = page if page.startswith("/") else "/" + page
@@ -2338,8 +2342,7 @@ def probe(app: PreviewApp, server: PreviewHTTPServer, pages: Sequence[str]) -> i
         print("SKIP probe: no Chrome/Chromium found")
         return 0
     host, port = server.server_address[:2]
-    if host in ("0.0.0.0", "::", ""):
-        host = "127.0.0.1"
+    host = connect_host(host)
     failures = 0
     for page in pages:
         page_path = page if page.startswith("/") else "/" + page
@@ -2436,7 +2439,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
             "  preview.py --probe /ParentalControl.asp --nvram MULTIFILTER_ALL=1\n"
         ),
     )
-    parser.add_argument("--host", default="127.0.0.1", help="listen address (default: 127.0.0.1)")
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="listen address (default: 127.0.0.1; use --expose for all interfaces)",
+    )
+    parser.add_argument(
+        "--expose",
+        action="store_true",
+        help="listen on all IPv4 interfaces (0.0.0.0) so the preview is reachable from the LAN",
+    )
     parser.add_argument("--port", type=int, default=8099, help="listen port (default: 8099)")
     parser.add_argument("--profile", help="default profile id (see --list-profiles)")
     parser.add_argument("--theme", choices=THEMES, default="legacy", help="default appearance")
@@ -2515,7 +2527,15 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         metavar="PAGE",
         help="pages for --shot/--probe (may also follow the option directly)",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.expose:
+        if args.host not in ("127.0.0.1", "0.0.0.0", "::", ""):
+            parser.error(
+                "--expose cannot be combined with --host "
+                f"{args.host!r}; use one or the other"
+            )
+        args.host = "0.0.0.0"
+    return args
 
 
 def run_temp_server(
@@ -2535,7 +2555,7 @@ def run_temp_server(
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        if not wait_for_port(args.host, port):
+        if not wait_for_port(connect_host(args.host), port):
             print("error: preview server did not start", file=sys.stderr)
             return 2
         return runner(server)
@@ -2624,9 +2644,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"error: could not listen on {args.host}:{args.port}: {error}", file=sys.stderr)
         return 2
     server.app = app  # type: ignore[attr-defined]
-    display_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
+    display_host = connect_host(args.host)
     url = f"http://{display_host}:{args.port}/__preview/"
     print(f"Web UI preview: {url}")
+    if args.host in ("0.0.0.0", "::", ""):
+        print(
+            "Listening on all interfaces (trusted LAN only); use this "
+            "machine's LAN address with the same port."
+        )
     print(f"Profiles: {', '.join(profiles)}")
     print(f"Default: {app.profile_for(None).id} ({args.theme})")
     print("Press Ctrl+C to stop.")

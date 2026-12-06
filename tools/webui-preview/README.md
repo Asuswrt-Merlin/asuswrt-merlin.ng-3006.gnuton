@@ -21,6 +21,9 @@ Open <http://127.0.0.1:8099/__preview/>.
 # Start on a specific build/appearance (legacy, modern, modern-light, wrt6)
 python3 tools/webui-preview/preview.py --profile gt-be98-rog --theme modern
 
+# Listen on all interfaces so another device on the LAN can reach the preview
+python3 tools/webui-preview/preview.py --expose
+
 # List the available profiles
 python3 tools/webui-preview/preview.py --list-profiles
 
@@ -276,6 +279,15 @@ with headless Chrome into `tools/webui-preview/.artifacts/`, and exits. Use
 `--out DIR`, `--window-size WIDTH,HEIGHT`, `--profile` and `--theme` to control
 the capture. The output files are ignored by git.
 
+## Listening address
+
+The preview binds to `127.0.0.1` by default, so it is only reachable from the
+local machine. Use `--expose` to bind `0.0.0.0` instead, then open
+`http://<this-host-ip>:8099/__preview/` from another device on the LAN.
+`--host ADDRESS` selects one specific interface. `--expose` and a non-default
+`--host` are mutually exclusive. The tool has no authentication and serves the
+repository's web tree, so only expose it on a trusted network.
+
 ## Limitations
 
 * Mock data only: no live clients, traffic counters, USB disks, certificates
@@ -291,7 +303,9 @@ the capture. The output files are ignored by git.
   probe query. QIS is verified statically; probing requires a `check_Auth.cgi`
   mock or a redirect-preserving probe.
 * Do not expose the server on an untrusted network. It only listens on
-  `127.0.0.1` by default and serves the repository's web tree.
+  `127.0.0.1` by default; `--expose` or a non-loopback `--host` makes it
+  reachable from the LAN and serves the repository's web tree without
+  authentication.
 
 ## Relationship to the checks
 
