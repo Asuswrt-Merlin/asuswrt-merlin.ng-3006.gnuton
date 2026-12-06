@@ -1198,6 +1198,11 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .copyright {
 	color: var(--wrt6-text-subtle);
 }
 
+/* The RT Game Boost header has a light overlay; its legacy white title is unreadable. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle.GB_background_rt .formfonttitle div[style*="color:#EBE8E8" i] {
+	color: var(--wrt6-text-strong) !important; /* inline legacy white */
+}
+
 /* Light help button. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] i.icon_help {
 	background: var(--wm-surface-alt);

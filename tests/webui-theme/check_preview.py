@@ -1278,6 +1278,16 @@ SCENARIOS.append(
                     ),
                 },
             ),
+            page(
+                "/GameBoost.asp",
+                {
+                    "#FormTitle.GB_background_rt .formfonttitle div": selector(
+                        color=WRT6_TEXT_STRONG,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
         ],
         dom_theme=MODERN,
     )
