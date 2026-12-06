@@ -1,9 +1,5 @@
 /* Asuswrt 6 skin, scoped to modern/light/wrt6. */
 
-/* -------------------------------------------------------------------------
- * Palette
- * ---------------------------------------------------------------------- */
-
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] {
 	--wm-bg: #F5F5F5;
 	--wm-surface: #FFFFFF;
@@ -36,10 +32,6 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 		linear-gradient(180deg, #FAFCFE 0%, #F3F6FA 42%, #F5F5F5 100%);
 	scrollbar-color: var(--neutral-40, #B3B3B3) var(--wm-bg);
 }
-
-/* -------------------------------------------------------------------------
- * Canvas and page typography
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] body {
 	background: var(--wrt6-gradient-canvas);
@@ -103,10 +95,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] a:hover,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .formlinkfont:hover {
 	color: var(--wm-accent-hover);
 }
-
-/* -------------------------------------------------------------------------
- * Top bar
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .banner1 {
 	background: var(--wm-surface);
@@ -327,10 +315,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .radio_hint > div {
 	color: inherit;
 }
 
-/* -------------------------------------------------------------------------
- * Shell card and left navigation
- * ---------------------------------------------------------------------- */
-
 /* White navigation rail, canvas content column. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content {
 	background: transparent;
@@ -454,10 +438,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .menu_Split {
 	letter-spacing: 0.12em;
 	padding: 18px 12px 6px;
 }
-
-/* -------------------------------------------------------------------------
- * Forms and tables
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTitle {
 	background: var(--wm-surface);
@@ -665,10 +645,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .hintstyle:visited {
 	color: var(--wm-accent);
 }
 
-/* -------------------------------------------------------------------------
- * Inputs and controls
- * ---------------------------------------------------------------------- */
-
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_option,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_option_lang,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .input_option_left,
@@ -757,10 +733,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .modern_switch_knob {
 	box-shadow: 0 1px 3px rgba(16, 24, 40, 0.24);
 }
 
-/* -------------------------------------------------------------------------
- * Buttons
- * ---------------------------------------------------------------------- */
-
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .button_gen,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .buttonok a {
 	background: var(--wm-accent);
@@ -810,10 +782,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .edit_btn:hover {
 	background-color: var(--wm-accent-soft);
 	border-color: var(--wm-accent);
 }
-
-/* -------------------------------------------------------------------------
- * Tabs: flat underline instead of the legacy bevel
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #tabMenu {
 	border-bottom: 1px solid var(--wrt6-border-soft);
@@ -869,10 +837,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .tab_item_click {
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #tabMenu:not(:empty) + table .FormTitle {
 	border-top-left-radius: 12px;
 }
-
-/* -------------------------------------------------------------------------
- * Network Map and system status
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .NM_table {
 	background: transparent;
@@ -1004,10 +968,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .band_block {
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .band_block span {
 	color: var(--wm-accent-hover) !important; /* JS writes an inline colour */
 }
-
-/* -------------------------------------------------------------------------
- * Device map, AiProtection, client cards
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .top-messgae,
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .top-messgaea,
@@ -1181,10 +1141,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] #top5_info_block :is(th,
 	color: var(--wrt6-text-body) !important; /* inline #ADADAD */
 }
 
-/* -------------------------------------------------------------------------
- * Internet Speed iframe
- * ---------------------------------------------------------------------- */
-
 /* Legacy white headings and yellow notice; keep .bg_internetSpeed white so
  * the dark widget labels keep their inherited light text. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.function_title_pc, .function_title_m, #history_desc, .history_desc) {
@@ -1198,10 +1154,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .function_desc {
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .wan_notice {
 	color: var(--wm-warning);
 }
-
-/* -------------------------------------------------------------------------
- * Footer and help
- * ---------------------------------------------------------------------- */
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .copyright {
 	color: var(--wrt6-text-subtle);
@@ -1282,10 +1234,6 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .bottom_help_FAQ_icon:ac
 	background: var(--wm-accent-hover);
 	background-image: none;
 }
-
-/* -------------------------------------------------------------------------
- * Small screens
- * ---------------------------------------------------------------------- */
 
 @media screen and (max-width: 1024px) {
 	html[data-webui-theme="modern"][data-webui-skin="wrt6"] .menu {
