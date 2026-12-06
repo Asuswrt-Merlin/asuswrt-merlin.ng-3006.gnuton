@@ -564,6 +564,25 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle :is(
 	color: var(--wm-warning) !important; /* inline legacy yellow */
 }
 
+/* Inline #444f53 cards, shorthand or longhand; inset shadow avoids borders. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle div[style*="444f53" i] {
+	background: var(--wm-surface) !important; /* inline legacy dark panel */
+	box-shadow: inset 0 0 0 1px var(--wrt6-border-soft);
+	color: var(--wrt6-text-body);
+}
+
+/* Readable inline yellow on the light cards. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle :is(
+	#vulner_table,
+	.vulner_table,
+	[style*="444f53" i]
+) :is(
+	[style*="#FC0" i],
+	[style*="#FFCC00" i]
+) {
+	color: var(--wm-warning) !important; /* inline legacy yellow */
+}
+
 /* Inline white anchors vanish on the light card. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle a[style*="color:#FFF" i],
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle a[style*="color: #FFF" i] {
@@ -1070,6 +1089,12 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .app_table {
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #app_table > table {
 	margin-left: 0 !important; /* inline margin:auto */
 	margin-right: auto !important;
+}
+
+/* AiProtection page icons are 34px; the shared 88px mask crops the art. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.AiProtection_01, .AiProtection_02) {
+	-webkit-mask-size: contain;
+	mask-size: contain;
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .app_name {
