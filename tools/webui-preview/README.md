@@ -18,7 +18,8 @@ python3 tools/webui-preview/preview.py
 Open <http://127.0.0.1:8099/__preview/>.
 
 ```sh
-# Start on a specific build/appearance (legacy, modern, modern-light, wrt6)
+# Start on a specific build/appearance
+# (legacy, modern, modern-light, wrt6, wrt6-dark)
 python3 tools/webui-preview/preview.py --profile gt-be98-rog --theme modern
 
 # Listen on all interfaces so another device on the LAN can reach the preview
@@ -107,14 +108,19 @@ is merged into the `get_ui_support()` object read by `isSupport()`.
 list of every page. The selections are stored in cookies:
 
 * `preview_profile` - profile id from `profiles.json`
-* `preview_theme` - `legacy`, `modern` (dark), `modern-light` or `wrt6` (Asuswrt 6)
+* `preview_theme` - `legacy`, `modern` (dark), `modern-light`, `wrt6`
+  (Asuswrt 6) or `wrt6-dark` (Asuswrt 6 Black)
 
-The appearance selector offers all four values. `modern-light` stores
+The appearance selector offers all five values. `modern-light` stores
 `webui_theme_mode=modern-light`; admin and login pages then set
 `data-webui-theme="modern"` plus `data-webui-variant="light"` and load the
 light admin or login stylesheet after the dark layer. `wrt6` stores
 `webui_theme_mode=wrt6`, sets the same light variant plus
 `data-webui-skin="wrt6"`, and loads the Asuswrt 6 skin stylesheet last.
+`wrt6-dark` stores `webui_theme_mode=wrt6-dark`, sets the dark variant plus
+`data-webui-skin="wrt6"`, and loads the shared WRT6 skin followed by
+`webui-modern-wrt6-dark.css`; its login page loads the dark login stylesheet
+and `webui-modern-login-wrt6-dark.css`.
 
 They can also be set with a redirect, which is handy in scripts:
 

@@ -24,6 +24,7 @@ PREVIEW = ROOT / "tools/webui-preview/preview.py"
 MODERN = "modern"
 MODERN_LIGHT = "modern-light"
 WRT6 = "wrt6"
+WRT6_DARK = "wrt6-dark"
 LEGACY = "legacy"
 ANY_THEME = "any"
 
@@ -41,6 +42,7 @@ DARK_MUTED = "rgb(179, 179, 179)"
 WRT6_BG = "rgb(245, 245, 245)"
 WRT6_SURFACE = "rgb(255, 255, 255)"
 WRT6_SURFACE_ALT = "rgb(245, 247, 250)"
+WRT6_SURFACE_RAISED = "rgb(238, 242, 247)"
 WRT6_TEXT = "rgb(26, 26, 26)"
 WRT6_TEXT_STRONG = "rgb(16, 24, 40)"
 WRT6_TEXT_MUTED = "rgb(92, 102, 112)"
@@ -48,7 +50,23 @@ WRT6_TEXT_SUBTLE = "rgb(102, 112, 133)"
 WRT6_TEXT_BODY = "rgb(52, 64, 84)"
 WRT6_ACCENT = "rgb(0, 108, 225)"
 WRT6_BORDER = "rgb(228, 232, 239)"
+WRT6_BORDER_STRONG = "rgb(216, 222, 231)"
 WRT6_WARNING = "rgb(138, 90, 0)"
+# Asuswrt 6 Black palette from webui-modern-wrt6-dark.css.
+WRT6_DARK_BG = "rgb(11, 11, 15)"
+WRT6_DARK_SURFACE = "rgb(21, 21, 25)"
+WRT6_DARK_SURFACE_ALT = "rgb(28, 28, 34)"
+WRT6_DARK_SURFACE_RAISED = "rgb(38, 38, 46)"
+WRT6_DARK_TEXT = "rgb(245, 245, 247)"
+WRT6_DARK_TEXT_STRONG = "rgb(255, 255, 255)"
+WRT6_DARK_TEXT_MUTED = "rgb(179, 179, 186)"
+WRT6_DARK_TEXT_SUBTLE = "rgb(160, 160, 170)"
+WRT6_DARK_TEXT_BODY = "rgb(216, 216, 222)"
+WRT6_DARK_ACCENT = "rgb(0, 108, 225)"
+WRT6_DARK_BORDER = "rgb(43, 43, 51)"
+WRT6_DARK_BORDER_STRONG = "rgb(52, 52, 61)"
+WRT6_DARK_LOGIN_BORDER = "rgb(52, 52, 61)"
+WRT6_DARK_WARNING = "rgb(245, 196, 81)"
 
 
 def selector(**spec):
@@ -87,7 +105,9 @@ def scenario(name, kind, profile, theme, pages, args=None, banner_overlap=True,
         "kind": kind,
         "profile": profile,
         "theme_arg": theme,
-        "dom_theme": dom_theme or (MODERN if theme == MODERN_LIGHT else theme),
+        "dom_theme": dom_theme or (
+            MODERN if theme in (MODERN_LIGHT, WRT6_DARK) else theme
+        ),
         "args": args or [],
         "pages": pages,
         "banner_overlap": banner_overlap,
@@ -746,8 +766,13 @@ SCENARIOS = [
 ]
 
 for feature in ("tuf", "TS_UI", "UI4", "business", "proart"):
-    for theme in (MODERN, MODERN_LIGHT, WRT6):
-        suffix = "-light" if theme == MODERN_LIGHT else "-wrt6" if theme == WRT6 else ""
+    for theme in (MODERN, MODERN_LIGHT, WRT6, WRT6_DARK):
+        suffix = (
+            "-light" if theme == MODERN_LIGHT
+            else "-wrt6-black" if theme == WRT6_DARK
+            else "-wrt6" if theme == WRT6
+            else ""
+        )
         SCENARIOS.append(
             scenario(
                 "branded-feature-" + feature + suffix, "branded", "rt-be82u",
@@ -762,8 +787,13 @@ for name, key, value in (
     ("branded-cobrand", "CoBrand", "1"),
     ("branded-gd", "territory_code", "GD/01"),
 ):
-    for theme in (MODERN, MODERN_LIGHT, WRT6):
-        suffix = "-light" if theme == MODERN_LIGHT else "-wrt6" if theme == WRT6 else ""
+    for theme in (MODERN, MODERN_LIGHT, WRT6, WRT6_DARK):
+        suffix = (
+            "-light" if theme == MODERN_LIGHT
+            else "-wrt6-black" if theme == WRT6_DARK
+            else "-wrt6" if theme == WRT6
+            else ""
+        )
         SCENARIOS.append(
             scenario(
                 name + suffix, "branded", "rt-be82u", theme,
@@ -1125,6 +1155,16 @@ WRT6_YANDEX_EVAL = (
     "(()=>getComputedStyle(document.querySelector('#yadns_desc img'))"
     ".filter)()"
 )
+WRT6_VPNC_EVAL = (
+    "(function(){var f=document.getElementById('vpnc_iframe');"
+    "if(!f||!f.contentDocument) return 'no iframe';"
+    "var d=f.contentDocument;"
+    "var t=d.querySelector('.function_desc_container .title');"
+    "var b=d.querySelector('.get_start_container .main_info_container .add_btn');"
+    "if(!t||!b) return 'missing';"
+    "return getComputedStyle(t).color+','+getComputedStyle(b).backgroundColor;"
+    "})()"
+)
 
 SCENARIOS.append(
     scenario(
@@ -1288,6 +1328,82 @@ SCENARIOS.append(
                     ),
                 },
             ),
+            page(
+                "/Advanced_PortTrigger_Content.asp",
+                {
+                    ".tableApi_table th": selector(
+                        background_color=WRT6_SURFACE_ALT,
+                        color=WRT6_TEXT_BODY,
+                    ),
+                    ".tableApi_table .data_tr td": selector(
+                        color=WRT6_WARNING,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                },
+            ),
+            page(
+                "/Advanced_Notification_Content.asp",
+                {
+                    ".control_bg": selector(
+                        background_color=WRT6_SURFACE_ALT,
+                        color=WRT6_TEXT_BODY,
+                        border_radius="10px",
+                    ),
+                },
+                allow_errors=(r"NTDB_info is not defined",),
+            ),
+            page(
+                "/AiProtection_MaliciousSitesBlocking.asp",
+                {
+                    "#vulner_table": selector(
+                        background_color=WRT6_SURFACE,
+                        color=WRT6_TEXT_BODY,
+                    ),
+                },
+            ),
+            page(
+                "/device-map/router.asp",
+                {
+                    "input.input-size-25": selector(
+                        background_color=WRT6_SURFACE,
+                        border_color=WRT6_BORDER_STRONG,
+                        color=WRT6_TEXT_STRONG,
+                        border_radius="8px",
+                    ),
+                },
+                banner=False,
+                allow_errors=(
+                    r"_cap\.trim is not a function",
+                    r"Cannot read properties of undefined \(reading 'id'\)",
+                ),
+            ),
+            page(
+                "/GameProfile.asp",
+                {
+                    ".border-container": selector(
+                        background_color=WRT6_DARK_SURFACE,
+                    ),
+                    ".description-container": selector(
+                        color=WRT6_DARK_TEXT_BODY,
+                    ),
+                    ".title-content": selector(
+                        color=WRT6_DARK_TEXT_STRONG,
+                    ),
+                },
+            ),
+            page(
+                "/Advanced_AiDisk_ftp.asp",
+                {
+                    "#accountMask": selector(
+                        background_color=WRT6_SURFACE_RAISED,
+                    ),
+                    ".AiDiskTable": selector(
+                        background_color=WRT6_SURFACE,
+                        color=WRT6_TEXT_BODY,
+                    ),
+                },
+            ),
         ],
         dom_theme=MODERN,
     )
@@ -1341,6 +1457,156 @@ SCENARIOS.append(
         dom_theme=MODERN,
     )
 )
+SCENARIOS.append(
+    scenario(
+        "wrt6-vpnc",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/Advanced_VPNClient_Content.asp")],
+        evals=[(WRT6_VPNC_EVAL, "rgb(16, 24, 40),rgb(0, 108, 225)")],
+        dom_theme=MODERN,
+    )
+)
+
+# Asuswrt 6 Black twins. Most expectations are the same selectors with the
+# dark palette; login and the link/accent split need explicit values.
+WRT6_DARK_LINK = "rgb(76, 159, 255)"
+WRT6_DARK_COLOR_MAP = {
+    WRT6_SURFACE: WRT6_DARK_SURFACE,
+    WRT6_SURFACE_ALT: WRT6_DARK_SURFACE_ALT,
+    WRT6_SURFACE_RAISED: WRT6_DARK_SURFACE_RAISED,
+    WRT6_BG: WRT6_DARK_BG,
+    WRT6_TEXT: WRT6_DARK_TEXT,
+    WRT6_TEXT_STRONG: WRT6_DARK_TEXT_STRONG,
+    WRT6_TEXT_MUTED: WRT6_DARK_TEXT_MUTED,
+    WRT6_TEXT_SUBTLE: WRT6_DARK_TEXT_SUBTLE,
+    WRT6_TEXT_BODY: WRT6_DARK_TEXT_BODY,
+    WRT6_ACCENT: WRT6_DARK_ACCENT,
+    WRT6_BORDER: WRT6_DARK_BORDER,
+    WRT6_BORDER_STRONG: WRT6_DARK_BORDER_STRONG,
+    WRT6_WARNING: WRT6_DARK_WARNING,
+    "rgb(255, 246, 232)": "rgb(42, 33, 8)",
+    "rgb(138, 90, 0)": WRT6_DARK_WARNING,
+}
+
+
+def dark_selector(spec, link=False):
+    result = dict(spec)
+    for key in ("background_color", "color", "border_color", "contrast_background"):
+        value = result.get(key)
+        if key == "color" and value == WRT6_SURFACE:
+            continue
+        if value in WRT6_DARK_COLOR_MAP:
+            result[key] = WRT6_DARK_COLOR_MAP[value]
+    if link and result.get("color") == WRT6_DARK_ACCENT:
+        result["color"] = WRT6_DARK_LINK
+    if result.get("selected_value") == WRT6:
+        result["selected_value"] = WRT6_DARK
+    return result
+
+
+WRT6_DARK_LOGIN_SELECTORS = {
+    ".div_table.main_field_gap": selector(
+        background_color=WRT6_DARK_SURFACE,
+        border_radius="20px",
+    ),
+    "input.button": selector(
+        background_color=WRT6_DARK_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
+    ),
+    "input[name=login_passwd]": selector(
+        background_color=WRT6_DARK_SURFACE_ALT,
+        border_color=WRT6_DARK_LOGIN_BORDER,
+        border_radius="10px",
+        font_family_contains="Roboto",
+    ),
+    ".title_name": selector(
+        color=WRT6_DARK_TEXT_STRONG,
+        font_family_contains="Roboto",
+    ),
+}
+
+
+def dark_page_spec(page_spec):
+    path = page_spec["path"]
+    if path == "/Main_Login.asp":
+        selectors = {
+            name: dict(spec) for name, spec in WRT6_DARK_LOGIN_SELECTORS.items()
+        }
+    else:
+        link_names = {
+            ".current_fw_release_note",
+            "span.csv_action",
+        }
+        selectors = {
+            name: dark_selector(spec, link=name in link_names)
+            for name, spec in page_spec["selectors"].items()
+        }
+    return page(
+        path,
+        selectors,
+        theme=page_spec["theme"],
+        modern_links=page_spec["modern_links"],
+        banner=page_spec["banner"],
+        allow_errors=page_spec["allow_errors"],
+    )
+
+
+def dark_scenario(spec):
+    pages = [dark_page_spec(item) for item in spec["pages"]]
+    evals = []
+    for expression, expected in spec["evals"]:
+        if expression == WRT6_SPEED_EVAL:
+            expected = (
+                "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
+            )
+        elif expression == WRT6_YANDEX_EVAL:
+            expected = "none"
+        elif expression == WRT6_VPNC_EVAL:
+            expected = "rgb(255, 255, 255),rgb(0, 108, 225)"
+        evals.append((expression, expected))
+    return scenario(
+        spec["name"] + "-black",
+        "wrt6-black",
+        spec["profile"],
+        WRT6_DARK,
+        pages,
+        args=list(spec["args"]),
+        banner_overlap=spec["banner_overlap"],
+        window_size=spec["window_size"],
+        styles=list(spec["styles"]),
+        evals=evals,
+        navigation_baseline=(
+            spec["navigation_baseline"] + "-black"
+            if spec.get("navigation_baseline") else None
+        ),
+        allow_out_of_bounds=tuple(spec["allow_out_of_bounds"]),
+    )
+
+
+for wrt6_spec in [item for item in SCENARIOS if item["kind"] == "wrt6"]:
+    SCENARIOS.append(dark_scenario(wrt6_spec))
+
+SCENARIOS.append(
+    scenario(
+        "branded-rog-wrt6-black", "branded", "gt-be98-rog", WRT6_DARK,
+        [
+            page("/index.asp", theme=LEGACY),
+            page("/Advanced_System_Content.asp", theme=LEGACY),
+            page(
+                "/Main_Login.asp",
+                LOGIN_SELECTORS,
+                theme=False,
+                modern_links=0,
+                banner=False,
+                allow_errors=(r"chdom\.json",),
+            ),
+        ],
+        banner_overlap=False,
+    )
+)
 
 # Every modern scenario gets a light twin, not a hand-picked subset.
 for modern_spec in [item for item in SCENARIOS if item["kind"] == "modern"]:
@@ -1365,6 +1631,8 @@ def default_modern_links(expected_theme, path, theme_arg):
         return 0
     if theme_arg == WRT6:
         return 3 if path == "/Main_Login.asp" else 5
+    if theme_arg == WRT6_DARK:
+        return 2 if path == "/Main_Login.asp" else 5
     if theme_arg == MODERN_LIGHT:
         return 2 if path == "/Main_Login.asp" else 4
     return 1 if path == "/Main_Login.asp" else 3
@@ -1702,7 +1970,7 @@ def check_page(failures, scenario_spec, page_spec, report):
     elif expected_theme == MODERN:
         expected_variant = (
             "dark"
-            if scenario_spec["theme_arg"] == MODERN
+            if scenario_spec["theme_arg"] in (MODERN, WRT6_DARK)
             else "light"
         )
         if actual_variant != expected_variant:
@@ -1710,7 +1978,7 @@ def check_page(failures, scenario_spec, page_spec, report):
                 failures, where,
                 f"variant {actual_variant!r} != {expected_variant!r}",
             )
-        if scenario_spec["theme_arg"] == WRT6:
+        if scenario_spec["theme_arg"] in (WRT6, WRT6_DARK):
             expected_skin = WRT6
         if actual_skin != expected_skin:
             add_failure(
@@ -2063,7 +2331,10 @@ def main():
         return 0
 
     failures = []
-    counts = {"modern": 0, "light": 0, "wrt6": 0, "legacy": 0, "branded": 0}
+    counts = {
+        "modern": 0, "light": 0, "wrt6": 0, "wrt6-black": 0,
+        "legacy": 0, "branded": 0,
+    }
     pages_checked = 0
     navigation_tops = {}
 
@@ -2137,8 +2408,8 @@ def main():
     print(
         f"PASS preview: {pages_checked} real pages in {len(SCENARIOS)} "
         f"scenarios (modern {counts['modern']}, light {counts['light']}, "
-        f"wrt6 {counts['wrt6']}, legacy {counts['legacy']}, "
-        f"branded {counts['branded']}); theme/variant/skin, CSS links, banner, "
+        f"wrt6 {counts['wrt6']}, wrt6-black {counts['wrt6-black']}, "
+        f"legacy {counts['legacy']}, branded {counts['branded']}); theme/variant/skin, CSS links, banner, "
         "overflow, images, selectors, eval results and console clean"
     )
     return 0

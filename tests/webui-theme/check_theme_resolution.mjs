@@ -24,9 +24,11 @@ const LOGIN_END = '/* WEBUI_THEME_LOGIN_END */';
 const LOGIN_CSS = '/css/webui-modern/webui-modern-login.css';
 const LOGIN_LIGHT_CSS = '/css/webui-modern/webui-modern-login-light.css';
 const LOGIN_WRT6_CSS = '/css/webui-modern/webui-modern-login-wrt6.css';
+const LOGIN_WRT6_DARK_CSS = '/css/webui-modern/webui-modern-login-wrt6-dark.css';
 const MODERN = 'modern';
 const MODERN_LIGHT = 'modern-light';
 const WRT6 = 'wrt6';
+const WRT6_DARK = 'wrt6-dark';
 const MODERN_HREFS = [
   '/css/color-table.css',
   '/css/webui-modern/webui-modern.css',
@@ -40,6 +42,11 @@ const MODERN_LIGHT_HREFS = [
 const MODERN_WRT6_HREFS = [
   ...MODERN_LIGHT_HREFS,
   '/css/webui-modern/webui-modern-wrt6.css',
+];
+const MODERN_WRT6_DARK_HREFS = [
+  ...MODERN_HREFS,
+  '/css/webui-modern/webui-modern-wrt6.css',
+  '/css/webui-modern/webui-modern-wrt6-dark.css',
 ];
 const GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart', 'webWrapper', 'webWrapperThrow', 'gundam', 'kimetsu', 'eva'];
 const LOGIN_SUPPORT_GATES = ['rog', 'tuf', 'TS_UI', 'UI4', 'business', 'proart'];
@@ -121,6 +128,7 @@ function runBlock(block, config) {
     _webuiThemeRequestedModern: config.requested === MODERN,
     _webuiThemeRequestedLight: config.requested === MODERN_LIGHT,
     _webuiThemeRequestedWrt6: config.requested === WRT6,
+    _webuiThemeRequestedWrt6Dark: config.requested === WRT6_DARK,
     isSupport(name) {
       return config.flags.includes(name) ? 1 : 0;
     },
@@ -202,6 +210,11 @@ function replaceLoginAspTags(block, config) {
     '<% nvram_match("webui_theme_mode","wrt6","1"); %>',
     config.requested === WRT6 ? '"1"' : '""',
   );
+  rendered = replace(
+    rendered,
+    '<% nvram_match("webui_theme_mode","wrt6-dark","1"); %>',
+    config.requested === WRT6_DARK ? '"1"' : '""',
+  );
   for (const value of ['1', '2', '3']) {
     rendered = replace(
       rendered,
@@ -277,8 +290,12 @@ function checkLoginCase(block, config) {
   }
 
   if (config.expected === 'modern') {
-    const expectedVariant = config.requested === MODERN ? 'dark' : 'light';
-    const expectedSkin = config.requested === WRT6 ? 'wrt6' : null;
+    const expectedVariant =
+      config.requested === MODERN || config.requested === WRT6_DARK
+        ? 'dark'
+        : 'light';
+    const expectedSkin =
+      config.requested === WRT6 || config.requested === WRT6_DARK ? 'wrt6' : null;
     if (result.variantAttributes.length !== 1) {
       problems.push(
         `${config.name}: data-webui-variant was set ` +
@@ -315,6 +332,8 @@ function checkLoginCase(block, config) {
       expectedHrefs = [LOGIN_CSS, LOGIN_LIGHT_CSS];
     } else if (config.requested === WRT6) {
       expectedHrefs = [LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS];
+    } else if (config.requested === WRT6_DARK) {
+      expectedHrefs = [LOGIN_CSS, LOGIN_WRT6_DARK_CSS];
     }
     if (!arraysEqual(result.hrefs, expectedHrefs)) {
       problems.push(
@@ -368,9 +387,14 @@ function loginCases() {
       name: 'wrt6: all support keys false, no CoBrand, non-GD territory',
       requested: WRT6,
     },
+    {
+      ...base,
+      name: 'wrt6-dark: all support keys false, no CoBrand, non-GD territory',
+      requested: WRT6_DARK,
+    },
     { ...base, name: 'legacy requested', requested: 'legacy', expected: 'legacy' },
   ];
-  for (const mode of [MODERN, MODERN_LIGHT, WRT6]) {
+  for (const mode of [MODERN, MODERN_LIGHT, WRT6, WRT6_DARK]) {
     for (const gate of LOGIN_SUPPORT_GATES) {
       cases.push({
         ...base,
@@ -462,7 +486,10 @@ function runLoginMatrix(block) {
     ],
     [
       'force the dark variant',
-      (source) => source.replace('requested ? "dark" : "light"', '"dark"'),
+      (source) => source.replace(
+        '(requested || requestedWrt6Dark) ? "dark" : "light"',
+        '"dark"',
+      ),
       'modern-light: all support keys false, no CoBrand, non-GD territory',
     ],
   ];
@@ -495,7 +522,11 @@ function runLoginMatrix(block) {
 function requestedMatches(value, requested) {
   return (
     typeof value === 'boolean' &&
-    value === (requested === MODERN || requested === MODERN_LIGHT || requested === WRT6)
+    value ===
+      (requested === MODERN ||
+        requested === MODERN_LIGHT ||
+        requested === WRT6 ||
+        requested === WRT6_DARK)
   );
 }
 
@@ -506,18 +537,27 @@ function checkCase(block, config) {
   const modernRequested =
     config.requested === MODERN ||
     config.requested === MODERN_LIGHT ||
-    config.requested === WRT6;
+    config.requested === WRT6 ||
+    config.requested === WRT6_DARK;
   const expectedMode = config.supported && modernRequested ? MODERN : 'legacy';
-  const expectedVariant = config.requested === MODERN ? 'dark' : 'light';
+  const expectedVariant =
+    config.requested === MODERN || config.requested === WRT6_DARK
+      ? 'dark'
+      : 'light';
   const expectedSkin =
-    config.supported && config.requested === WRT6 ? 'wrt6' : null;
+    config.supported &&
+    (config.requested === WRT6 || config.requested === WRT6_DARK)
+      ? 'wrt6'
+      : null;
   const expectedRequestedMode = modernRequested ? config.requested : null;
   const expectedHrefs =
     config.requested === WRT6
       ? MODERN_WRT6_HREFS
-      : expectedVariant === 'light'
-        ? MODERN_LIGHT_HREFS
-        : MODERN_HREFS;
+      : config.requested === WRT6_DARK
+        ? MODERN_WRT6_DARK_HREFS
+        : expectedVariant === 'light'
+          ? MODERN_LIGHT_HREFS
+          : MODERN_HREFS;
   const problems = [];
 
   let result;
@@ -687,6 +727,8 @@ function main() {
   cases.push(makeCase(null, MODERN_LIGHT, 'complete'));
   cases.push(makeCase(null, WRT6, 'loading'));
   cases.push(makeCase(null, WRT6, 'complete'));
+  cases.push(makeCase(null, WRT6_DARK, 'loading'));
+  cases.push(makeCase(null, WRT6_DARK, 'complete'));
   cases.push(makeCase(null, '', 'loading'));
   cases.push(makeCase(null, 'MODERN', 'loading'));
   cases.push(makeCase(null, 'bogus', 'complete'));
@@ -698,6 +740,7 @@ function main() {
       MODERN,
       MODERN_LIGHT,
       WRT6,
+      WRT6_DARK,
       '',
       'MODERN',
       'bogus',
@@ -708,6 +751,7 @@ function main() {
   cases.push(makeCase('rog', MODERN, 'complete'));
   cases.push(makeCase('rog', MODERN_LIGHT, 'complete'));
   cases.push(makeCase('rog', WRT6, 'complete'));
+  cases.push(makeCase('rog', WRT6_DARK, 'complete'));
 
   let passed = 0;
   for (const testCase of cases) {
@@ -749,12 +793,13 @@ function main() {
   }
 
   console.log(
-    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/wrt6/invalid ` +
-      'requests, boolean requested + requestedMode, variant + skin attributes, link order, ' +
-      'document.write + head.appendChild paths, no ?v=, branded no variant); ' +
-      `${loginSummary.count} login cases (modern dark/light, Asuswrt 6, legacy, six build ` +
-      'gates, CoBrand 1/2/3, GD/01 and GD\'/01, webWrapper true/throw, two light ' +
-      'links, three Asuswrt 6 links, one dark link); ' +
+    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/wrt6/` +
+      'wrt6-dark/invalid requests, boolean requested + requestedMode, variant + skin ' +
+      'attributes, link order, document.write + head.appendChild paths, no ?v=, branded ' +
+      'no variant); ' +
+      `${loginSummary.count} login cases (modern dark/light, Asuswrt 6/Black, legacy, six ` +
+      'build gates, CoBrand 1/2/3, GD/01 and GD\'/01, webWrapper true/throw, two light ' +
+      'links, two/three Asuswrt links, one dark link); ' +
       `${loginSummary.mutations} mutation self-tests`,
   );
 }

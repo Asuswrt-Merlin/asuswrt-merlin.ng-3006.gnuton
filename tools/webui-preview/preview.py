@@ -46,12 +46,13 @@ ARTIFACTS = Path(__file__).with_name(".artifacts")
 
 COOKIE_PROFILE = "preview_profile"
 COOKIE_THEME = "preview_theme"
-THEMES = ("legacy", "modern", "modern-light", "wrt6")
+THEMES = ("legacy", "modern", "modern-light", "wrt6", "wrt6-dark")
 THEME_LABELS = {
     "legacy": "Legacy",
     "modern": "Modern (dark)",
     "modern-light": "Modern (light)",
     "wrt6": "Asuswrt 6",
+    "wrt6-dark": "Asuswrt 6 Black",
 }
 
 # Files the build removes from the installed www tree.  Do not serve them.
@@ -1886,7 +1887,8 @@ CLIENT_JS = r"""
 		if (state.ui && state.ui !== 'default') bits.push(state.ui.toUpperCase());
 		bits.push(state.theme === 'modern' ? 'Modern dark' :
 			state.theme === 'modern-light' ? 'Modern light' :
-			state.theme === 'wrt6' ? 'Asuswrt 6' : 'Legacy');
+			state.theme === 'wrt6' ? 'Asuswrt 6' :
+			state.theme === 'wrt6-dark' ? 'Asuswrt 6 Black' : 'Legacy');
 		return bits.join(' \u00b7 ');
 	}
 

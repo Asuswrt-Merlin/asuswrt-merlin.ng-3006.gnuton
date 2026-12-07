@@ -5001,6 +5001,7 @@ WebUI_theme_legacy=Legacy
 WebUI_theme_modern=Modern
 WebUI_theme_modern_light=Modern Light
 WebUI_theme_wrt6=Asuswrt 6
+WebUI_theme_wrt6_dark=Asuswrt 6 Black
 WebUI_theme_mode_desc=Applies to the web interface after the next page refresh. Available on standard (non-ROG/TUF) builds only.
 Configuration_fancy_theme=Fancy
 Continuous_Mode=โหมดถ่ายต่อเนื่อง

@@ -351,6 +351,7 @@ else if(isEva){
 var _webuiThemeRequestedModern = String(<% nvram_match("webui_theme_mode", "modern", "1"); %>) === "1";
 var _webuiThemeRequestedLight = String(<% nvram_match("webui_theme_mode", "modern-light", "1"); %>) === "1";
 var _webuiThemeRequestedWrt6 = String(<% nvram_match("webui_theme_mode", "wrt6", "1"); %>) === "1";
+var _webuiThemeRequestedWrt6Dark = String(<% nvram_match("webui_theme_mode", "wrt6-dark", "1"); %>) === "1";
 /* WEBUI_THEME_START */
 var webuiTheme = (function(){
 	var supported = !isSupport("rog") && !isSupport("tuf") && !isSupport("TS_UI") &&
@@ -364,10 +365,11 @@ var webuiTheme = (function(){
 	}
 	var requestedMode = _webuiThemeRequestedModern ? "modern" :
 	                    _webuiThemeRequestedLight ? "modern-light" :
-	                    _webuiThemeRequestedWrt6 ? "wrt6" : null;
+	                    _webuiThemeRequestedWrt6 ? "wrt6" :
+	                    _webuiThemeRequestedWrt6Dark ? "wrt6-dark" : null;
 	var mode = (supported && requestedMode) ? "modern" : "legacy";
-	var variant = requestedMode === "modern" ? "dark" : "light";
-	var skin = (mode === "modern" && requestedMode === "wrt6") ? "wrt6" : null;
+	var variant = (requestedMode === "modern" || requestedMode === "wrt6-dark") ? "dark" : "light";
+	var skin = (mode === "modern" && (requestedMode === "wrt6" || requestedMode === "wrt6-dark")) ? "wrt6" : null;
 
 	document.documentElement.setAttribute("data-webui-theme", mode);
 
@@ -390,6 +392,9 @@ var webuiTheme = (function(){
 		if(skin){
 			webuiThemeAddCss("/css/webui-modern/webui-modern-wrt6.css");
 		}
+		if(skin && variant === "dark"){
+			webuiThemeAddCss("/css/webui-modern/webui-modern-wrt6-dark.css");
+		}
 	}
 
 	return {
@@ -397,7 +402,8 @@ var webuiTheme = (function(){
 		variant: variant,
 		skin: skin,
 		supported: supported,
-		requested: _webuiThemeRequestedModern || _webuiThemeRequestedLight || _webuiThemeRequestedWrt6,
+		requested: _webuiThemeRequestedModern || _webuiThemeRequestedLight ||
+		           _webuiThemeRequestedWrt6 || _webuiThemeRequestedWrt6Dark,
 		requestedMode: requestedMode
 	};
 })();

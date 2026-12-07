@@ -764,9 +764,10 @@ const sha256 = function a(b){function c(a,b){return a>>>b|a<<32-b}for(var d,e,f=
 /* WEBUI_THEME_LOGIN_START
  * Main_Login.asp does not load state.js (it runs before authentication), so
  * the build matrix is mirrored here. nvram_match() emits only 1 or "", and
- * String() keeps the empty expansion valid JS. All three modern values are
- * read separately; modern-light and wrt6 select the light variant, and wrt6
- * adds its own skin stylesheet after the light login layer.
+ * String() keeps the empty expansion valid JS. All four modern values are
+ * read separately; modern-light and wrt6 select the light variant, wrt6-dark
+ * selects the dark variant, and the two wrt6 values add their own skin
+ * stylesheet after the shared login layer.
  * The territory check mirrors in_territory_code("GD"), a substring test, so
  * GD/01 is caught. territory_code is a double-quoted literal: ej_nvram_get
  * encodes " & < > for browser requests (and doubles backslashes only for app
@@ -777,6 +778,7 @@ const sha256 = function a(b){function c(a,b){return a>>>b|a<<32-b}for(var d,e,f=
 	var requested = String(<% nvram_match("webui_theme_mode","modern","1"); %>) === "1";
 	var requestedLight = String(<% nvram_match("webui_theme_mode","modern-light","1"); %>) === "1";
 	var requestedWrt6 = String(<% nvram_match("webui_theme_mode","wrt6","1"); %>) === "1";
+	var requestedWrt6Dark = String(<% nvram_match("webui_theme_mode","wrt6-dark","1"); %>) === "1";
 	var coBrand = String(<% nvram_match("CoBrand","1","1"); %>) === "1" ||
 		String(<% nvram_match("CoBrand","2","1"); %>) === "1" ||
 		String(<% nvram_match("CoBrand","3","1"); %>) === "1";
@@ -790,17 +792,22 @@ const sha256 = function a(b){function c(a,b){return a>>>b|a<<32-b}for(var d,e,f=
 	} catch(e) {
 		supported = false;
 	}
-	if((requested || requestedLight || requestedWrt6) && supported){
-		var variant = requested ? "dark" : "light";
+	if((requested || requestedLight || requestedWrt6 || requestedWrt6Dark) && supported){
+		var variant = (requested || requestedWrt6Dark) ? "dark" : "light";
 		document.documentElement.setAttribute("data-webui-theme", "modern");
 		document.documentElement.setAttribute("data-webui-variant", variant);
 		document.write('<link rel="stylesheet" type="text/css" href="/css/webui-modern/webui-modern-login.css">');
 		if(variant === "light"){
 			document.write('<link rel="stylesheet" type="text/css" href="/css/webui-modern/webui-modern-login-light.css">');
 		}
-		if(requestedWrt6){
+		if(requestedWrt6 || requestedWrt6Dark){
 			document.documentElement.setAttribute("data-webui-skin", "wrt6");
+		}
+		if(requestedWrt6){
 			document.write('<link rel="stylesheet" type="text/css" href="/css/webui-modern/webui-modern-login-wrt6.css">');
+		}
+		if(requestedWrt6Dark){
+			document.write('<link rel="stylesheet" type="text/css" href="/css/webui-modern/webui-modern-login-wrt6-dark.css">');
 		}
 	}
 	else{

@@ -1,4 +1,4 @@
-# Web UI Legacy/Modern/Asuswrt 6 appearance
+# Web UI Legacy/Modern/Asuswrt 6 / Asuswrt 6 Black appearance
 
 Runtime appearance switch for the router administration web UI (issue #49,
 Phase 1 and Phase 2 core). This document covers how the setting works, which
@@ -20,12 +20,14 @@ Files involved:
 | Light login layer | `release/src/router/www/css/webui-modern/webui-modern-login-light.css` |
 | Asuswrt 6 admin skin | `release/src/router/www/css/webui-modern/webui-modern-wrt6.css` |
 | Asuswrt 6 login skin | `release/src/router/www/css/webui-modern/webui-modern-login-wrt6.css` |
+| Asuswrt 6 Black admin palette | `release/src/router/www/css/webui-modern/webui-modern-wrt6-dark.css` |
+| Asuswrt 6 Black login skin | `release/src/router/www/css/webui-modern/webui-modern-login-wrt6-dark.css` |
 | Icon files | `release/src/router/www/images/webui-modern/icons/*.svg` |
 | Checks | `tests/webui-theme/` |
 
 ## Overview
 
-The admin UI has four theme settings:
+The admin UI has five theme settings:
 
 - **Legacy** (default): the existing Asuswrt-Merlin look, unchanged. No modern
   CSS is requested in this mode.
@@ -43,8 +45,13 @@ The admin UI has four theme settings:
   banner/menu; it deliberately does not ship the Bootstrap SPA or the new
   settings shell. Admin pages load the Modern Light layer first and then
   `webui-modern-wrt6.css`; the login page loads the light login layer and then
-  `webui-modern-login-wrt6.css`. It is available on the same standard builds as
-  Modern and Modern Light.
+  `webui-modern-login-wrt6.css`.
+- **Asuswrt 6 Black**: the same Asuswrt 6 structure with a near-black palette:
+  a `#0B0B0F` canvas, `#151519` cards, soft white text, ASUS blue actions and
+  a lighter blue link colour. It uses the dark Modern base instead of Modern
+  Light, then loads the shared WRT6 skin and the black palette file. The login
+  page uses the dark login layer plus a dedicated black WRT6 card. It is
+  available on the same standard builds as Modern and Modern Light.
 
 The modern layer is opt-in and global. The setting is read while `state.js` is
 rendered, so the new appearance applies on the next page load after Apply.
@@ -60,16 +67,17 @@ hooks are deliberately small: the System switch in
 changing markup: it flattens the legacy bevels, gradients, table borders and
 dark language control with scoped overrides. The login page also uses one small
 inline gate. On an unsupported build, or when the stored value is anything other
-than `modern`, `modern-light` or `wrt6`, `state.js` sets the attribute to
-`legacy` and loads no extra stylesheet. The login page applies the same build
-gating in `Main_Login.asp`.
+than `modern`, `modern-light`, `wrt6` or `wrt6-dark`, `state.js` sets the
+attribute to `legacy` and loads no extra stylesheet. The login page applies the
+same build gating in `Main_Login.asp`.
 
 ## How to switch
 
 1. Log in to the router as an administrator.
 2. Go to **Administration → System**.
 3. Find the **Theme** row (the label is the `Configuration_theme` dictionary
-   key) and choose **Legacy**, **Modern**, **Modern Light** or **Asuswrt 6**.
+   key) and choose **Legacy**, **Modern**, **Modern Light**, **Asuswrt 6** or
+   **Asuswrt 6 Black**.
 4. Click **Apply**. The form is submitted through the normal apply path and the
    page reloads with the selected appearance.
 
@@ -83,11 +91,12 @@ Because the CSS links are injected by `state.js`, admin pages get the modern
 layer from that script. The login page does not load `state.js`, so
 `Main_Login.asp` has a small pre-auth gate that mirrors the same matrix and
 injects `webui-modern-login.css` for every modern value. Modern Light and
-Asuswrt 6 set `data-webui-variant="light"`; Modern sets
-`data-webui-variant="dark"`. Asuswrt 6 also sets
-`data-webui-skin="wrt6"` and appends `webui-modern-login-wrt6.css` after the
-light login stylesheet. Other pages that do not load `state.js` keep the legacy
-appearance.
+Asuswrt 6 sets `data-webui-variant="light"`; Modern and Asuswrt 6 Black set
+`data-webui-variant="dark"`. Both WRT6 values set `data-webui-skin="wrt6"`;
+Asuswrt 6 appends `webui-modern-login-wrt6.css` after the light login
+stylesheet, while Asuswrt 6 Black appends
+`webui-modern-login-wrt6-dark.css` after the dark login stylesheet. Other pages
+that do not load `state.js` keep the legacy appearance.
 
 ## Local preview
 
@@ -101,7 +110,7 @@ python3 tools/webui-preview/preview.py --theme modern
 
 Open `http://127.0.0.1:8099/__preview/` to choose a device profile
 (`rt-be82u`, `rt-be58u`, `rt-be82m`, `gt-be98`, `gt-be98-rog`) and switch
-between Legacy, Modern, Modern Light and Asuswrt 6. The tool evaluates the same `<% ... %>`
+between Legacy, Modern, Modern Light, Asuswrt 6 and Asuswrt 6 Black. The tool evaluates the same `<% ... %>`
 and `<#Dictionary#>` tags as the router, applies the same model/brand file
 overlays as `release/src/router/www/Makefile`, and mocks `appGet.cgi`. It is a
 development aid, not an emulator: nvram and client data are fake and forms do
@@ -118,11 +127,12 @@ reach by hovering or clicking.
 
 - **nvram variable:** `webui_theme_mode`
 - **Values:** `legacy` (default), `modern` (dark modern layer),
-  `modern-light` (light modern layer) and `wrt6` (the Asuswrt 6 skin on top of
-  Modern Light).
+  `modern-light` (light modern layer), `wrt6` (the Asuswrt 6 skin on top of
+  Modern Light) and `wrt6-dark` (Asuswrt 6 Black on top of the dark Modern
+  base).
 - **Default:** `legacy`, declared in `router_defaults[]` in
   `release/src/router/shared/defaults.c` with the `CKN_STR16` length class
-  (the longest value, `modern-light`, is 12 bytes).
+  (the longest value is still `modern-light`, 12 bytes; `wrt6-dark` is 9).
 - **Written by:** the normal admin form apply. The select's `name` is
   `webui_theme_mode`, and because the name is present in `router_defaults[]`,
   the usual `validate_apply()` write gate accepts and persists it. A value that
@@ -139,9 +149,10 @@ reach by hovering or clicking.
 
 At render time, `state.js` reads the value with
 `nvram_match("webui_theme_mode", "modern", "1")`,
-`nvram_match("webui_theme_mode", "modern-light", "1")` and
-`nvram_match("webui_theme_mode", "wrt6", "1")`, so only the boolean result (`1`
-or `""`) ever reaches JavaScript.
+`nvram_match("webui_theme_mode", "modern-light", "1")`,
+`nvram_match("webui_theme_mode", "wrt6", "1")` and
+`nvram_match("webui_theme_mode", "wrt6-dark", "1")`, so only the boolean result
+(`1` or `""`) ever reaches JavaScript.
 
 ## Supported builds / gating matrix
 
@@ -151,15 +162,15 @@ or `""`) ever reaches JavaScript.
 ```js
 window.webuiTheme = {
     mode: "legacy" | "modern",                      // effective appearance
-    variant: "dark" | "light",                      // dark only for modern
+    variant: "dark" | "light",                      // dark for modern + black
     skin: "wrt6" | null,                            // Asuswrt 6 skin only
     requested: true | false,                        // modern family requested
-    requestedMode: "modern" | "modern-light" | "wrt6" | null,
+    requestedMode: "modern" | "modern-light" | "wrt6" | "wrt6-dark" | null,
     supported: true | false                         // is modern allowed on this build?
 };
 ```
 
-Modern and Modern Light are available only when **none** of these are set:
+Modern, Modern Light, Asuswrt 6 and Asuswrt 6 Black are available only when **none** of these are set:
 
 | Flag | How it is detected | Result |
 |---|---|---|
@@ -193,8 +204,9 @@ Notes:
 - For admin pages `state.js` sets `data-webui-theme` on `<html>` for both modes
   and always sets `data-webui-variant` (`dark` or `light`) when mode is modern.
   All modern values load the extra stylesheets (Modern Light and Asuswrt 6 add
-  the light admin file; Asuswrt 6 also adds `data-webui-skin="wrt6"` and the
-  skin file). The base `Main_Login.asp` sets the same theme attribute itself
+  the light admin file; Asuswrt 6 and Asuswrt 6 Black both add
+  `data-webui-skin="wrt6"` and the shared WRT6 skin, and the black value then
+  adds `webui-modern-wrt6-dark.css`). The base `Main_Login.asp` sets the same theme attribute itself
   (both `modern` and `legacy` explicitly) and sets the same variant attribute in
   the modern branch; branded login overlays may set no attribute at all.
 - `Advanced_System_Content.asp` consumes `webuiTheme.supported` only. It does
@@ -209,11 +221,11 @@ Notes:
   (a substring test, so `GD/01` and a GD value containing a single quote are
   caught), and probes `parent.webWrapper` in `try/catch`. The territory value is
   a double-quoted literal; `check_static.py` pins that exact form. It reads all
-  three modern values with
-  `String(<% nvram_match("webui_theme_mode", "modern"/"modern-light"/"wrt6", "1"); %>)`
+  four modern values with
+  `String(<% nvram_match("webui_theme_mode", "modern"/"modern-light"/"wrt6"/"wrt6-dark", "1"); %>)`
   so every expansion stays valid JavaScript, derives the variant from the dark
-  read, and loads the light and Asuswrt 6 login stylesheets inside their own
-  branches. `check_static.py` pins the login names/values from `state.js`;
+  reads, and loads the light, Asuswrt 6 and Asuswrt 6 Black login stylesheets
+  inside their own branches. `check_static.py` pins the login names/values from `state.js`;
   `check_theme_resolution.mjs` executes the gate across the 43-case
   dark/light/Asuswrt 6/branded matrix and fails on drift. The page fails closed
   to legacy on any exception.
@@ -222,9 +234,9 @@ Notes:
 
 | Surface | Result | Notes |
 |---|---|---|
-| Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern dark/light/Asuswrt 6 | Base layer in `webui-modern.css`; the light palette is `webui-modern-light.css`; the Asuswrt 6 skin adds `webui-modern-wrt6.css` after both |
-| Asuswrt 6 shell detail: white navigation rail, canvas-coloured content column, white cards, pill actions, borderless form grid, dark help labels, flat underline tabs, soft warning strip, Roboto | Asuswrt 6 | The skin keeps the classic DOM and left menu; the Bootstrap SPA/sidebar and the new settings shell are explicitly out of scope |
-| Administration → System, including the new Theme row and its description | Modern dark/light/Asuswrt 6 | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css`; the select offers Modern Light and Asuswrt 6. The skin flattens the form grid, keeps dark help labels with a dotted underline, right-aligns account actions and preserves the firewall input matrix |
+| Admin shell: banner, main menu, content frame, forms, tables, buttons, tabs, scrollbars | Modern dark/light/Asuswrt 6/Asuswrt 6 Black | Base layer in `webui-modern.css`; the light palette is `webui-modern-light.css`; the Asuswrt 6 skin adds `webui-modern-wrt6.css` after both; black adds `webui-modern-wrt6-dark.css` after the skin |
+| Asuswrt 6 shell detail: white navigation rail, canvas-coloured content column, white cards, pill actions, borderless form grid, dark help labels, flat underline tabs, soft warning strip, Roboto | Asuswrt 6 / Asuswrt 6 Black | The skin keeps the classic DOM and left menu; black swaps the palette to a near-black canvas and charcoal cards while keeping the same structure. The Bootstrap SPA/sidebar and the new settings shell are explicitly out of scope |
+| Administration → System, including the new Theme row and its description | Modern dark/light/Asuswrt 6/Asuswrt 6 Black | Base layer plus `#webui_theme_mode_tr` rules in `webui-modern-pages.css`; the select offers Modern Light, Asuswrt 6 and Asuswrt 6 Black. The skin flattens the form grid, keeps dark help labels with a dotted underline, right-aligns account actions and preserves the firewall input matrix |
 | Network Map, AiMesh and QoS pages that share `device-map.css` surfaces | Modern dark/light | Banners, status strip, table rows, band badges and borders in `webui-modern-pages.css`; light also repaints the legacy `#7B888D` panel and `td[bgcolor="#444f53"]` centre cards |
 | Device-map status text (`.tbg2`/`.tbg3`) | Modern dark/light | Dark keeps the yellow-green/red `--green-50`/`--red-50`; light uses the darker `--green-60`/`--red-60` tokens so online/blocked text stays >=3.5:1 on the light rows |
 | System Status panel | Partial (both) | Parent `.statusTitle`/`.NM_radius_bottom_container` and iframe bars, graph text, port labels, tabs and info surfaces are modern; remaining legacy blocks are unchanged artwork |
@@ -242,8 +254,8 @@ Notes:
 | Network Map device icons | Modern dark/light | `#iconInternet`, `#iconRouter`, `#iconClient`, USB/M.2/AiMesh/printer/modem/webcam masks in `webui-modern-pages.css`. Dark rings keep the legacy `white_04.gif`; light replaces only the wrapper background with a static accent ring so the dark sprite tile does not show, and the nested mask icon is untouched. Topology canvases remain legacy |
 | USB application icons | Modern dark/light; Asuswrt 6 layout | `APP_Installation.asp` `.app_list` glyphs are accent masks in `webui-modern-pages.css`; light also repaints the legacy `#FormTitle.app_table` `#4d595d` panel and its text. Per-ID `--wm-app-icon` mapping: AiDisk→usb, Servers/Media Server→server, Printer→printer, 3G/4G→modem, Download Master/Tencent→download, AiCloud→cloud, Time Machine→clock, FileFlex→document (`#fileflex_png`; its apps_array fallback now uses `fileflex_png`, not the Download Master ID), unknown installed-app IDs fall back to `usb.svg`. The legacy sprite is removed only in modern mode and the 80×80 status circle stays visible. Asuswrt 6 left-aligns the app list, removes the inline title underline and drops the legacy minimum height |
 | FormTable text spans | Modern dark/light | Unclassed spans and the listed text classes lose the legacy blue-grey chip; global `.hint-color` warnings use the warning token (yellow on dark, dark amber on light); known inline warning spans keep the warning colour; client-table category descriptions are muted |
-| Header branding | Modern dark/light; Asuswrt 6 | Single flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. Asuswrt 6 uses a 62px bar, compact pill actions and a CSS caret on the language control. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar. Light filters only the white ASUS title image to black; the language dropdown still uses the shipped dark `dropdown_bt.png` control |
-| Login page | Modern dark/light/Asuswrt 6 | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix, sets `data-webui-variant` in the modern branch, and injects `webui-modern-login.css` for every modern value. Asuswrt 6 adds `data-webui-skin="wrt6"` and `webui-modern-login-wrt6.css` (white card, blue gradient button, Roboto, blue top accent). The dark login stylesheet also repaints the inline `!important` scrollbar track/thumb with `--wm-bg`/`--wm-accent`. Modern Light adds `webui-modern-login-light.css` after the dark login stylesheet, overriding the page/card/input/captcha surfaces, the title, the captcha refresh glyph and the legacy `#fff`/`#93d2d9`/`#FC0` literals; the shipped title icon and `#reCaptcha` SVG are darkened for the light card. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; on viewports under 600px high the pseudo-footer is hidden and the card starts at the top so it cannot overlap. `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login with no variant and no modern stylesheets |
+| Header branding | Modern dark/light; Asuswrt 6 / Black | Single flex banner: ASUS and Merlin logos, model name with ellipsis, logout/reboot buttons and the language menu. Asuswrt 6 uses a 62px bar, compact pill actions and a CSS caret on the language control. Asuswrt 6 Black keeps the white ASUS wordmark and inverts the black Merlin wizard mark. The closed banner has no overflow or child overlap at 1280px and 1024px; the open language menu is anchored below the bar and paints above the status bar |
+| Login page | Modern dark/light/Asuswrt 6/Asuswrt 6 Black | `Main_Login.asp` sets `data-webui-theme` before `<body>` with the mirrored build matrix, sets `data-webui-variant` in the modern branch, and injects `webui-modern-login.css` for every modern value. Asuswrt 6 adds `data-webui-skin="wrt6"` and `webui-modern-login-wrt6.css` (white card, blue gradient button, Roboto, blue top accent); Asuswrt 6 Black adds `webui-modern-login-wrt6-dark.css` (charcoal card, white type, blue action). The dark login stylesheet also repaints the inline `!important` scrollbar track/thumb with `--wm-bg`/`--wm-accent`. Modern Light adds `webui-modern-login-light.css` after the dark login stylesheet, overriding the page/card/input/captcha surfaces, the title, the captcha refresh glyph and the legacy `#fff`/`#93d2d9`/`#FC0` literals; the shipped title icon and `#reCaptcha` SVG are darkened for the light card. The dark centered card covers the title/model, inputs, primary button, error/captcha areas and a brand footer; on viewports under 600px high the pseudo-footer is hidden and the card starts at the top so it cannot overlap. `#login_filed` is the stable login-card selector. Legacy, branded, CoBrand and GD profiles keep the legacy login with no variant and no modern stylesheets |
 | QIS wizard | Separate mobile UI | QIS V3 (`QIS_wizard.htm`) is a jQuery Mobile wizard: it loads the shared `css/color-table.css` plus its own `mobile/css/jquery.mobile.css`, `mobile/css/qis.css` and `mobile/css/icon.css`, and sets `data-asuswrt-theme`. It gets no modern rules and is not redesigned in Phase 2 |
 | Error pages, generic popups, AiDisk | Legacy / out of scope | No page-specific support; the AiProtection weakness scan card is covered. Some QIS/AiDisk/popup pages load `state.js` and inherit the base layer only. See the note below |
 | Network-map and AiMesh topology canvases | Legacy (both) | Topology artwork is not redesigned; documented as a Phase 2b limitation |
@@ -251,6 +263,13 @@ Notes:
 | Device-map sprite icons (`.clientIcon`, `.vendorIcon`) | Legacy (both) | Sprite artwork is retained; light repaints only the popup/view containers and chips, not the sprites |
 | Add/edit/remove PNG buttons | Legacy (both) | `accountadd.png`, `accountedit.png` and `accountdelete.png` are 31×31 3-D bitmaps with black outlines; they remain visible on the raised light button surface, and a filter is deliberately not applied because it would invert the whole button |
 | ROG, TUF, TS, UI4, business, proart and CoBrand builds | Unchanged | The gate keeps them on their existing UI |
+
+The light WRT6 pass also repaints legacy components that were fixed dark:
+the shared `/js/table/table.css` header/body, the Notification "Reminds"
+panel, the VPNC V2 iframe chrome, the AiDisk share/permission tables and
+account mask, and the Game Profile module (kept as a deliberate dark gaming
+card with readable text). The dark pass uses the same tokens plus the
+dark-only artwork overrides.
 
 The login page does not load `state.js`; its own gate and
 `webui-modern-login.css` cover it, and none of the login stylesheets are
@@ -294,40 +313,48 @@ plus `webui-modern.css`, `webui-modern-icons.css` and
 `webui-modern-pages.css`; a page that already loads `color-table.css` reuses
 it). A Modern Light admin page requests five: the same four plus
 `webui-modern-light.css`. An Asuswrt 6 admin page requests six: the same five
-plus `webui-modern-wrt6.css`. The dark login page requests one stylesheet
+plus `webui-modern-wrt6.css`. An Asuswrt 6 Black admin page also requests six:
+the four dark files, the shared WRT6 skin and `webui-modern-wrt6-dark.css`; it
+does not load the light file. The dark login page requests one stylesheet
 (`webui-modern-login.css`); the Modern Light login page requests two, adding
 `webui-modern-login-light.css` after the dark login file; the Asuswrt 6 login
-page requests three, adding `webui-modern-login-wrt6.css` last. Login pages do
-not load `color-table.css`. Sizes below are uncompressed files on disk:
+page requests three, adding `webui-modern-login-wrt6.css` last; the Asuswrt 6
+Black login page requests two, adding `webui-modern-login-wrt6-dark.css` after
+the dark login file. Login pages do not load `color-table.css`. Sizes below are uncompressed files on disk:
 
 | Asset | Size |
 |---|---:|
-| `/css/color-table.css` | 112,989 bytes (~110 KiB) |
+| `/css/color-table.css` | 112,425 bytes (~109.8 KiB) |
 | `webui-modern.css` | 23,426 bytes (~22.9 KiB) |
 | `webui-modern-icons.css` | 6,933 bytes (~6.8 KiB) |
 | `webui-modern-pages.css` | 23,402 bytes (~22.9 KiB) |
 | `webui-modern-login.css` | 3,537 bytes (~3.5 KiB) |
 | `webui-modern-light.css` | 5,486 bytes (~5.4 KiB) |
 | `webui-modern-login-light.css` | 1,190 bytes (~1.2 KiB) |
-| `webui-modern-wrt6.css` | 43,008 bytes (~42.0 KiB) |
+| `webui-modern-wrt6.css` | 53,316 bytes (~52.1 KiB) |
 | `webui-modern-login-wrt6.css` | 4,368 bytes (~4.3 KiB) |
+| `webui-modern-wrt6-dark.css` | 4,996 bytes (~4.9 KiB) |
+| `webui-modern-login-wrt6-dark.css` | 5,091 bytes (~5.0 KiB) |
 | **Modern layer subtotal** (four dark + two light files) | **63,974 bytes (~62.5 KiB)** |
-| **Asuswrt 6 skin subtotal** (admin + login) | **47,376 bytes (~46.3 KiB)** |
+| **Asuswrt 6 skin subtotal** (light admin + login) | **57,684 bytes (~56.3 KiB)** |
+| **Asuswrt 6 Black skin subtotal** (black admin + login) | **10,087 bytes (~9.9 KiB)** |
 | Dark files | 57,298 bytes (~56.0 KiB) |
 | Light files | 6,676 bytes (admin 5,486 + login 1,190) |
-| **Colour table plus all modern files** | **224,339 bytes (~219.1 KiB)** |
+| **Modern CSS subtotal** (all ten files) | **131,745 bytes (~128.7 KiB)** |
+| **Colour table plus all modern files** | **244,170 bytes (~238.4 KiB)** |
 
 The CSS check enforces the split budget directly: the dark files must stay
 below 57,344 bytes (the 56 KiB Phase 2 core target) and currently have 46
 bytes of headroom; `webui-modern-light.css` is capped at 5,500 bytes and
 `webui-modern-login-light.css` at 1,200 bytes (the current files have 14 and
 10 bytes of headroom); the two light files together are capped at 6,700 bytes
-(24 bytes of headroom); `webui-modern-wrt6.css` is capped at 45,056 bytes and
-`webui-modern-login-wrt6.css` at 6,144 bytes (current: 43,008 + 4,368); the two
-skin files together are capped at 51,200 bytes (3,824 bytes of headroom); and
-the total must stay below 122,880 bytes (the documented 120 KiB cap) with
-11,530 bytes of headroom. The check prints the current total, dark, light and
-skin sizes plus every limit and its headroom.
+(24 bytes of headroom); `webui-modern-wrt6.css` is capped at 57,344 bytes and
+`webui-modern-login-wrt6.css` at 6,144 bytes; the two light-skin files together
+are capped at 61,440 bytes; the black admin file is capped at 12,288 bytes, the
+black login file at 6,144 bytes and the black pair at 16,384 bytes; and the
+total must stay below 143,360 bytes (the documented 140 KiB cap) with 11,615
+bytes of headroom. The check prints the current total, dark, light, light-skin
+and black-skin sizes plus every limit and its headroom.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
 and injects the links into `<head>` while the document is still loading (with a
 `head.appendChild` fallback for late loads), so there is no flash of unstyled
@@ -343,10 +370,11 @@ cache-buster).
 
 The feature adds no `color-table.css` request in legacy mode; pages that
 already import it still do. It adds none of the modern layer files (four dark,
-two light and the Asuswrt 6 skin pair), and the login page requests
-`webui-modern-login.css` only when its gate resolves to a modern value; Modern
-Light also requests `webui-modern-login-light.css`, and Asuswrt 6 additionally
-requests `webui-modern-login-wrt6.css`.
+two light, the Asuswrt 6 light pair and the Asuswrt 6 Black pair), and the login
+page requests `webui-modern-login.css` only when its gate resolves to a modern
+value; Modern Light also requests `webui-modern-login-light.css`, Asuswrt 6
+additionally requests `webui-modern-login-wrt6.css`, and Asuswrt 6 Black
+requests `webui-modern-login-wrt6-dark.css`.
 
 ## Rollback
 
@@ -439,19 +467,19 @@ No npm, pip or network access is used.
 | Check | What it covers |
 |---|---|
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR16` or larger, and the longest option value (12 bytes) fits the declared class |
-| `asp` | The System row is hidden by default, offers all three values via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
+| `asp` | The System row is hidden by default, offers all five values via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
 | `state` | `state.js` markers, the `nvram_match`/`String()` prelude, block placement, injected CSS paths exist, no `?v=` |
-| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix (both modern reads, variant, dark→light link order) and stylesheet placement, and the split size budget: dark below 57,344 bytes (56 KiB), light admin ≤5,500 bytes, login light ≤1,200 bytes, light total ≤6,700 bytes, total below 65,536 bytes (64 KiB) |
+| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix (four modern reads, variant, dark→light link order) and stylesheet placement, and the split size budget: dark below 57,344 bytes (56 KiB), light admin ≤5,500 bytes, login light ≤1,200 bytes, light total ≤6,700 bytes, WRT6 light skin ≤61,440 bytes, black skin ≤16,384 bytes, total below 143,360 bytes (140 KiB) |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `color-table.css`, or has a fallback; login CSS local tokens/fallbacks are compared with the base; the light login block is light-scoped, covers the dark login tokens plus `--wm-warning: #7A5B00`, and only reads local/inherited tokens or fallbacks; no ROG-only fonts |
 | `icons` | SVG count and XML, 24×24 `viewBox`, `currentColor`, size limit, no scripts/external refs, every legacy painted icon covered or exempted |
-| `dict-static` | All 25 `*.dict` files define the four theme keys plus `Configuration_theme`, with no duplicates |
+| `dict-static` | All 25 `*.dict` files define the six theme keys plus `Configuration_theme`, with no duplicates |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (all 25 dicts, keys survive in the generated `EN.dict`) and a `gendict.pl` smoke test |
 | `dict` | `dict-static` + `dict-pipeline` |
-| `matrix` | `node:vm` run of the extracted `state.js` theme block across the gating matrix, link order, `document.write`/`appendChild` paths and the exported `webuiTheme` object (including a throwing `parent.webWrapper` getter); plus the `Main_Login.asp` pre-auth gate across 29 modern-dark/modern-light/legacy/branded/CoBrand/GD/single-quote/webWrapper cases, asserting the variant, one dark link and two light links, with 5 mutation self-tests. The rest of `state.js` is not executed; `check_static.py` pins the guarded top-of-file `parent.webWrapper` probe |
-| `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references the dark and light stylesheets, which resolve in dark→light order; the ASP row and `EN.dict` agree on the four keys |
-| `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF` and `color-table.css`; `README-merlin.txt` mentions `Legacy/Modern`, `Modern Light` and `Administration - System` |
+| `matrix` | `node:vm` run of the extracted `state.js` theme block across 105 gating/link-order cases (modern, Modern Light, Asuswrt 6, Asuswrt 6 Black, legacy, invalid values and branded builds), `document.write`/`appendChild` paths and the exported `webuiTheme` object (including a throwing `parent.webWrapper` getter); plus the `Main_Login.asp` pre-auth gate across 57 modern-dark/modern-light/Asuswrt 6/Black/legacy/branded/CoBrand/GD/single-quote/webWrapper cases, asserting the variant, one dark link, two light links and the black WRT6 link, with 5 mutation self-tests. The rest of `state.js` is not executed; `check_static.py` pins the guarded top-of-file `parent.webWrapper` probe |
+| `contract` | Every CSS/icon path injected by `state.js` exists; the login gate references the dark, light, WRT6 and black WRT6 stylesheets, which resolve in load order; the ASP row and `EN.dict` agree on the six keys |
+| `docs` | This file mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `color-table.css` and `Asuswrt 6 Black`; `README-merlin.txt` mentions `Legacy/Modern`, `Modern Light`, `Asuswrt 6 Black` and `Administration - System` |
 | `visual` | Headless-Chrome computed-style smoke test and screenshots in `tests/webui-theme/.artifacts/`. Shell fixture: legacy textures replaced, modern body/title/muted/warning/button contrast, `.FormTable` cell/header surfaces, light switch off/on backgrounds and the 24px knob travel, logo/icon masks and the 54px banner at 1280/1024. Pages fixture: dark surfaces stay dark, light surfaces turn light, the Network Map `#nmCard` is surface-alt with readable text, dark USB/M.2 rings keep `white_04.gif` while light uses the accent ring, light device-map popups repaint their surfaces, inline white text, `.ipMethodTag` chips (card and view-list paths) and `.clientlist_dropdown`/`.clientlist_dropdown_expand` text with contrast checks, light `.tbg2`/`.tbg3` keep >=3.5:1 status contrast, the System select shows `modern-light`, and no horizontal overflow |
-| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 70 pages across 50 modern/light/legacy/branded scenarios (modern 21, light 21, legacy 10, branded 18). Every modern scenario is cloned with `--theme modern-light` and the light selector assertions, so the light pass covers admin, 1024, the language dropdown, APP, Parental populated/empty, IPv6 empty/enabled, Advanced IPv6 `disabled`/`dhcp6`, IPv61 visible/hidden, VPN inactive/configured, System, AiProtection home, WebProtector/YandexDNS, login and short-view login. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme and variant, modern link counts (one dark login link, two light login links), banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, the light `#single_wan_status`/`#clients_td` card surfaces, APP `.app_table`/`.app_desc` colours, Parental warning colour and `#system_time` surface/contrast, the System `FormTable tbody td` surface, APP icon masks, AiProtection home card masks and accent fills, Parental Controls populated/empty (including `.add_btn` and the add/delete/generate handler eval), IPv6 empty/enabled and `disabled`/`dhcp6`, the IPv61 `dhcp6` input surface in visible and hidden states, VPN inactive/configured including the muted inline-cyan headers, the System theme row (including the selected Modern Light option), the AiProtection/YandexDNS `#mainTable_table` rows, the light login card colours and `#login_filed`, the light `#reCaptcha` filter, the dark login card, and the short-view login footer/card position. The light stored value is also checked on ROG and the TUF/TS_UI/UI4/business/proart/CoBrand/GD gates, which must keep the legacy login with no variant and zero modern links. For the open language menu it asserts the navigation top is unchanged and a `<dd>` paints below the 54px banner. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
+| `preview` | Real-page check through `tools/webui-preview/preview.py --probe`: 156 pages across 90 modern/light/WRT6/WRT6-black/legacy/branded scenarios (modern 22, light 22, WRT6 32, WRT6 Black 32, legacy 10, branded 38). Every modern scenario is cloned with `--theme modern-light`; every WRT6 scenario is cloned with `--theme wrt6-dark`, so the black pass covers the same admin, System, APP, Parental, login, language, 1024px, controls, firmware, firewall, AiProtection, QoS, Traffic Analyzer, AI Mesh, OpenVPN, DHCP and GameBoost checks as the light WRT6 pass. Most run at 1280x900; a 1024x900 pass covers `/index.asp` and `/Advanced_System_Content.asp`, and a second 1024px pass forces the language menu open with `--style`. One short-view login error probe requests 320x480 but Chrome reports an effective 500x393 viewport; the separate manual 320x480 screenshot is the 320px visual check. Asserts theme and variant, modern link counts (one dark login link, two light login links, two black WRT6 login links), banner containment, no horizontal overflow, no broken visible images, no uncaught errors, `--eval` results, network-map icon masks and accent fills, the light/black card surfaces, APP and Parental text, IPv6/VPN surfaces, the System theme row, AiProtection home and weakness surfaces, the light and black login cards, the language menu, and the black chart/label and YandexDNS filter checks. The stored values are also checked on ROG and the TUF/TS_UI/UI4/business/proart/CoBrand/GD gates, which must keep the legacy login with no variant and zero modern links. Not in the default local run; runs on pull requests in CI; prints `SKIP preview: no headless Chrome` and exits 0 without Chrome |
 
 `--only visual` and `--only preview` need `google-chrome`,
 `google-chrome-stable`, `chromium` or `chromium-browser`. Without one they print
@@ -481,7 +509,10 @@ pip or network access is involved.
 ## Developer notes
 
 - **Scoping is mandatory.** Every selector in `css/webui-modern/*.css` must
-  start with `html[data-webui-theme="modern"]`. Only `@media` and `@supports`
+  start with `html[data-webui-theme="modern"]`. The WRT6 structural skin uses
+  `html[data-webui-theme="modern"][data-webui-skin="wrt6"]`; the light and
+  black palette blocks add `[data-webui-variant="light"]` and
+  `[data-webui-variant="dark"]` respectively. Only `@media` and `@supports`
   at-rules are allowed. No `@import`, external URL, `javascript:`,
   `expression(` or `behavior:`.
 - **Use the tokens, not a second palette.** The `--wm-*` aliases at the top of
@@ -495,12 +526,16 @@ pip or network access is involved.
   local nor fallbacked. The two light files are deliberate light values, not
   aliases of the dark files; `webui-modern-login-light.css` inherits the dark
   login tokens at runtime and only needs to declare the palette it changes.
+  `webui-modern-wrt6-dark.css` mirrors the light WRT6 token set and adds the
+  action/link split (`--wrt6-action`, `--wrt6-link`) plus the dark-only artwork
+  overrides. Keep both palettes in sync; `check_static.py` compares them.
 - **Keep the layer inside the split budget.** The dark `webui-modern-*` files
-  together must stay below the 57,344-byte Phase 2 core target (571 bytes of
+  together must stay below the 57,344-byte Phase 2 core target (46 bytes of
   headroom); the light admin file is limited to 5,500 bytes (14 bytes left),
   the login light file to 1,200 bytes (10 bytes left) and both light files to
-  6,700 bytes (24 bytes left); the total must stay below the 65,536-byte Phase
-  2b cap (2,087 bytes of headroom). The CSS check reports every size and limit.
+  6,700 bytes (24 bytes left); the WRT6 light pair is capped at 61,440 bytes,
+  the black pair at 16,384 bytes and the total at 143,360 bytes (11,615 bytes of
+  headroom). The CSS check reports every size and limit.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification
   comment next to the declaration. The check reports the total and the number
@@ -509,10 +544,11 @@ pip or network access is involved.
   matrix (`rog`, `tuf`, `TS_UI`, `UI4`, `business`, `proart`, CoBrand 1/2/3,
   `GD` territory, `parent.webWrapper`). If a new branded build is added, update
   both places; `check_static.py` derives the expected names from `state.js`.
-  The gate must read both modern values, set `data-webui-theme` to both
+  The gate must read all four modern values, set `data-webui-theme` to both
   `modern` and `legacy`, set `data-webui-variant` only in the modern branch,
-  load the dark login stylesheet before the optional light one, and fail closed
-  on any exception.
+  load the dark login stylesheet before the optional light one, load the black
+  WRT6 stylesheet only in the `requestedWrt6Dark` branch, and fail closed on
+  any exception.
 - **Adding an icon.** Put a 24×24 `viewBox` SVG in
   `images/webui-modern/icons/` using `currentColor`, no scripts and no external
   references, and keep each file under 4 KiB. Add the mask rule and the
@@ -526,9 +562,9 @@ pip or network access is involved.
 - **Adding a stylesheet.** Append it to the link list in `state.js` in load
   order and update the expected list in
   `tests/webui-theme/check_theme_resolution.mjs`. The login stylesheets are the
-  exception: `Main_Login.asp` injects `webui-modern-login.css` and then, only
-  for the light variant, `webui-modern-login-light.css` with `document.write()`
-  through its own gate, so they are not in the `state.js` list. Do not add
+  exception: `Main_Login.asp` injects `webui-modern-login.css`, then the light
+  login file for the light variant, then the WRT6 light or black WRT6 file in
+  its own branch, so they are not in the `state.js` list. Do not add
   `?v=`; the tests reject it and the CSS route does not need it.
 - **Run the tests while iterating.** `--only css --only tokens --only icons
   --only contract` is the fast loop; run the full harness before committing.
@@ -555,7 +591,11 @@ Current limitations:
 - The shell keeps its fixed 998px width and 185/204px menu columns; this is not
   a responsive redesign.
 - The setting is global, not per user or per browser.
-- The four theme dictionary keys currently use English text in all 25
+- Asuswrt 6 Black uses the same legacy artwork limitations as the light WRT6
+  skin: topology canvases, QoS band artwork and sprite-based device icons keep
+  their shipped artwork. The black palette adds targeted filters for the Merlin
+  wizard mark, the AiProtection scenario and the footer help glyph.
+- The six theme dictionary keys currently use English text in all 25
   dictionaries; translations can be added later without code changes.
 - The QIS wizard is a separate jQuery Mobile UI with no modern rules and is not
   redesigned in Phase 2. Error pages, generic popups and AiDisk are not styled;
@@ -600,8 +640,9 @@ For the next `updates/` note:
 
 ```text
 Web interface:
-- NEW: Optional Legacy/Modern/Modern Light web UI appearance on standard
-  non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand). Modern has
-  dark and light palettes; switch under Administration - System, applies on
-  the next page refresh, no reboot required. The default remains Legacy.
+- NEW: Optional Legacy/Modern/Modern Light/Asuswrt 6/Asuswrt 6 Black web UI
+  appearance on standard non-branded builds (not ROG/TUF/TS/UI4/business/
+  proart/CoBrand). Modern has dark and light palettes; Asuswrt 6 has light and
+  black palettes. Switch under Administration - System, applies on the next
+  page refresh, no reboot required. The default remains Legacy.
 ```

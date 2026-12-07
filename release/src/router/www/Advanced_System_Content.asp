@@ -2941,6 +2941,7 @@ function Get_Component_reboot_schedule_ui(config){
 							<option value="modern" <% nvram_match("webui_theme_mode", "modern", "selected"); %>><#WebUI_theme_modern#></option>
 							<option value="modern-light" <% nvram_match("webui_theme_mode", "modern-light", "selected"); %>><#WebUI_theme_modern_light#></option>
 							<option value="wrt6" <% nvram_match("webui_theme_mode", "wrt6", "selected"); %>><#WebUI_theme_wrt6#></option>
+							<option value="wrt6-dark" <% nvram_match("webui_theme_mode", "wrt6-dark", "selected"); %>><#WebUI_theme_wrt6_dark#></option>
 						</select>
 						<div class="formfontdesc"><#WebUI_theme_mode_desc#></div>
 					</td>
