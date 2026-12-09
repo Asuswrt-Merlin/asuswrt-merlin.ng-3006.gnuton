@@ -891,8 +891,11 @@ WRT6_INDEX_SELECTORS = {
     ".content > tbody > tr > td:nth-child(3)": selector(
         count=1,
         visible=True,
-        background_color=WRT6_BG,
+        background_color=WRT6_SURFACE,
         border_radius="0px 18px 18px 0px",
+    ),
+    ".statusBar": selector(
+        background_color=WRT6_SURFACE,
     ),
     ".menuClicked": selector(
         background_color=WRT6_ACCENT,
@@ -943,6 +946,15 @@ WRT6_INDEX_EVAL = (
     "(function () {"
     "var status = document.querySelector('#single_wan_status');"
     "if (!status) return true;"
+    "var menus = document.querySelectorAll('#mainMenu .menu');"
+    "var rail = document.querySelector('.content > tbody > tr > td:nth-child(2)')"
+    ".getBoundingClientRect();"
+    "var clicked = document.querySelector('.menuClicked');"
+    "var menuFits = clicked && Array.prototype.every.call(menus, function (m) {"
+    "var r = m.getBoundingClientRect();"
+    "return r.width <= rail.width - 20 && r.right <= rail.right - 10;"
+    "}) && Math.abs(clicked.getBoundingClientRect().width -"
+    "menus[0].getBoundingClientRect().width) < 1;"
     "var title = document.querySelector('.statusTitle').getBoundingClientRect();"
     "var body = document.querySelector('.NM_radius_bottom_container')"
     ".getBoundingClientRect();"
@@ -952,7 +964,8 @@ WRT6_INDEX_EVAL = (
     "var hint = document.querySelector('.radio_hint');"
     "var hintFits = !hint || hint.getBoundingClientRect().right <= "
     "hint.parentElement.getBoundingClientRect().right + 1;"
-    "return Math.abs(title.left - body.left) < 1 && "
+    "return menuFits && "
+    "Math.abs(title.left - body.left) < 1 && "
     "Math.abs(title.right - body.right) < 1 && "
     "parseFloat(cs.paddingLeft) >= 10 && "
     "cs.borderLeftWidth === '0px' && "
@@ -1568,7 +1581,9 @@ def dark_scenario(spec):
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
             )
         elif expression == WRT6_SHELL_EVAL:
-            expected = "760,998,0,0"
+            # The black skin now uses the light skin's 12px card gutter in the
+            # central column, so the shell probe reports 12px on both sides.
+            expected = "760,998,12,12"
         elif expression == WRT6_YANDEX_EVAL:
             expected = "none"
         elif expression == WRT6_VPNC_EVAL:
