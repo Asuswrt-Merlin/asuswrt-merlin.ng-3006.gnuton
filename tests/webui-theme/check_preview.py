@@ -78,7 +78,7 @@ WRT6_DARK_BORDER_STRONG = "rgb(124, 124, 128)"
 WRT6_DARK_SECTION = "rgb(49, 49, 49)"
 WRT6_DARK_HEADER_BORDER = "rgb(124, 124, 128)"
 WRT6_DARK_NAV_BG = "rgb(28, 28, 30)"
-WRT6_DARK_LOGIN_BORDER = "rgb(56, 56, 58)"
+WRT6_DARK_LOGIN_BORDER = "rgb(124, 124, 128)"
 WRT6_DARK_WARNING = "rgb(245, 196, 81)"
 
 
@@ -1566,7 +1566,7 @@ WRT6_DARK_LOGIN_SELECTORS = {
     ),
     "input[name=login_passwd]": selector(
         background_color=WRT6_DARK_SURFACE_ALT,
-        border_color=WRT6_DARK_BORDER,
+        border_color=WRT6_DARK_LOGIN_BORDER,
         border_radius="8px",
         font_family_contains="Roboto",
     ),
@@ -1611,7 +1611,7 @@ def dark_scenario(spec):
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
             )
         elif expression == WRT6_SHELL_EVAL:
-            expected = "760,998,0,0"
+            expected = "760,1009,12,12"
         elif expression == WRT6_YANDEX_EVAL:
             expected = "none"
         elif expression == WRT6_VPNC_EVAL:

@@ -432,8 +432,8 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > 
 	border-radius: 0 12px 12px 0;
 }
 
-/* Light content column: neutral surface with a real card gutter. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) {
+/* Content column: neutral surface with a real card gutter in both palettes. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) {
 	background-color: var(--wrt6-canvas);
 	background-image: none !important; /* beats the legacy middown_bg reset */
 	box-sizing: border-box;
@@ -446,6 +446,13 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > 
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #mainMenu {
 	padding: 8px 0 16px;
+}
+
+/* The base layer covers the menu frame edge with --wm-surface. In black that
+ * is the card colour, which would cover the shell rail behind the menu. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #mainMenu > div[style*="margin-top"] {
+	background: var(--wrt6-shell);
+	background-image: none;
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .menu {
@@ -750,6 +757,7 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable td span[style
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable td > span[onclick*="open_chpass"] {
+	color: var(--wrt6-link);
 	float: right;
 }
 
@@ -1182,7 +1190,7 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .tab_item_click {
 	font-size: 13px;
 	font-weight: 600;
 	height: auto;
-	padding: 10px 12px;
+	padding: 10px;
 	white-space: nowrap;
 }
 
@@ -1838,7 +1846,7 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .cp_item_title {
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(#splash_template_brand_name, #terms_service_hyperlink, .splash_template_terms_service_hyperlink) {
-	color: #0051A8;
+	color: var(--wrt6-link-hover);
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .splash_template_continue {
@@ -1847,7 +1855,7 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .splash_template_continu
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] #splash_template_passcode {
-	color: #344054;
+	color: var(--wrt6-text-body);
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .captive_portal_adv_add {

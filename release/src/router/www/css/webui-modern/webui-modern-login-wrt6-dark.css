@@ -73,7 +73,7 @@ html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6
 html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] .form_input,
 html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] #captcha_text {
 	background: var(--wrt6-login-card-alt);
-	border: 1px solid var(--wrt6-login-border);
+	border: 1px solid #7C7C80;
 	border-radius: 8px;
 	color: var(--wrt6-login-text);
 	height: 44px;
@@ -126,7 +126,12 @@ html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6
 	border-radius: 8px;
 }
 
-html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] :is(.login_img, #reCaptcha) {
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] .login_img {
+	filter: brightness(0) invert(1);
+	opacity: 0.92;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] #reCaptcha {
 	filter: none;
 	opacity: 1;
 }
