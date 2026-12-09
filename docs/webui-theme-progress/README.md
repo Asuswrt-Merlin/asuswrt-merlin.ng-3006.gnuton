@@ -21,3 +21,7 @@ The black `aidisk` capture uses `--theme wrt6-dark` and `/aidisk.asp`.
 
 Follow-up captures for the content gutter, GameBoost/Gear Accelerator canvas
 and Traffic Analyzer/card fixes are in [`round2/`](round2/).
+
+The UI4-inspired refresh (left-bar menu, outline secondary actions, separated
+table headers, fields/checkboxes, 8px controls and flat login cards) is in
+[`round3/`](round3/).
