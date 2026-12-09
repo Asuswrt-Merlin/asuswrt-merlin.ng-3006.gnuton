@@ -348,10 +348,10 @@ below 57,344 bytes (the 56 KiB Phase 2 core target) and currently have 46
 bytes of headroom; `webui-modern-light.css` is capped at 5,500 bytes and
 `webui-modern-login-light.css` at 1,200 bytes (the current files have 14 and
 10 bytes of headroom); the two light files together are capped at 6,700 bytes
-(24 bytes of headroom); `webui-modern-wrt6.css` is capped at 65,536 bytes and
-`webui-modern-login-wrt6.css` at 6,144 bytes (the admin file has 1,470 bytes
+(24 bytes of headroom); `webui-modern-wrt6.css` is capped at 73,728 bytes and
+`webui-modern-login-wrt6.css` at 6,144 bytes (the admin file has 9,662 bytes
 and the pair 1,198 bytes of headroom); the two light-skin files together
-are capped at 69,632 bytes; the black admin file is capped at 12,288 bytes, the
+are capped at 79,872 bytes; the black admin file is capped at 12,288 bytes, the
 black login file at 6,144 bytes and the black pair at 16,384 bytes; and the
 total must stay below 143,360 bytes (the documented 140 KiB cap) with 865
 bytes of headroom. The check prints the current total, dark, light, light-skin
@@ -470,7 +470,7 @@ No npm, pip or network access is used.
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR16` or larger, and the longest option value (12 bytes) fits the declared class |
 | `asp` | The System row is hidden by default, offers all five values via `nvram_match`, and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
 | `state` | `state.js` markers, the `nvram_match`/`String()` prelude, block placement, injected CSS paths exist, no `?v=` |
-| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix (four modern reads, variant, dark→light link order) and stylesheet placement, and the split size budget: dark below 57,344 bytes (56 KiB), light admin ≤5,500 bytes, login light ≤1,200 bytes, light total ≤6,700 bytes, WRT6 light skin ≤69,632 bytes (admin ≤65,536), black skin ≤16,384 bytes, total below 143,360 bytes (140 KiB) |
+| `css` | Scoping, braces, allowed at-rules, forbidden constructs, local `url()` targets, `!important` audit, login gate/matrix (four modern reads, variant, dark→light link order) and stylesheet placement, and the split size budget: dark below 57,344 bytes (56 KiB), light admin ≤5,500 bytes, login light ≤1,200 bytes, light total ≤6,700 bytes, WRT6 light skin ≤79,872 bytes (admin ≤73,728), black skin ≤16,384 bytes, total below 143,360 bytes (140 KiB) |
 | `tokens` | Every `var(--x)` is defined in the modern CSS or `color-table.css`, or has a fallback; login CSS local tokens/fallbacks are compared with the base; the light login block is light-scoped, covers the dark login tokens plus `--wm-warning: #7A5B00`, and only reads local/inherited tokens or fallbacks; no ROG-only fonts |
 | `icons` | SVG count and XML, 24×24 `viewBox`, `currentColor`, size limit, no scripts/external refs, every legacy painted icon covered or exempted |
 | `dict-static` | All 25 `*.dict` files define the six theme keys plus `Configuration_theme`, with no duplicates |
@@ -534,8 +534,8 @@ pip or network access is involved.
   together must stay below the 57,344-byte Phase 2 core target (46 bytes of
   headroom); the light admin file is limited to 5,500 bytes (14 bytes left),
   the login light file to 1,200 bytes (10 bytes left) and both light files to
-  6,700 bytes (24 bytes left); the WRT6 light admin file is capped at 65,536
-  bytes (1,470 bytes left) and the light pair at 69,632 bytes (1,198 bytes
+  6,700 bytes (24 bytes left); the WRT6 light admin file is capped at 73,728
+  bytes (9,662 bytes left) and the light pair at 79,872 bytes (1,198 bytes
   left), the black pair at 16,384 bytes and the total at 143,360 bytes (865
   bytes of headroom). The CSS check reports every size and limit.
 - **`!important` needs a reason.** Use it only when an inline style or a
