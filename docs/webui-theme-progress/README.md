@@ -18,3 +18,6 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
 ```
 
 The black `aidisk` capture uses `--theme wrt6-dark` and `/aidisk.asp`.
+
+Follow-up captures for the content gutter, GameBoost/Gear Accelerator canvas
+and Traffic Analyzer/card fixes are in [`round2/`](round2/).

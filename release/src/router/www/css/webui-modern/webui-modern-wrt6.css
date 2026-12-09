@@ -1765,3 +1765,83 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .right-desc {
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] :is(div[style*="game.svg" i], img[src*="game.svg" i]) {
 	filter: brightness(0.3);
 }
+
+/* Asuswrt 6 light content gutter: fixed legacy tables leave the right spacer
+ * at zero, so reserve a real 12px gutter and use a short top glow instead of
+ * a full-height gradient on short pages. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content {
+	table-layout: fixed;
+}
+
+/* !important beats the legacy middown gradient and inline card padding. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] body .content > tbody > tr > td:nth-child(3) {
+	background-color: var(--wm-bg);
+	background-image: linear-gradient(180deg, #F7F9FB 0, var(--wm-bg) 200px) !important; /* legacy middown gradient */
+	background-repeat: no-repeat;
+	box-sizing: border-box;
+	padding: 0 12px 12px !important; /* inline card padding */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(4) {
+	padding: 0 !important; /* inline legacy spacer */
+	width: 0 !important; /* inline legacy spacer */
+}
+
+/* Override the legacy 740/760px card and 95/98% wrapper widths. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > :is(div, table),
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) #FormTitle {
+	box-sizing: border-box;
+	width: 100% !important; /* legacy fixed card widths */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > :is(div, form) > table[width] {
+	box-sizing: border-box;
+	width: 100% !important; /* legacy percentage wrapper */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > div > table[width],
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle {
+	table-layout: fixed;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle > tbody > tr > td,
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle > tr > td {
+	min-width: 0;
+	width: 100%;
+}
+
+/* Game Profile uses a fixed 769px card frame. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) .border-container {
+	box-sizing: border-box;
+	width: 100% !important; /* fixed legacy frame */
+}
+
+/* Traffic Analyzer keeps its top-five panel inside the new gutter. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #graphical_info_block {
+	margin-right: 0 !important; /* inline -20px */
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #traffic_chart {
+	box-sizing: border-box;
+	display: block;
+	margin: 0 auto;
+	max-width: 100%;
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #top5_info_block {
+	max-width: 100%;
+}
+
+/* Legacy panels that combine display:table, width:100% and padding. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle div[style*="display:table"] {
+	box-sizing: border-box;
+}
+
+/* GameBoost/Gear Accelerator used a translucent or transparent card; on the
+ * new neutral canvas that exposed one large empty gradient area. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle.GB_background_rt,
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle.content_bg {
+	background: var(--wm-surface) !important; /* inline translucent card */
+	border: 1px solid var(--wm-border);
+	border-radius: 12px;
+}

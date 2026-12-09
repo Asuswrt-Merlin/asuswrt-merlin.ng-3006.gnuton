@@ -1415,7 +1415,7 @@ SCENARIOS.append(
         "rt-be82u",
         WRT6,
         [page("/Advanced_Firewall_Content.asp")],
-        evals=[(WRT6_SHELL_EVAL, "760,998")],
+        evals=[(WRT6_SHELL_EVAL, "755,998")],
         dom_theme=MODERN,
     )
 )
@@ -1562,6 +1562,8 @@ def dark_scenario(spec):
             expected = (
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
             )
+        elif expression == WRT6_SHELL_EVAL:
+            expected = "760,998"
         elif expression == WRT6_YANDEX_EVAL:
             expected = "none"
         elif expression == WRT6_VPNC_EVAL:
