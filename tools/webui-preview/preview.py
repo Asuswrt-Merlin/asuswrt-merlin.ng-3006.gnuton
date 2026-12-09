@@ -2319,8 +2319,16 @@ def shot(app: PreviewApp, server: PreviewHTTPServer, pages: Sequence[str]) -> in
         ]
         try:
             proc = subprocess.run(
-                command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+                command,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=30,
             )
+        except subprocess.TimeoutExpired:
+            shutil.rmtree(profile_dir, ignore_errors=True)
+            print(f"FAIL shot: {page_path}: timed out after 30s", file=sys.stderr)
+            continue
         except OSError as error:
             shutil.rmtree(profile_dir, ignore_errors=True)
             print(f"FAIL shot: {page_path}: {error}", file=sys.stderr)
@@ -2372,7 +2380,21 @@ def probe(app: PreviewApp, server: PreviewHTTPServer, pages: Sequence[str]) -> i
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                timeout=30,
             )
+        except subprocess.TimeoutExpired:
+            shutil.rmtree(profile_dir, ignore_errors=True)
+            failures += 1
+            print(
+                json.dumps(
+                    {
+                        "page": page_path,
+                        "error": "probe timed out after 30s",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            continue
         except OSError as error:
             shutil.rmtree(profile_dir, ignore_errors=True)
             failures += 1

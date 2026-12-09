@@ -158,7 +158,9 @@ Chrome with `--dump-dom` for each page. The server appends
 after `<head>` (before the first script) and a reporter before `</body>`, so
 uncaught errors, unhandled rejections and `console.error` calls are captured.
 One compact JSON object is printed per page. Chrome's virtual time budget lets
-page `setTimeout` initialisers run before the report is collected.
+page `setTimeout` initialisers run before the report is collected. A page that
+never finishes loading is stopped after 30 seconds and reported as a timeout so
+the remaining pages still run.
 
 If Chrome/Chromium is not installed the command prints
 `SKIP probe: no Chrome/Chromium found` and exits 0, matching the visual check.

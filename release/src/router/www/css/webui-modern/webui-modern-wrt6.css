@@ -27,6 +27,7 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	--wrt6-warning-bg: #FFF6E8;
 	--wrt6-warning-border: #F5D6A2;
 	--wrt6-warning-text: #8A5A00;
+	--wrt6-warning-bright: #F5C451; /* warning on the dark AiProtection _m panels */
 	--wrt-text-color: var(--wrt6-text-body); /* master aliases used by inline page styles */
 	--wrt-text-muted-color: var(--wrt6-text-subtle);
 	--wrt6-row-hover: #F9FBFD;
@@ -47,9 +48,9 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	--wrt6-shadow-map: drop-shadow(0 1px 2px rgba(16, 24, 40, 0.04)) drop-shadow(0 8px 24px rgba(16, 24, 40, 0.06));
 	--wrt6-band-ring: rgba(0, 108, 225, 0.30);
 	--wrt6-scrollbar: var(--neutral-40, #B3B3B3);
-	--wrt6-gradient-canvas: radial-gradient(900px 420px at 8% -12%, rgba(0, 108, 225, 0.10), transparent 62%),
-		radial-gradient(700px 360px at 94% 0%, rgba(0, 160, 255, 0.08), transparent 58%),
-		linear-gradient(180deg, #FAFCFE 0%, #F3F6FA 42%, #F5F5F5 100%);
+	--wrt6-gradient-canvas: radial-gradient(900px 420px at 8% -12%, rgba(0, 108, 225, 0.18), transparent 62%),
+		radial-gradient(700px 360px at 94% 0%, rgba(0, 160, 255, 0.12), transparent 58%),
+		linear-gradient(180deg, #EDF4FC 0%, #F2F7FC 42%, #F5F5F5 100%);
 	scrollbar-color: var(--wrt6-scrollbar) var(--wm-bg);
 }
 
@@ -77,6 +78,29 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] {
 	--wrt-card-content-emphasis-bg: var(--wm-surface-alt);
 	--wrt-card-content-muted-bg: var(--wm-surface-alt);
 	--wrt-card-content-strong-bg: var(--wm-surface-raised);
+	--wrt-link-color: var(--wrt6-link);
+	--wrt-title-color: var(--wrt6-text-strong);
+	--wrt-warning-color: var(--wm-warning);
+	--wrt-divider-color: var(--wm-border);
+	--wrt-radius: var(--wm-radius);
+	--wrt-radius-sm: var(--wm-radius-sm);
+	--wrt-card-bg: var(--wm-surface);
+	--wrt-card-border: var(--wm-border);
+	--wrt-card-shadow: var(--wrt6-shadow);
+	--wrt-card-radius: var(--wm-radius);
+	--wrt-btn-bg: var(--wm-accent);
+	--wrt-btn-color: var(--wm-on-accent);
+	--wrt-btn-border: var(--wm-accent);
+	--wrt-btn-hover-bg: var(--wm-accent-hover);
+	--wrt-input-bg: var(--wm-surface);
+	--wrt-input-border: var(--wm-border);
+	--wrt-input-color: var(--wm-text);
+	--wrt-modal-bg: var(--wm-surface);
+	--wrt-modal-color: var(--wm-text);
+	--wrt-modal-border-color: var(--wm-border);
+	--wrt-modal-shadow: var(--wrt6-shadow-raised);
+	--wrt-table-bg: var(--wm-surface);
+	--wrt-table-color: var(--wrt6-text-body);
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] body {
@@ -390,6 +414,12 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > 
 	border-radius: 0 18px 18px 0;
 }
 
+/* Light canvas column keeps the gradient. */
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) {
+	background-color: var(--wm-bg);
+	background-image: var(--wrt6-gradient-canvas) !important; /* beats the legacy middown_bg reset */
+}
+
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td.bgarrow {
 	background-image: none !important; /* legacy middown_bg.gif */
 }
@@ -490,7 +520,13 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTitle {
 	border: 1px solid var(--wm-border);
 	border-radius: 12px;
 	box-shadow: var(--wrt6-shadow-soft);
+	color: var(--wrt6-text-body);
 	overflow: hidden;
+}
+
+/* AiDisk writes bgcolor on the table id without the FormTitle class. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle[bgcolor] {
+	background: var(--wm-surface);
 }
 
 /* Let cards grow with their content instead of the viewport. */
@@ -1454,6 +1490,12 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .AiDiskTable {
 	color: var(--wrt6-text-body);
 }
 
+/* AiDisk-1..4 use .aidisk1_table with dark td bgcolor attributes. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.aidisk1_table, .aidisk1_table [bgcolor]) {
+	background: var(--wm-surface);
+	color: var(--wrt6-text-body);
+}
+
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .AiDiskTable th {
 	background: var(--wm-surface-alt);
 	color: var(--wrt6-text-body);
@@ -1560,4 +1602,166 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] #yadns_desc img {
 	html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table th {
 		padding: 9px 10px;
 	}
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTitle .table_text {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #operation_mode_bg {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle .input_option + span[style*="color:white" i] {
+	color: var(--wrt6-text-body) !important; /* inline legacy white */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is([style*="#DBDBDB" i], [style*="rgb(219, 219, 219)" i]) {
+	color: var(--wrt6-text-body) !important; /* inline legacy grey */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is([style*="#c0c0c0" i], [style*="rgb(192, 192, 192)" i]) {
+	color: var(--wrt6-text-body) !important; /* inline legacy grey */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.tableTitleHint, .splash_image_hint, .splash_item_hint, .text_link.yellow) {
+	color: var(--wm-warning);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #NoUSB {
+	color: var(--wm-warning) !important; /* inline legacy #FFCC00 */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .title_num {
+	background-color: var(--wm-surface-raised);
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] [style*="color:#5AD" i] {
+	color: var(--wrt6-link) !important; /* inline legacy #5AD heading */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] [style*="color:#ADD8E6" i] {
+	color: var(--wrt6-text-subtle) !important; /* inline legacy light blue */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] [style*="color:#00c6ff" i] {
+	color: var(--wrt6-link) !important; /* inline legacy VLAN cyan */
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(#FormTitle, .FormTitle) .btn {
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle .switch .container {
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .feature_desc_container .desc {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .feature_desc_container .introduce_hint {
+	color: var(--wrt6-link);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.profile_setting > .title, .item_scenarios_container > .title) {
+	color: var(--wrt6-text-subtle);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .profile_item_container .item_text_container .sub_info {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.cp_page_intro_txt, .splash_item_title, .captive_portal_adv_intro_txt) {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .cp_item_title {
+	color: var(--wrt6-text-strong);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(#splash_template_brand_name, #terms_service_hyperlink, .splash_template_terms_service_hyperlink) {
+	color: #0051A8;
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .splash_template_continue {
+	background-color: var(--wrt6-action);
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #splash_template_passcode {
+	color: #344054;
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .captive_portal_adv_add {
+	background-color: var(--wrt6-action);
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .step_bg {
+	background-color: var(--wm-surface-alt);
+	border-color: var(--wm-border);
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .step_bg:after {
+	border-color: transparent var(--wm-surface-alt);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .step_bg:before {
+	border-left-color: var(--wm-border);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .step_bg.current {
+	background-color: var(--wrt6-action);
+	border-color: var(--wrt6-action);
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .step_bg.current:after {
+	border-color: transparent var(--wrt6-action);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .ookla_info {
+	color: var(--wrt6-text-subtle);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #no_test_result_row {
+	color: var(--neutral-40, #B3B3B3);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .phone_title,
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .instruction_text {
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] body:not(:has(.FormTitle)) :is(.event-hit, .count-hit, .no-data) {
+	color: var(--wrt6-warning-bright);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #appTrafficDiv {
+	background-color: var(--wm-surface);
+	color: var(--wrt6-text-body);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #appTrafficDiv .erHint {
+	color: var(--wm-warning);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] :is(.fw_upload_button, #go_btn, #btn_modify > input.button) {
+	background: var(--wrt6-action);
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .wtfast_button {
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .right-desc {
+	color: var(--neutral-40, #B3B3B3);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] :is(div[style*="game.svg" i], img[src*="game.svg" i]) {
+	filter: brightness(0.3);
 }
