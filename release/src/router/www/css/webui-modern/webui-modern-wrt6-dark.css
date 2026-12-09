@@ -11,25 +11,47 @@
  */
 
 html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] {
-	--wm-bg: #0B0B0F;
-	--wm-surface: #151519;
-	--wm-surface-alt: #1C1C22;
-	--wm-surface-raised: #26262E;
-	--wm-border: #2B2B33;
-	--wm-border-strong: #3A3A44;
+	--wm-bg: #0B0B0B;
+	--wm-surface: #232325;
+	--wm-surface-alt: #2C2C2E;
+	--wm-surface-raised: #3A3A3C;
+	--wm-border: #38383A;
+	--wm-border-strong: #7C7C80;
 	--wm-text: #F5F5F7;
-	--wm-text-muted: #B3B3BA;
+	--wm-text-muted: #9AA0A6;
 	--wm-accent: #006CE1;
 	--wm-accent-hover: #4C9FFF;
 	--wm-accent-strong: #006CE1;
 	--wm-accent-pressed: #00448F;
 	--wm-on-accent: #FFFFFF;
-	--wm-accent-soft: rgba(76, 159, 255, 0.16);
+	--wm-accent-soft: rgba(36, 141, 255, 0.14);
 	--wm-warning: #F5C451;
 	--wrt-badge-warning-color: var(--wm-warning); /* master's alias token for inline warnings */
 	--wm-radius: 0.75rem;
 	--wm-radius-sm: 0.5rem;
-	--wm-focus-ring: 0 0 0 3px rgba(76, 159, 255, 0.28);
+	--wm-focus-ring: 0 0 0 2px #4C9FFF;
+	color-scheme: dark;
+	/* UI4 shell layers: near-black frame, charcoal canvas and lighter cards. */
+	--wrt6-shell: #0B0B0B;
+	--wrt6-canvas: #1C1C1E;
+	--wrt6-card: #232325;
+	--wrt6-fill: #2C2C2E;
+	--wrt6-row-border: #38383A;
+	--wrt6-header-border: #7C7C80;
+	--wrt6-control-border: #7C7C80;
+	--wrt6-table-head: #2C2C2E;
+	--wrt6-section: #313131;
+	--wrt6-game-tile: #232325;
+	--wrt6-nav-active-bg: #1C1C1E;
+	--wrt6-nav-active-text: #FFFFFF;
+	--wrt6-nav-bar: #248DFF;
+	--wrt6-accent-bright: #248DFF;
+	--wrt6-switch-on: #248DFF;
+	--wrt6-chart-1: #248DFF;
+	--wrt6-chart-2: #7FD3F7;
+	--wrt6-chart-3: #9AA0A6;
+	--wrt6-chart-fill: rgba(36, 141, 255, 0.26);
+	--wrt6-chart-track: #3A3A3C;
 	--wrt6-link: #4C9FFF;
 	--wrt6-link-hover: #69B0FF;
 	--wrt6-action: #006CE1;
@@ -39,27 +61,21 @@ html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6
 	--wrt6-warning-text: #F5C451;
 	--wrt-text-color: var(--wrt6-text-body); /* master aliases used by inline page styles */
 	--wrt-text-muted-color: var(--wrt6-text-subtle);
-	--wrt6-row-hover: #1E1E25;
-	--wrt6-text-disabled: #6E6E78;
-	--wrt6-border-soft: #24242B;
-	--wrt6-border-strong: #34343D;
+	--wrt6-row-hover: #2A2A2C;
+	--wrt6-text-disabled: #7C7C80;
+	--wrt6-border-soft: #38383A;
+	--wrt6-border-strong: #7C7C80;
 	--wrt6-text-strong: #FFFFFF;
 	--wrt6-text-body: #D8D8DE;
-	--wrt6-text-subtle: #A0A0AA;
+	--wrt6-text-subtle: #9AA0A6;
 	--wrt6-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.35);
 	--wrt6-shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.50), 0 16px 40px rgba(0, 0, 0, 0.45);
-	--wrt6-shadow-accent: 0 8px 18px rgba(0, 108, 225, 0.28);
 	--wrt6-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
 	--wrt6-shadow-control: 0 1px 3px rgba(0, 0, 0, 0.60);
-	--wrt6-shadow-button: 0 2px 6px rgba(0, 108, 225, 0.22);
-	--wrt6-shadow-button-hover: 0 4px 10px rgba(0, 108, 225, 0.28);
 	--wrt6-shadow-add: 0 1px 2px rgba(0, 0, 0, 0.40);
 	--wrt6-shadow-map: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.50)) drop-shadow(0 8px 24px rgba(0, 0, 0, 0.40));
 	--wrt6-band-ring: rgba(76, 159, 255, 0.36);
 	--wrt6-scrollbar: #4D4D4D;
-	--wrt6-gradient-canvas: radial-gradient(900px 420px at 8% -12%, rgba(0, 108, 225, 0.24), transparent 62%),
-		radial-gradient(700px 360px at 94% 0%, rgba(0, 160, 255, 0.16), transparent 58%),
-		linear-gradient(180deg, #0E0E14 0%, #0B0B0F 48%, #0B0B0F 100%);
 	scrollbar-color: var(--wrt6-scrollbar) var(--wm-bg);
 }
 
@@ -107,6 +123,33 @@ html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6
 /* The dark base leaves disabled controls with the legacy blue-grey. */
 html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] .button_gen_dis {
 	color: var(--wrt6-text-disabled);
+}
+
+/* The dropdown chevron needs the lighter dark stroke. */
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] :is(select.input_option, select.input_option_lang, select.input_option_left, #ruleForm select) {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239AA0A6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Outline secondary actions need the brighter dark accent for text contrast. */
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] .button_gen {
+	border-color: var(--wrt6-accent-bright);
+	color: var(--wrt6-accent-bright);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] .button_gen:hover {
+	border-color: var(--wrt6-link);
+	color: var(--wrt6-link);
+}
+
+/* Keep the primary action solid after the outline override above. */
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] :is(.apply_gen .button_gen, .buttonok a) {
+	border-color: var(--wrt6-action);
+	color: var(--wm-on-accent);
+}
+
+html[data-webui-theme="modern"][data-webui-variant="dark"][data-webui-skin="wrt6"] :is(.apply_gen .button_gen, .buttonok a):hover {
+	border-color: var(--wrt6-action-hover);
+	color: var(--wm-on-accent);
 }
 
 /* Inline white status text on the dark Network Map card. */
