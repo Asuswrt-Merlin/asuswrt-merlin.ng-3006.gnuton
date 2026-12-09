@@ -40,45 +40,32 @@ LIGHT_WARNING = "rgb(122, 91, 0)"
 DARK_MUTED = "rgb(179, 179, 179)"
 # Asuswrt 6 skin palette from webui-modern-wrt6.css.
 WRT6_BG = "rgb(245, 245, 245)"
-WRT6_CANVAS = "rgb(245, 245, 245)"
 WRT6_SURFACE = "rgb(255, 255, 255)"
-WRT6_SURFACE_ALT = "rgb(245, 245, 245)"
-WRT6_TABLE_HEAD = "rgb(242, 242, 242)"
-WRT6_SURFACE_RAISED = "rgb(237, 237, 237)"
+WRT6_SURFACE_ALT = "rgb(245, 247, 250)"
+WRT6_SURFACE_RAISED = "rgb(238, 242, 247)"
 WRT6_TEXT = "rgb(26, 26, 26)"
-WRT6_TEXT_STRONG = "rgb(26, 26, 26)"
-WRT6_TEXT_MUTED = "rgb(102, 102, 102)"
-WRT6_TEXT_SUBTLE = "rgb(102, 102, 102)"
-WRT6_TEXT_BODY = "rgb(51, 51, 51)"
+WRT6_TEXT_STRONG = "rgb(16, 24, 40)"
+WRT6_TEXT_MUTED = "rgb(92, 102, 112)"
+WRT6_TEXT_SUBTLE = "rgb(102, 112, 133)"
+WRT6_TEXT_BODY = "rgb(52, 64, 84)"
 WRT6_ACCENT = "rgb(0, 108, 225)"
-WRT6_ACCENT_BRIGHT = "rgb(36, 141, 255)"
-WRT6_BORDER = "rgb(227, 227, 227)"
-WRT6_BORDER_STRONG = "rgb(138, 138, 142)"
-WRT6_SECTION = "rgb(210, 210, 210)"
-WRT6_HEADER_BORDER = "rgb(138, 138, 142)"
-WRT6_NAV_BG = "rgb(234, 242, 253)"
-WRT6_NAV_TEXT = "rgb(0, 81, 168)"
+WRT6_BORDER = "rgb(228, 232, 239)"
+WRT6_BORDER_STRONG = "rgb(216, 222, 231)"
 WRT6_WARNING = "rgb(138, 90, 0)"
 # Asuswrt 6 Black palette from webui-modern-wrt6-dark.css.
-WRT6_DARK_BG = "rgb(11, 11, 11)"
-WRT6_DARK_CANVAS = "rgb(28, 28, 30)"
-WRT6_DARK_SURFACE = "rgb(35, 35, 37)"
-WRT6_DARK_SURFACE_ALT = "rgb(44, 44, 46)"
-WRT6_DARK_TABLE_HEAD = "rgb(44, 44, 46)"
-WRT6_DARK_SURFACE_RAISED = "rgb(58, 58, 60)"
+WRT6_DARK_BG = "rgb(11, 11, 15)"
+WRT6_DARK_SURFACE = "rgb(21, 21, 25)"
+WRT6_DARK_SURFACE_ALT = "rgb(28, 28, 34)"
+WRT6_DARK_SURFACE_RAISED = "rgb(38, 38, 46)"
 WRT6_DARK_TEXT = "rgb(245, 245, 247)"
 WRT6_DARK_TEXT_STRONG = "rgb(255, 255, 255)"
-WRT6_DARK_TEXT_MUTED = "rgb(154, 160, 166)"
-WRT6_DARK_TEXT_SUBTLE = "rgb(154, 160, 166)"
+WRT6_DARK_TEXT_MUTED = "rgb(179, 179, 186)"
+WRT6_DARK_TEXT_SUBTLE = "rgb(160, 160, 170)"
 WRT6_DARK_TEXT_BODY = "rgb(216, 216, 222)"
 WRT6_DARK_ACCENT = "rgb(0, 108, 225)"
-WRT6_DARK_ACCENT_BRIGHT = "rgb(36, 141, 255)"
-WRT6_DARK_BORDER = "rgb(56, 56, 58)"
-WRT6_DARK_BORDER_STRONG = "rgb(124, 124, 128)"
-WRT6_DARK_SECTION = "rgb(49, 49, 49)"
-WRT6_DARK_HEADER_BORDER = "rgb(124, 124, 128)"
-WRT6_DARK_NAV_BG = "rgb(28, 28, 30)"
-WRT6_DARK_LOGIN_BORDER = "rgb(124, 124, 128)"
+WRT6_DARK_BORDER = "rgb(43, 43, 51)"
+WRT6_DARK_BORDER_STRONG = "rgb(52, 52, 61)"
+WRT6_DARK_LOGIN_BORDER = "rgb(52, 52, 61)"
 WRT6_DARK_WARNING = "rgb(245, 196, 81)"
 
 
@@ -899,20 +886,19 @@ WRT6_INDEX_SELECTORS = {
         count=1,
         visible=True,
         background_color=WRT6_SURFACE,
-        border_radius="12px 12px 0px 0px",
+        border_radius="18px 18px 0px 0px",
     ),
     ".content > tbody > tr > td:nth-child(3)": selector(
         count=1,
         visible=True,
         background_color=WRT6_BG,
-        border_radius="0px 12px 12px 0px",
+        border_radius="0px 18px 18px 0px",
     ),
     ".menuClicked": selector(
-        background_color=WRT6_NAV_BG,
-        color=WRT6_NAV_TEXT,
-        border_radius="0px 8px 8px 0px",
+        background_color=WRT6_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
         min_contrast=4.5,
-        contrast_background=WRT6_NAV_BG,
     ),
     ".menu_Split": selector(
         color=WRT6_TEXT_SUBTLE,
@@ -920,12 +906,10 @@ WRT6_INDEX_SELECTORS = {
         contrast_background=WRT6_SURFACE,
     ),
     ".button_gen": selector(
-        background_color=WRT6_SURFACE,
-        border_color=WRT6_ACCENT,
-        color=WRT6_ACCENT,
-        border_radius="8px",
+        background_color=WRT6_ACCENT,
+        color="rgb(255, 255, 255)",
+        border_radius="10px",
         min_contrast=4.5,
-        contrast_background=WRT6_SURFACE,
     ),
     ".radio_hint": selector(
         background_color="rgb(255, 246, 232)",
@@ -985,28 +969,18 @@ WRT6_SYSTEM_SELECTORS = {
     ),
     ".FormTable": selector(
         background_color=WRT6_SURFACE,
-        border_radius="0px",
+        border_radius="12px",
         font_family_contains="Roboto",
     ),
     "select[name=webui_theme_mode]": selector(
         selected_value=WRT6,
-        background_color=WRT6_SURFACE_ALT,
+        background_color=WRT6_SURFACE,
         border_radius="8px",
     ),
-    ".apply_gen .button_gen": selector(
+    ".button_gen": selector(
         background_color=WRT6_ACCENT,
         color="rgb(255, 255, 255)",
-        border_radius="8px",
-        min_contrast=4.5,
-        contrast_background=WRT6_ACCENT,
-    ),
-    ".button_gen.buttonInTable": selector(
-        background_color=WRT6_SURFACE,
-        border_color=WRT6_ACCENT,
-        color=WRT6_ACCENT,
-        border_radius="8px",
-        min_contrast=4.5,
-        contrast_background=WRT6_SURFACE,
+        border_radius="10px",
     ),
     ".FormTable td span[style*='width: 250px']": selector(
         color=WRT6_TEXT_BODY,
@@ -1018,17 +992,17 @@ WRT6_SYSTEM_SELECTORS = {
 WRT6_LOGIN_SELECTORS = {
     ".div_table.main_field_gap": selector(
         background_color=WRT6_SURFACE,
-        border_radius="12px",
+        border_radius="20px",
     ),
     "input.button": selector(
         background_color=WRT6_ACCENT,
         color="rgb(255, 255, 255)",
-        border_radius="8px",
+        border_radius="10px",
     ),
     "input[name=login_passwd]": selector(
-        background_color=WRT6_SURFACE_ALT,
-        border_color=WRT6_BORDER_STRONG,
-        border_radius="8px",
+        background_color="rgb(255, 255, 255)",
+        border_color="rgb(208, 213, 221)",
+        border_radius="10px",
         font_family_contains="Roboto",
     ),
     ".title_name": selector(
@@ -1215,7 +1189,7 @@ SCENARIOS.append(
                 },
             ),
         ],
-        evals=[(WRT6_CONTROL_EVAL, "34px,0px 10px,border-box")],
+        evals=[(WRT6_CONTROL_EVAL, "36px,0px 10px,border-box")],
         dom_theme=MODERN,
     )
 )
@@ -1235,10 +1209,9 @@ SCENARIOS.append(
                         contrast_background=WRT6_SURFACE,
                     ),
                     "#linkpage_div": selector(
-                        background_color="rgba(0, 0, 0, 0)",
-                        border_color=WRT6_BORDER,
-                        color=WRT6_TEXT_BODY,
-                        border_radius="8px",
+                        background_color=WRT6_ACCENT,
+                        color="rgb(255, 255, 255)",
+                        border_radius="10px",
                     ),
                 },
             ),
@@ -1311,7 +1284,7 @@ SCENARIOS.append(
                     "#textarea": selector(
                         background_color=WRT6_SURFACE_ALT,
                         color=WRT6_TEXT_STRONG,
-                        border_radius="8px",
+                        border_radius="10px",
                     ),
                 },
             ),
@@ -1364,7 +1337,7 @@ SCENARIOS.append(
                 "/Advanced_PortTrigger_Content.asp",
                 {
                     ".tableApi_table th": selector(
-                        background_color=WRT6_TABLE_HEAD,
+                        background_color=WRT6_SURFACE_ALT,
                         color=WRT6_TEXT_BODY,
                     ),
                     ".tableApi_table .data_tr td": selector(
@@ -1380,7 +1353,7 @@ SCENARIOS.append(
                     ".control_bg": selector(
                         background_color=WRT6_SURFACE_ALT,
                         color=WRT6_TEXT_BODY,
-                        border_radius="8px",
+                        border_radius="10px",
                     ),
                 },
                 allow_errors=(r"NTDB_info is not defined",),
@@ -1398,7 +1371,7 @@ SCENARIOS.append(
                 "/device-map/router.asp",
                 {
                     "input.input-size-25": selector(
-                        background_color=WRT6_SURFACE_ALT,
+                        background_color=WRT6_SURFACE,
                         border_color=WRT6_BORDER_STRONG,
                         color=WRT6_TEXT_STRONG,
                         border_radius="8px",
@@ -1461,7 +1434,7 @@ SCENARIOS.append(
         evals=[
             (
                 WRT6_SPEED_EVAL,
-                "rgb(26, 26, 26),rgb(26, 26, 26),rgb(138, 90, 0)",
+                "rgb(16, 24, 40),rgb(16, 24, 40),rgb(138, 90, 0)",
             ),
         ],
         dom_theme=MODERN,
@@ -1496,7 +1469,7 @@ SCENARIOS.append(
         "rt-be82u",
         WRT6,
         [page("/Advanced_VPNClient_Content.asp")],
-        evals=[(WRT6_VPNC_EVAL, "rgb(26, 26, 26),rgb(0, 108, 225)")],
+        evals=[(WRT6_VPNC_EVAL, "rgb(16, 24, 40),rgb(0, 108, 225)")],
         dom_theme=MODERN,
     )
 )
@@ -1506,47 +1479,31 @@ SCENARIOS.append(
 WRT6_DARK_LINK = "rgb(76, 159, 255)"
 WRT6_DARK_COLOR_MAP = {
     WRT6_SURFACE: WRT6_DARK_SURFACE,
+    WRT6_SURFACE_ALT: WRT6_DARK_SURFACE_ALT,
     WRT6_SURFACE_RAISED: WRT6_DARK_SURFACE_RAISED,
-    WRT6_TABLE_HEAD: WRT6_DARK_TABLE_HEAD,
+    WRT6_BG: WRT6_DARK_BG,
     WRT6_TEXT: WRT6_DARK_TEXT,
     WRT6_TEXT_STRONG: WRT6_DARK_TEXT_STRONG,
     WRT6_TEXT_MUTED: WRT6_DARK_TEXT_MUTED,
     WRT6_TEXT_SUBTLE: WRT6_DARK_TEXT_SUBTLE,
     WRT6_TEXT_BODY: WRT6_DARK_TEXT_BODY,
     WRT6_ACCENT: WRT6_DARK_ACCENT,
-    WRT6_ACCENT_BRIGHT: WRT6_DARK_ACCENT_BRIGHT,
     WRT6_BORDER: WRT6_DARK_BORDER,
     WRT6_BORDER_STRONG: WRT6_DARK_BORDER_STRONG,
-    WRT6_SECTION: WRT6_DARK_SECTION,
-    WRT6_HEADER_BORDER: WRT6_DARK_HEADER_BORDER,
-    WRT6_NAV_BG: WRT6_DARK_NAV_BG,
-    WRT6_NAV_TEXT: "rgb(255, 255, 255)",
     WRT6_WARNING: WRT6_DARK_WARNING,
     "rgb(255, 246, 232)": "rgb(42, 33, 8)",
     "rgb(138, 90, 0)": WRT6_DARK_WARNING,
 }
 
 
-def dark_selector(spec, link=False, name=None):
+def dark_selector(spec, link=False):
     result = dict(spec)
     for key in ("background_color", "color", "border_color", "contrast_background"):
         value = result.get(key)
         if key == "color" and value == WRT6_SURFACE:
             continue
-        if key == "contrast_background" and value == WRT6_BG:
-            result[key] = WRT6_DARK_BG
-        elif value == WRT6_SURFACE_ALT:
-            result[key] = WRT6_DARK_SURFACE_ALT
-        elif value in WRT6_DARK_COLOR_MAP:
+        if value in WRT6_DARK_COLOR_MAP:
             result[key] = WRT6_DARK_COLOR_MAP[value]
-    if name and name.endswith("td:nth-child(3)"):
-        result["background_color"] = WRT6_DARK_CANVAS
-    if name == ".banner1":
-        result["background_color"] = WRT6_DARK_BG
-    if name and name.startswith(".button_gen") and spec.get("background_color") == WRT6_SURFACE:
-        result["background_color"] = WRT6_DARK_SURFACE
-        result["border_color"] = WRT6_DARK_ACCENT_BRIGHT
-        result["color"] = WRT6_DARK_ACCENT_BRIGHT
     if link and result.get("color") == WRT6_DARK_ACCENT:
         result["color"] = WRT6_DARK_LINK
     if result.get("selected_value") == WRT6:
@@ -1556,18 +1513,18 @@ def dark_selector(spec, link=False, name=None):
 
 WRT6_DARK_LOGIN_SELECTORS = {
     ".div_table.main_field_gap": selector(
-        background_color=WRT6_DARK_CANVAS,
-        border_radius="12px",
+        background_color=WRT6_DARK_SURFACE,
+        border_radius="20px",
     ),
     "input.button": selector(
         background_color=WRT6_DARK_ACCENT,
         color="rgb(255, 255, 255)",
-        border_radius="8px",
+        border_radius="10px",
     ),
     "input[name=login_passwd]": selector(
         background_color=WRT6_DARK_SURFACE_ALT,
         border_color=WRT6_DARK_LOGIN_BORDER,
-        border_radius="8px",
+        border_radius="10px",
         font_family_contains="Roboto",
     ),
     ".title_name": selector(
@@ -1589,7 +1546,7 @@ def dark_page_spec(page_spec):
             "span.csv_action",
         }
         selectors = {
-            name: dark_selector(spec, link=name in link_names, name=name)
+            name: dark_selector(spec, link=name in link_names)
             for name, spec in page_spec["selectors"].items()
         }
     return page(
@@ -1611,7 +1568,7 @@ def dark_scenario(spec):
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
             )
         elif expression == WRT6_SHELL_EVAL:
-            expected = "760,1009,12,12"
+            expected = "760,998,0,0"
         elif expression == WRT6_YANDEX_EVAL:
             expected = "none"
         elif expression == WRT6_VPNC_EVAL:

@@ -108,7 +108,7 @@ SKIN_DARK_SCOPE = (
 NON_COLOR_TOKENS = ("--wm-radius", "--wm-radius-sm")
 ALL_CHECKS = ("nvram", "asp", "state", "css", "tokens", "skin", "icons", "dict-static")
 FORBIDDEN_CSS = ("@import", "http://", "https://", "javascript:", "expression(", "behavior:")
-SIZE_BUDGET = 153600
+SIZE_BUDGET = 143360
 CORE_TARGET = 57344
 LIGHT_FILES = ("webui-modern-light.css", "webui-modern-login-light.css")
 LIGHT_ADMIN_FILE = "webui-modern-light.css"
@@ -119,9 +119,9 @@ LIGHT_BUDGET = 6700
 SKIN_FILES = ("webui-modern-wrt6.css", "webui-modern-login-wrt6.css")
 SKIN_ADMIN_FILE = "webui-modern-wrt6.css"
 SKIN_LOGIN_FILE = "webui-modern-login-wrt6.css"
-SKIN_ADMIN_BUDGET = 73728
+SKIN_ADMIN_BUDGET = 65536
 SKIN_LOGIN_BUDGET = 6144
-SKIN_BUDGET = 79872
+SKIN_BUDGET = 69632
 BLACK_SKIN_FILES = ("webui-modern-wrt6-dark.css", "webui-modern-login-wrt6-dark.css")
 BLACK_SKIN_ADMIN_FILE = "webui-modern-wrt6-dark.css"
 BLACK_SKIN_LOGIN_FILE = "webui-modern-login-wrt6-dark.css"
@@ -131,22 +131,22 @@ BLACK_SKIN_BUDGET = 16384
 SKIN_WM_TOKENS = {
     "--wm-bg": "#F5F5F5",
     "--wm-surface": "#FFFFFF",
-    "--wm-surface-alt": "#F5F5F5",
-    "--wm-surface-raised": "#EDEDED",
-    "--wm-border": "#E3E3E3",
-    "--wm-border-strong": "#8A8A8E",
+    "--wm-surface-alt": "#F5F7FA",
+    "--wm-surface-raised": "#EEF2F7",
+    "--wm-border": "#E4E8EF",
+    "--wm-border-strong": "#CBD3DD",
     "--wm-text": "#1A1A1A",
-    "--wm-text-muted": "#666666",
+    "--wm-text-muted": "#5C6670",
     "--wm-accent": "#006CE1",
     "--wm-accent-hover": "#0051A8",
     "--wm-accent-strong": "#006CE1",
     "--wm-accent-pressed": "#00448F",
     "--wm-on-accent": "#FFFFFF",
-    "--wm-accent-soft": "rgba(0, 108, 225, 0.08)",
+    "--wm-accent-soft": "rgba(0, 108, 225, 0.10)",
     "--wm-warning": "#8A5A00",
     "--wm-radius": "0.75rem",
     "--wm-radius-sm": "0.5rem",
-    "--wm-focus-ring": "0 0 0 2px #006CE1",
+    "--wm-focus-ring": "0 0 0 3px rgba(0, 108, 225, 0.20)",
 }
 SKIN_CONTRAST_PAIRS = (
     ("--wm-text", "--wm-surface", 4.5),
@@ -155,46 +155,31 @@ SKIN_CONTRAST_PAIRS = (
     ("--wm-warning", "--wm-surface", 4.5),
 )
 SKIN_CUSTOM_TOKENS = {
-    "--wrt6-text-subtle": "#666666",
-    "--wrt6-shell": "#FFFFFF",
-    "--wrt6-canvas": "#F5F5F5",
-    "--wrt6-card": "#FFFFFF",
-    "--wrt6-fill": "#F5F5F5",
-    "--wrt6-section": "#D2D2D2",
-    "--wrt6-header-border": "#8A8A8E",
-    "--wrt6-control-border": "#8A8A8E",
-    "--wrt6-nav-active-bg": "#EAF2FD",
-    "--wrt6-nav-active-text": "#0051A8",
-    "--wrt6-chart-1": "#248DFF",
-    "--wrt6-chart-2": "#1E88C7",
-    "--wrt6-chart-3": "#7C7C80",
-    "--wrt6-chart-fill": "rgba(36, 141, 255, 0.16)",
+    "--wrt6-text-subtle": "#667085",
 }
 SKIN_LITERAL_CONTRAST = (
-    ("#666666", "#FFFFFF", 4.5),
-    ("#666666", "#F5F5F5", 4.5),
-    ("#0051A8", "#EAF2FD", 4.5),
-    ("#0051A8", "#DFF2F2", 4.5),
+    ("#667085", "#FFFFFF", 4.5),
+    ("#667085", "#F5F5F5", 4.5),
 )
 SKIN_DARK_WM_TOKENS = {
-    "--wm-bg": "#0B0B0B",
-    "--wm-surface": "#232325",
-    "--wm-surface-alt": "#2C2C2E",
-    "--wm-surface-raised": "#3A3A3C",
-    "--wm-border": "#38383A",
-    "--wm-border-strong": "#7C7C80",
+    "--wm-bg": "#0B0B0F",
+    "--wm-surface": "#151519",
+    "--wm-surface-alt": "#1C1C22",
+    "--wm-surface-raised": "#26262E",
+    "--wm-border": "#2B2B33",
+    "--wm-border-strong": "#3A3A44",
     "--wm-text": "#F5F5F7",
-    "--wm-text-muted": "#9AA0A6",
+    "--wm-text-muted": "#B3B3BA",
     "--wm-accent": "#006CE1",
     "--wm-accent-hover": "#4C9FFF",
     "--wm-accent-strong": "#006CE1",
     "--wm-accent-pressed": "#00448F",
     "--wm-on-accent": "#FFFFFF",
-    "--wm-accent-soft": "rgba(36, 141, 255, 0.14)",
+    "--wm-accent-soft": "rgba(76, 159, 255, 0.16)",
     "--wm-warning": "#F5C451",
     "--wm-radius": "0.75rem",
     "--wm-radius-sm": "0.5rem",
-    "--wm-focus-ring": "0 0 0 2px #4C9FFF",
+    "--wm-focus-ring": "0 0 0 3px rgba(76, 159, 255, 0.28)",
 }
 SKIN_DARK_CUSTOM_TOKENS = {
     "--wrt6-link": "#4C9FFF",
@@ -203,21 +188,8 @@ SKIN_DARK_CUSTOM_TOKENS = {
     "--wrt6-action-hover": "#1A6FD0",
     "--wrt6-text-strong": "#FFFFFF",
     "--wrt6-text-body": "#D8D8DE",
-    "--wrt6-text-subtle": "#9AA0A6",
+    "--wrt6-text-subtle": "#A0A0AA",
     "--wrt6-warning-text": "#F5C451",
-    "--wrt6-shell": "#0B0B0B",
-    "--wrt6-canvas": "#1C1C1E",
-    "--wrt6-card": "#232325",
-    "--wrt6-fill": "#2C2C2E",
-    "--wrt6-section": "#313131",
-    "--wrt6-header-border": "#7C7C80",
-    "--wrt6-control-border": "#7C7C80",
-    "--wrt6-nav-active-bg": "#1C1C1E",
-    "--wrt6-nav-active-text": "#FFFFFF",
-    "--wrt6-chart-1": "#248DFF",
-    "--wrt6-chart-2": "#7FD3F7",
-    "--wrt6-chart-3": "#9AA0A6",
-    "--wrt6-chart-fill": "rgba(36, 141, 255, 0.26)",
 }
 SKIN_DARK_CONTRAST_PAIRS = (
     ("--wm-text", "--wm-surface", 4.5),
@@ -226,11 +198,9 @@ SKIN_DARK_CONTRAST_PAIRS = (
     ("--wm-warning", "--wm-surface", 4.5),
 )
 SKIN_DARK_LITERAL_CONTRAST = (
-    ("#9AA0A6", "#232325", 4.5),
-    ("#9AA0A6", "#0B0B0B", 4.5),
-    ("#4C9FFF", "#232325", 4.5),
-    ("#FFFFFF", "#1C1C1E", 4.5),
-    ("#9CD6FF", "#20444C", 4.5),
+    ("#A0A0AA", "#151519", 4.5),
+    ("#A0A0AA", "#0B0B0F", 4.5),
+    ("#4C9FFF", "#151519", 4.5),
 )
 FAILURES = 0
 
@@ -1710,8 +1680,8 @@ def check_skin(css_result):
             login_path,
             (
                 ("#006CE1", "Asuswrt 6 primary blue"),
-                ("#1A1A1A", "strong login text"),
-                ("border-radius: 12px", "login card radius"),
+                ("#101828", "strong login text"),
+                ("border-radius: 20px", "login card radius"),
             ),
         ),
         (
@@ -1719,7 +1689,7 @@ def check_skin(css_result):
             dark_login_path,
             (
                 ("#006CE1", "Asuswrt 6 Black primary blue"),
-                ("border-radius: 12px", "login card radius"),
+                ("border-radius: 20px", "login card radius"),
             ),
         ),
     ):
@@ -1741,19 +1711,6 @@ def check_skin(css_result):
     ):
         if needle not in login_text:
             problems.append(f"{rel(LOGIN_ASP)} does not load the {label}")
-
-    chart_js = read_text(WWW / "chart.js")
-    if "function webuiThemeSkinColor" not in chart_js:
-        problems.append("chart.js is missing the webuiThemeSkinColor helper")
-    traffic = read_text(WWW / "TrafficAnalyzer_Statistic.asp")
-    for needle, label in (
-        ("webuiThemeSkinColor", "theme-aware chart colours"),
-        ("#248DFF", "UI4 primary chart blue"),
-        ("#92DAFB", "UI4 cyan point colour"),
-        ("var(--wrt6-chart-1", "chart token fallback"),
-    ):
-        if needle not in traffic:
-            problems.append(f"TrafficAnalyzer_Statistic.asp is missing {label} ({needle})")
 
     detail = (
         f"{len(light_tokens)} light + {len(dark_tokens)} black --wm-* tokens; "

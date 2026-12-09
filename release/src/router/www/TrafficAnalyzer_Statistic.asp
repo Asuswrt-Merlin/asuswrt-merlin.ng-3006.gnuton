@@ -1117,14 +1117,9 @@ function change_top5_clients(index, type){
 
 }
 
-var chartColor = function(legacyColor, lightColor, darkColor){
-	return (typeof webuiThemeSkinColor === "function")
-		? webuiThemeSkinColor(legacyColor, lightColor, darkColor)
-		: legacyColor;
-};
 var pieOptions = {
 	segmentShowStroke : false,
-	segmentStrokeColor : chartColor("#000", "#FFFFFF", "#232325"),
+	segmentStrokeColor : "#000",
 	animationEasing : "easeOutQuart",
 	animationSteps : 100,
 	animateScale : true
@@ -1141,14 +1136,7 @@ var pieData = new Array();
 ];*/
 //var color = ["#878BB6","#4ACAB4","#FF8153","#FFEA88","#FF5151","#DCB5FF"];
  // 紅#b3645b  橙#b98f53 黃#c6b36a 綠#849e75 藍#2b6692 紫#7c637a
-var color = [
-	chartColor("#B3645B", "#006CE1", "#0B6FE8"),
-	chartColor("#B98F53", "#0051A8", "#1A6FD0"),
-	chartColor("#C6B36A", "#1A6FD0", "#006CE1"),
-	chartColor("#849E75", "#0B6FE8", "#4C6B8A"),
-	chartColor("#2B6692", "#4C6B8A", "#5C6B7A"),
-	chartColor("#7C637A", "#5C6B7A", "#0051A8")
-];
+var color = ["#B3645B","#B98F53","#C6B36A","#849E75","#2B6692","#7C637A"];
 function draw_pie_chart(list_info, top5_info, type){
 	var percent = 0;
 	var percent_others = 100;
@@ -1176,12 +1164,12 @@ function draw_pie_chart(list_info, top5_info, type){
 			unit: "",
 			label: "No Data",
 			value: 0,
-			color: color[0],
+			color:"#B3645B",
 			percent: 100,
 			id: "0"
 		}];
 
-		code = '<div style="width:110px;word-wrap:break-word;padding-left:5px;background-color:'+color[0]+';margin-right:-10px;border-top-left-radius:10px;border-bottom-left-radius:10px;"><#traffic_analysis_noclients#></div>';
+		code = '<div style="width:110px;word-wrap:break-word;padding-left:5px;background-color:#B3645B;margin-right:-10px;border-top-left-radius:10px;border-bottom-left-radius:10px;"><#traffic_analysis_noclients#></div>';
 	}
 	else{
 		for(i=0;i<top5_info.length && i<6;i++){
@@ -1434,10 +1422,10 @@ function draw_flow(date, traffic){
 	flowData = {
 		labels: labels,
 		datasets:[{
-			fillColor : chartColor("#729EAF", "rgba(36, 141, 255, 0.16)", "rgba(36, 141, 255, 0.26)"),
-			strokeColor : chartColor("#095877", "#248DFF", "#248DFF"),
-			pointColor : chartColor("#9FDEF7", "#92DAFB", "#7FD3F7"),
-			pointStrokeColor : chartColor("#095877", "#248DFF", "#248DFF"),
+			fillColor : "#729EAF",
+			strokeColor : "#095877",
+			pointColor : "#9FDEF7",
+			pointStrokeColor : "#095877",
 			data: traffic_value,
 			displayValue : traffic_value_displayed,
 			unit: traffic_unit
@@ -1787,10 +1775,10 @@ if(dns_dpi_support) {
 													<canvas id="pie_chart" width="300" height="300"></canvas>
 												</td>
 												<td style="vertical-align:top;width:110px;" id="top5_client_banner">
-													<div onclick="change_top5_clients(0);" style="width:100px;word-wrap:break-word;padding-left:5px;background-color:var(--wrt6-chart-1,#B3645B);margin-right:-10px;border-top-left-radius:10px;border-bottom-left-radius:10px;"><#traffic_analysis_noclients#></div>
+													<div onclick="change_top5_clients(0);" style="width:100px;word-wrap:break-word;padding-left:5px;background-color:#B3645B;margin-right:-10px;border-top-left-radius:10px;border-bottom-left-radius:10px;"><#traffic_analysis_noclients#></div>
 												</td>
 												<td>
-													<div id="top5_info_block" style="width:310px;min-height:330px;background-color:var(--wrt6-chart-1,#B3645B);border-bottom-right-radius:10px;border-bottom-left-radius:10px;border-top-right-radius:10px;box-shadow: 3px 5px 5px #2E3537;">
+													<div id="top5_info_block" style="width:310px;min-height:330px;background-color:#B3645B;border-bottom-right-radius:10px;border-bottom-left-radius:10px;border-top-right-radius:10px;box-shadow: 3px 5px 5px #2E3537;">
 														<table style="width:99%;padding-top:20px">
 															<tr>
 																<th style="font-size:16px;text-align:left;padding-left:10px;width:140px;color:var(--wrt-text-muted-color,#ADADAD)" id="top_client_title"><#MAC_Address#>:</th>
