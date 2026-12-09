@@ -414,10 +414,12 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > 
 	border-radius: 0 18px 18px 0;
 }
 
-/* Light canvas column keeps the gradient. */
+/* Light content column: neutral surface with a real card gutter. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) {
 	background-color: var(--wm-bg);
-	background-image: var(--wrt6-gradient-canvas) !important; /* beats the legacy middown_bg reset */
+	background-image: none !important; /* beats the legacy middown_bg reset */
+	box-sizing: border-box;
+	padding: 0 12px 12px !important; /* inline card padding */
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td.bgarrow {
@@ -1767,19 +1769,9 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 }
 
 /* Asuswrt 6 light content gutter: fixed legacy tables leave the right spacer
- * at zero, so reserve a real 12px gutter and use a short top glow instead of
- * a full-height gradient on short pages. */
+ * at zero, so reserve a real 12px gutter and keep the page cards inside it. */
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content {
 	table-layout: fixed;
-}
-
-/* !important beats the legacy middown gradient and inline card padding. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] body .content > tbody > tr > td:nth-child(3) {
-	background-color: var(--wm-bg);
-	background-image: linear-gradient(180deg, #F7F9FB 0, var(--wm-bg) 200px) !important; /* legacy middown gradient */
-	background-repeat: no-repeat;
-	box-sizing: border-box;
-	padding: 0 12px 12px !important; /* inline card padding */
 }
 
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(4) {
@@ -1807,7 +1799,6 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle > tbody > tr > td,
 html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle > tr > td {
 	min-width: 0;
-	width: 100%;
 }
 
 /* Game Profile uses a fixed 769px card frame. */
@@ -1833,7 +1824,8 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 }
 
 /* Legacy panels that combine display:table, width:100% and padding. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle div[style*="display:table"] {
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle div[style*="display:table"],
+html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle div[style*="display: table" i] {
 	box-sizing: border-box;
 }
 

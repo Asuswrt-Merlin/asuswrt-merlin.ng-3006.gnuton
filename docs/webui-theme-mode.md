@@ -331,17 +331,17 @@ the dark login file. Login pages do not load `color-table.css`. Sizes below are 
 | `webui-modern-login.css` | 3,537 bytes (~3.5 KiB) |
 | `webui-modern-light.css` | 5,486 bytes (~5.4 KiB) |
 | `webui-modern-login-light.css` | 1,190 bytes (~1.2 KiB) |
-| `webui-modern-wrt6.css` | 64,386 bytes (~62.6 KiB) |
+| `webui-modern-wrt6.css` | 64,066 bytes (~62.6 KiB) |
 | `webui-modern-login-wrt6.css` | 4,368 bytes (~4.3 KiB) |
 | `webui-modern-wrt6-dark.css` | 4,996 bytes (~4.9 KiB) |
 | `webui-modern-login-wrt6-dark.css` | 5,091 bytes (~5.0 KiB) |
 | **Modern layer subtotal** (four dark + two light files) | **63,974 bytes (~62.5 KiB)** |
-| **Asuswrt 6 skin subtotal** (light admin + login) | **68,754 bytes (~66.9 KiB)** |
+| **Asuswrt 6 skin subtotal** (light admin + login) | **68,434 bytes (~66.9 KiB)** |
 | **Asuswrt 6 Black skin subtotal** (black admin + login) | **10,087 bytes (~9.9 KiB)** |
 | Dark files | 57,298 bytes (~56.0 KiB) |
 | Light files | 6,676 bytes (admin 5,486 + login 1,190) |
-| **Modern CSS subtotal** (all ten files) | **142,815 bytes (~139.2 KiB)** |
-| **Colour table plus all modern files** | **255,240 bytes (~249.0 KiB)** |
+| **Modern CSS subtotal** (all ten files) | **142,495 bytes (~139.2 KiB)** |
+| **Colour table plus all modern files** | **254,920 bytes (~249.0 KiB)** |
 
 The CSS check enforces the split budget directly: the dark files must stay
 below 57,344 bytes (the 56 KiB Phase 2 core target) and currently have 46
@@ -349,11 +349,11 @@ bytes of headroom; `webui-modern-light.css` is capped at 5,500 bytes and
 `webui-modern-login-light.css` at 1,200 bytes (the current files have 14 and
 10 bytes of headroom); the two light files together are capped at 6,700 bytes
 (24 bytes of headroom); `webui-modern-wrt6.css` is capped at 65,536 bytes and
-`webui-modern-login-wrt6.css` at 6,144 bytes (the admin file has 1,150 bytes
-and the pair 878 bytes of headroom); the two light-skin files together
+`webui-modern-login-wrt6.css` at 6,144 bytes (the admin file has 1,470 bytes
+and the pair 1,198 bytes of headroom); the two light-skin files together
 are capped at 69,632 bytes; the black admin file is capped at 12,288 bytes, the
 black login file at 6,144 bytes and the black pair at 16,384 bytes; and the
-total must stay below 143,360 bytes (the documented 140 KiB cap) with 545
+total must stay below 143,360 bytes (the documented 140 KiB cap) with 865
 bytes of headroom. The check prints the current total, dark, light, light-skin
 and black-skin sizes plus every limit and its headroom.
 There is no new JavaScript request: `state.js` is already loaded by admin pages
@@ -535,8 +535,8 @@ pip or network access is involved.
   headroom); the light admin file is limited to 5,500 bytes (14 bytes left),
   the login light file to 1,200 bytes (10 bytes left) and both light files to
   6,700 bytes (24 bytes left); the WRT6 light admin file is capped at 65,536
-  bytes (1,150 bytes left) and the light pair at 69,632 bytes (878 bytes
-  left), the black pair at 16,384 bytes and the total at 143,360 bytes (545
+  bytes (1,470 bytes left) and the light pair at 69,632 bytes (1,198 bytes
+  left), the black pair at 16,384 bytes and the total at 143,360 bytes (865
   bytes of headroom). The CSS check reports every size and limit.
 - **`!important` needs a reason.** Use it only when an inline style or a
   legacy ID-scoped rule cannot be outranked, and put a one-line justification

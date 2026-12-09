@@ -1136,9 +1136,14 @@ WRT6_CONTROL_EVAL = (
     "+s.boxSizing;})()"
 )
 WRT6_SHELL_EVAL = (
-    "(()=>{const c=document.querySelector('.content').getBoundingClientRect();"
+    "(()=>{const cell=document.querySelector("
+    "'.content > tbody > tr > td:nth-child(3)');"
+    "const c=document.querySelector('.content').getBoundingClientRect();"
     "const f=document.querySelector('#FormTitle').getBoundingClientRect();"
-    "return Math.round(f.width)+','+Math.round(c.width);})()"
+    "const t=cell.getBoundingClientRect();"
+    "const m=cell.previousElementSibling.getBoundingClientRect();"
+    "return Math.round(f.width)+','+Math.round(c.width)+','"
+    "+Math.round(f.left-m.right)+','+Math.round(t.right-f.right);})()"
 )
 WRT6_SPEED_EVAL = (
     "(()=>{const f=document.getElementById('internetSpeed_iframe');"
@@ -1415,7 +1420,7 @@ SCENARIOS.append(
         "rt-be82u",
         WRT6,
         [page("/Advanced_Firewall_Content.asp")],
-        evals=[(WRT6_SHELL_EVAL, "755,998")],
+        evals=[(WRT6_SHELL_EVAL, "755,998,12,12")],
         dom_theme=MODERN,
     )
 )
@@ -1563,7 +1568,7 @@ def dark_scenario(spec):
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
             )
         elif expression == WRT6_SHELL_EVAL:
-            expected = "760,998"
+            expected = "760,998,0,0"
         elif expression == WRT6_YANDEX_EVAL:
             expected = "none"
         elif expression == WRT6_VPNC_EVAL:
