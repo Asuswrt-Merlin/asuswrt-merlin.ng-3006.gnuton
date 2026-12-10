@@ -47,6 +47,7 @@ on top of [RMerl/asuswrt-merlin.ng](https://github.com/RMerl/asuswrt-merlin.ng).
 - [Architecture overview](docs/ARCHITECTURE.md) — system/runtime/component diagrams, RC orchestration, and architectural constraints.
 - [Router component catalog](docs/router-components.md) — `release/src/router` component purposes, connections, NVRAM keys/prefixes, and IPC/bus mechanisms.
 - [RC service catalog](docs/rc-services.md) — `start_*`/service orchestration details.
+- [Add-ons and Software Center](docs/addons/README.md) — proposed design for signed add-ons and Entware management from the WebUI.
 
 ## Building
 
