@@ -20,14 +20,14 @@ LOGIN = WWW / "Main_Login.asp"
 LOGIN_CSS = "/css/webui-modern/webui-modern-login.css"
 LOGIN_LIGHT_CSS = "/css/webui-modern/webui-modern-login-light.css"
 LOGIN_WRT6_CSS = "/css/webui-modern/webui-modern-login-wrt6.css"
+LOGIN_WRT6_DARK_CSS = "/css/webui-modern/webui-modern-login-wrt6-dark.css"
 EN_DICT = WWW / "EN.dict"
 DOCS = ROOT / "docs/webui-theme-mode.md"
 README = ROOT / "README-merlin.txt"
 DICT_KEYS = (
     "WebUI_theme_legacy",
-    "WebUI_theme_modern",
-    "WebUI_theme_modern_light",
     "WebUI_theme_wrt6",
+    "WebUI_theme_wrt6_dark",
     "WebUI_theme_mode_desc",
 )
 DOC_TERMS = (
@@ -46,6 +46,8 @@ DOC_TERMS = (
     "Admin-only",
     "color-table.css",
     "Asuswrt 6",
+    "Asuswrt 6 Black",
+    "modern-light",
 )
 DOC_SECTIONS = (
     "## Security",
@@ -55,9 +57,9 @@ DOC_SECTIONS = (
 )
 README_TERMS = (
     "Web interface:",
-    "Legacy/Modern",
-    "Modern Light",
+    "Legacy/Asuswrt 6",
     "Asuswrt 6",
+    "Asuswrt 6 Black",
     "Administration - System",
     "standard non-branded builds (not ROG/TUF/TS/UI4/business/proart/CoBrand)",
 )
@@ -111,7 +113,7 @@ def check_contract():
         if resolve_web_path(web_path) is None:
             problems.append(f"missing asset referenced by state.js: {web_path}")
 
-    # 2. The ASP row and EN.dict must agree on the four new keys.
+    # 2. The ASP row and EN.dict must agree on the four theme keys.
     asp_text = read_text(ASP) if ASP.is_file() else ""
     if not ASP.is_file():
         problems.append(f"missing {rel(ASP)}")
@@ -135,6 +137,7 @@ def check_contract():
     login_css_count = 0
     login_light_count = 0
     login_wrt6_count = 0
+    login_wrt6_dark_count = 0
     if not LOGIN.is_file():
         problems.append(f"missing {rel(LOGIN)}")
     else:
@@ -142,7 +145,13 @@ def check_contract():
         login_css_count = login_text.count(LOGIN_CSS)
         login_light_count = login_text.count(LOGIN_LIGHT_CSS)
         login_wrt6_count = login_text.count(LOGIN_WRT6_CSS)
-        for path in (LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS):
+        login_wrt6_dark_count = login_text.count(LOGIN_WRT6_DARK_CSS)
+        for path in (
+            LOGIN_CSS,
+            LOGIN_LIGHT_CSS,
+            LOGIN_WRT6_CSS,
+            LOGIN_WRT6_DARK_CSS,
+        ):
             if path not in login_text:
                 problems.append(
                     f"{rel(LOGIN)} does not reference {path} in its pre-auth gate"
@@ -158,17 +167,24 @@ def check_contract():
                 )
         positions = [
             login_text.find(path)
-            for path in (LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS)
+            for path in (
+                LOGIN_CSS,
+                LOGIN_LIGHT_CSS,
+                LOGIN_WRT6_CSS,
+                LOGIN_WRT6_DARK_CSS,
+            )
         ]
         if all(position >= 0 for position in positions) and positions != sorted(positions):
             problems.append(
                 f"{rel(LOGIN)} must reference {LOGIN_CSS}, then "
-                f"{LOGIN_LIGHT_CSS}, then {LOGIN_WRT6_CSS}"
+                f"{LOGIN_LIGHT_CSS}, then {LOGIN_WRT6_CSS}, then "
+                f"{LOGIN_WRT6_DARK_CSS}"
             )
         detail += (
             f", login gate references {LOGIN_CSS} ({login_css_count}x), "
-            f"{LOGIN_LIGHT_CSS} ({login_light_count}x) and "
-            f"{LOGIN_WRT6_CSS} ({login_wrt6_count}x)"
+            f"{LOGIN_LIGHT_CSS} ({login_light_count}x), "
+            f"{LOGIN_WRT6_CSS} ({login_wrt6_count}x) and "
+            f"{LOGIN_WRT6_DARK_CSS} ({login_wrt6_dark_count}x)"
         )
 
     return problems, detail

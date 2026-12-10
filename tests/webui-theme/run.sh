@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Web UI Legacy/Modern theme checks (issue #49).
+# Web UI Legacy/Asuswrt 6 theme checks (issue #49).
 #
 # Dependency-free: bash, python3, node and perl only (headless Chrome optional
 # for the visual and opt-in preview checks).  Runs every selected check even
@@ -20,7 +20,7 @@ usage() {
 	cat <<EOF
 Usage: $0 [--only name[,name...]]...
 
-Runs the Web UI Legacy/Modern theme checks for this repository.
+Runs the Web UI Legacy/Asuswrt 6 theme checks for this repository.
 
 Check names:
   static         all static checks (nvram asp state css tokens icons dict-static)

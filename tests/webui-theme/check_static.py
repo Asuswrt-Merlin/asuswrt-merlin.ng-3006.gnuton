@@ -28,6 +28,8 @@ MODERN_FILES = (
     "webui-modern-login-light.css",
     "webui-modern-wrt6.css",
     "webui-modern-login-wrt6.css",
+    "webui-modern-wrt6-dark.css",
+    "webui-modern-login-wrt6-dark.css",
 )
 ICON_DIR = WWW / "images/webui-modern/icons"
 ICON_CSS = MODERN_DIR / "webui-modern-icons.css"
@@ -35,10 +37,12 @@ PAGES_CSS = MODERN_DIR / "webui-modern-pages.css"
 LOGIN_CSS = MODERN_DIR / "webui-modern-login.css"
 LOGIN_LIGHT_CSS = MODERN_DIR / "webui-modern-login-light.css"
 LOGIN_WRT6_CSS = MODERN_DIR / "webui-modern-login-wrt6.css"
+LOGIN_WRT6_DARK_CSS = MODERN_DIR / "webui-modern-login-wrt6-dark.css"
 LOGIN_ASP = WWW / "Main_Login.asp"
 LOGIN_CSS_PATH = "/css/webui-modern/webui-modern-login.css"
 LOGIN_LIGHT_CSS_PATH = "/css/webui-modern/webui-modern-login-light.css"
 LOGIN_WRT6_CSS_PATH = "/css/webui-modern/webui-modern-login-wrt6.css"
+LOGIN_WRT6_DARK_CSS_PATH = "/css/webui-modern/webui-modern-login-wrt6-dark.css"
 APP_PAGE = WWW / "APP_Installation.asp"
 PARENTAL_PAGE = WWW / "ParentalControl.asp"
 LEGACY_ICON_CSS = WWW / "css/icon.css"
@@ -84,11 +88,12 @@ DEFAULTS = ROOT / "release/src/router/shared/defaults.c"
 ASP = WWW / "Advanced_System_Content.asp"
 DICT_KEYS = (
     "WebUI_theme_legacy",
-    "WebUI_theme_modern",
-    "WebUI_theme_modern_light",
     "WebUI_theme_wrt6",
+    "WebUI_theme_wrt6_dark",
     "WebUI_theme_mode_desc",
 )
+RETIRED_THEME_VALUES = ("modern", "modern-light")
+THEME_OPTIONS = ("legacy", "wrt6", "wrt6-dark")
 EXPECTED_DICTS = 25
 SCOPE = 'html[data-webui-theme="modern"]'
 LIGHT_SCOPE = 'html[data-webui-theme="modern"][data-webui-variant="light"]'
@@ -96,10 +101,14 @@ SKIN_SCOPE = (
     'html[data-webui-theme="modern"][data-webui-variant="light"]'
     '[data-webui-skin="wrt6"]'
 )
+SKIN_DARK_SCOPE = (
+    'html[data-webui-theme="modern"][data-webui-variant="dark"]'
+    '[data-webui-skin="wrt6"]'
+)
 NON_COLOR_TOKENS = ("--wm-radius", "--wm-radius-sm")
 ALL_CHECKS = ("nvram", "asp", "state", "css", "tokens", "skin", "icons", "dict-static")
 FORBIDDEN_CSS = ("@import", "http://", "https://", "javascript:", "expression(", "behavior:")
-SIZE_BUDGET = 122880
+SIZE_BUDGET = 143360
 CORE_TARGET = 57344
 LIGHT_FILES = ("webui-modern-light.css", "webui-modern-login-light.css")
 LIGHT_ADMIN_FILE = "webui-modern-light.css"
@@ -110,9 +119,15 @@ LIGHT_BUDGET = 6700
 SKIN_FILES = ("webui-modern-wrt6.css", "webui-modern-login-wrt6.css")
 SKIN_ADMIN_FILE = "webui-modern-wrt6.css"
 SKIN_LOGIN_FILE = "webui-modern-login-wrt6.css"
-SKIN_ADMIN_BUDGET = 45056
+SKIN_ADMIN_BUDGET = 65536
 SKIN_LOGIN_BUDGET = 6144
-SKIN_BUDGET = 51200
+SKIN_BUDGET = 69632
+BLACK_SKIN_FILES = ("webui-modern-wrt6-dark.css", "webui-modern-login-wrt6-dark.css")
+BLACK_SKIN_ADMIN_FILE = "webui-modern-wrt6-dark.css"
+BLACK_SKIN_LOGIN_FILE = "webui-modern-login-wrt6-dark.css"
+BLACK_SKIN_ADMIN_BUDGET = 12288
+BLACK_SKIN_LOGIN_BUDGET = 6144
+BLACK_SKIN_BUDGET = 16384
 SKIN_WM_TOKENS = {
     "--wm-bg": "#F5F5F5",
     "--wm-surface": "#FFFFFF",
@@ -145,6 +160,47 @@ SKIN_CUSTOM_TOKENS = {
 SKIN_LITERAL_CONTRAST = (
     ("#667085", "#FFFFFF", 4.5),
     ("#667085", "#F5F5F5", 4.5),
+)
+SKIN_DARK_WM_TOKENS = {
+    "--wm-bg": "#0B0B0F",
+    "--wm-surface": "#151519",
+    "--wm-surface-alt": "#1C1C22",
+    "--wm-surface-raised": "#26262E",
+    "--wm-border": "#2B2B33",
+    "--wm-border-strong": "#3A3A44",
+    "--wm-text": "#F5F5F7",
+    "--wm-text-muted": "#B3B3BA",
+    "--wm-accent": "#006CE1",
+    "--wm-accent-hover": "#4C9FFF",
+    "--wm-accent-strong": "#006CE1",
+    "--wm-accent-pressed": "#00448F",
+    "--wm-on-accent": "#FFFFFF",
+    "--wm-accent-soft": "rgba(76, 159, 255, 0.16)",
+    "--wm-warning": "#F5C451",
+    "--wm-radius": "0.75rem",
+    "--wm-radius-sm": "0.5rem",
+    "--wm-focus-ring": "0 0 0 3px rgba(76, 159, 255, 0.28)",
+}
+SKIN_DARK_CUSTOM_TOKENS = {
+    "--wrt6-link": "#4C9FFF",
+    "--wrt6-link-hover": "#69B0FF",
+    "--wrt6-action": "#006CE1",
+    "--wrt6-action-hover": "#1A6FD0",
+    "--wrt6-text-strong": "#FFFFFF",
+    "--wrt6-text-body": "#D8D8DE",
+    "--wrt6-text-subtle": "#A0A0AA",
+    "--wrt6-warning-text": "#F5C451",
+}
+SKIN_DARK_CONTRAST_PAIRS = (
+    ("--wm-text", "--wm-surface", 4.5),
+    ("--wm-text-muted", "--wm-surface", 4.5),
+    ("--wm-on-accent", "--wm-accent", 4.5),
+    ("--wm-warning", "--wm-surface", 4.5),
+)
+SKIN_DARK_LITERAL_CONTRAST = (
+    ("#A0A0AA", "#151519", 4.5),
+    ("#A0A0AA", "#0B0B0F", 4.5),
+    ("#4C9FFF", "#151519", 4.5),
 )
 FAILURES = 0
 
@@ -423,6 +479,9 @@ def load_css():
         "skin_admin": 0,
         "skin_login": 0,
         "skin_size": 0,
+        "black_skin_admin": 0,
+        "black_skin_login": 0,
+        "black_skin_size": 0,
     }
 
     for name in MODERN_FILES:
@@ -559,7 +618,25 @@ def load_css():
     result["skin_admin"] = skin_admin
     result["skin_login"] = skin_login
     result["skin_size"] = skin_size
-    result["dark_size"] = result["size"] - light_size - skin_size
+
+    black_skin_sizes = {
+        name: (
+            (MODERN_DIR / name).stat().st_size
+            if (MODERN_DIR / name).is_file()
+            else 0
+        )
+        for name in BLACK_SKIN_FILES
+    }
+    black_skin_admin = black_skin_sizes[BLACK_SKIN_ADMIN_FILE]
+    black_skin_login = black_skin_sizes[BLACK_SKIN_LOGIN_FILE]
+    black_skin_size = sum(black_skin_sizes.values())
+    result["black_skin_admin"] = black_skin_admin
+    result["black_skin_login"] = black_skin_login
+    result["black_skin_size"] = black_skin_size
+
+    result["dark_size"] = (
+        result["size"] - light_size - skin_size - black_skin_size
+    )
     dark_size = result["dark_size"]
 
     if dark_size >= CORE_TARGET:
@@ -600,6 +677,22 @@ def load_css():
             f"Asuswrt 6 skin CSS layer is {skin_size} bytes "
             f"(admin {skin_admin} + login {skin_login}); the skin budget is "
             f"<= {SKIN_BUDGET} bytes"
+        )
+    if black_skin_admin > BLACK_SKIN_ADMIN_BUDGET:
+        result["problems"].append(
+            f"{BLACK_SKIN_ADMIN_FILE} is {black_skin_admin} bytes; the Asuswrt 6 "
+            f"Black admin budget is <= {BLACK_SKIN_ADMIN_BUDGET} bytes"
+        )
+    if black_skin_login > BLACK_SKIN_LOGIN_BUDGET:
+        result["problems"].append(
+            f"{BLACK_SKIN_LOGIN_FILE} is {black_skin_login} bytes; the Asuswrt 6 "
+            f"Black login budget is <= {BLACK_SKIN_LOGIN_BUDGET} bytes"
+        )
+    if black_skin_size > BLACK_SKIN_BUDGET:
+        result["problems"].append(
+            f"Asuswrt 6 Black CSS layer is {black_skin_size} bytes "
+            f"(admin {black_skin_admin} + login {black_skin_login}); the black "
+            f"skin budget is <= {BLACK_SKIN_BUDGET} bytes"
         )
 
     # Regression guards for the visual-QA review. These are text-level because
@@ -829,9 +922,10 @@ def load_css():
     return result
 
 
-def wm_token_map(parsed_css, path, scope=SCOPE):
-    """Return the --wm-* declarations in one file's top-level scope."""
+def wm_token_map(parsed_css, path, scope=SCOPE, prefix="--wm-"):
+    """Return one custom-property family in a file's exact top-level scope."""
     tokens = {}
+    pattern = re.compile(re.escape(prefix) + r"[-\w]+\s*:\s*([^;]+)")
     for css_path, _raw, _code, rules in parsed_css:
         if css_path != path:
             continue
@@ -839,9 +933,12 @@ def wm_token_map(parsed_css, path, scope=SCOPE):
             selector = re.sub(r"\s+", " ", rule["selector"]).strip()
             if selector != scope:
                 continue
-            for match in re.finditer(r"(--wm-[-\w]+)\s*:\s*([^;]+)", rule["body"]):
-                value = re.sub(r"\s+", " ", match.group(2)).strip()
-                tokens[match.group(1)] = value
+            for match in re.finditer(pattern, rule["body"]):
+                name_match = re.match(r"(--[-\w]+)", match.group(0))
+                if not name_match:
+                    continue
+                value = re.sub(r"\s+", " ", match.group(1)).strip()
+                tokens[name_match.group(1)] = value
     return tokens
 
 
@@ -929,7 +1026,12 @@ def check_login_gate():
         return problems, ""
 
     login = read_text(LOGIN_ASP)
-    for path in (LOGIN_CSS_PATH, LOGIN_LIGHT_CSS_PATH, LOGIN_WRT6_CSS_PATH):
+    for path in (
+        LOGIN_CSS_PATH,
+        LOGIN_LIGHT_CSS_PATH,
+        LOGIN_WRT6_CSS_PATH,
+        LOGIN_WRT6_DARK_CSS_PATH,
+    ):
         if path not in login:
             problems.append(f"{rel(LOGIN_ASP)} does not reference {path}")
         resolved = WWW / path.lstrip("/")
@@ -939,6 +1041,7 @@ def check_login_gate():
         (LOGIN_CSS_PATH, "dark"),
         (LOGIN_LIGHT_CSS_PATH, "light"),
         (LOGIN_WRT6_CSS_PATH, "Asuswrt 6"),
+        (LOGIN_WRT6_DARK_CSS_PATH, "Asuswrt 6 Black"),
     ):
         if not re.search(
             r"document\.write\(\s*'<link[^']*" + re.escape(path), login
@@ -970,9 +1073,10 @@ def check_login_gate():
         if 'nvram_get("webui_theme_mode")' in login:
             problems.append(
                 f'{rel(LOGIN_ASP)} embeds the raw nvram theme value; use '
-                'nvram_match("webui_theme_mode", "modern"/"modern-light", "1")'
+                'nvram_match("webui_theme_mode", "wrt6"/"wrt6-dark"/'
+                '"modern"/"modern-light", "1")'
             )
-        for mode in ("modern", "modern-light", "wrt6"):
+        for mode in ("modern", "modern-light", "wrt6", "wrt6-dark"):
             if not re.search(
                 r'String\(\s*<%\s*nvram_match\(\s*"webui_theme_mode"\s*,\s*'
                 r'"' + re.escape(mode) + r'"\s*,\s*"1"\s*\)\s*;?\s*%>\s*\)'
@@ -1009,17 +1113,16 @@ def check_login_gate():
                         f"state.js={state_matrix[field]!r}"
                     )
         branch = re.search(
-            r"if\s*\(\s*\(\s*requested\s*\|\|\s*requestedLight\s*\|\|\s*"
-            r"requestedWrt6\s*\)\s*&&\s*"
-            r"supported\s*\)\s*\{(?P<modern>.*?)\}\s*else\s*\{(?P<legacy>.*?)\}",
+            r"if\s*\(\s*\(\s*requestedDark\s*\|\|\s*requestedLight\s*\)"
+            r"\s*&&\s*supported\s*\)\s*\{(?P<modern>.*?)\}\s*else\s*"
+            r"\{(?P<legacy>.*?)\}",
             gate,
             re.S,
         )
         if branch is None:
             problems.append(
                 "login gate must branch on "
-                "if((requested || requestedLight || requestedWrt6) && "
-                "supported){...}else{...}"
+                "if((requestedDark || requestedLight) && supported){...}else{...}"
             )
         else:
             modern_branch = branch.group("modern")
@@ -1030,16 +1133,16 @@ def check_login_gate():
             ):
                 problems.append(
                     "dark login stylesheet link must be inside "
-                    "if((requested || requestedLight || requestedWrt6) && "
-                    "supported){...}, not the legacy branch"
+                    "if((requestedDark || requestedLight) && supported){...}, "
+                    "not the legacy branch"
                 )
             if not re.search(
-                r'var\s+variant\s*=\s*requested\s*\?\s*"dark"\s*:\s*"light"\s*;',
+                r'var\s+variant\s*=\s*requestedDark\s*\?\s*"dark"\s*:\s*"light"\s*;',
                 modern_branch,
             ):
                 problems.append(
                     'the modern branch must derive '
-                    'var variant = requested ? "dark" : "light"'
+                    'var variant = requestedDark ? "dark" : "light"'
                 )
             if 'setAttribute("data-webui-theme", "modern")' not in modern_branch:
                 problems.append(
@@ -1052,23 +1155,38 @@ def check_login_gate():
                 )
             if 'setAttribute("data-webui-skin", "wrt6")' not in modern_branch:
                 problems.append(
-                    'the modern branch must set data-webui-skin="wrt6" when '
-                    "requestedWrt6 is true"
+                    'the modern branch must set data-webui-skin="wrt6" '
+                    "(both Asuswrt 6 modes use the skin)"
                 )
             wrt6_block = re.search(
-                r'if\s*\(\s*requestedWrt6\s*\)\s*\{(?P<wrt6>.*?)\}',
+                r'if\s*\(\s*requestedLight\s*\)\s*\{(?P<wrt6>.*?)\}',
                 modern_branch,
                 re.S,
             )
             if wrt6_block is None:
                 problems.append(
                     "login gate must guard the Asuswrt 6 login stylesheet with "
-                    "if(requestedWrt6){...}"
+                    "if(requestedLight){...}"
                 )
             elif LOGIN_WRT6_CSS_PATH not in wrt6_block.group("wrt6"):
                 problems.append(
                     "the Asuswrt 6 login stylesheet must be inside "
-                    "if(requestedWrt6){...}"
+                    "if(requestedLight){...}"
+                )
+            dark_wrt6_block = re.search(
+                r'if\s*\(\s*requestedDark\s*\)\s*\{(?P<dark>.*?)\}',
+                modern_branch,
+                re.S,
+            )
+            if dark_wrt6_block is None:
+                problems.append(
+                    "login gate must guard the Asuswrt 6 Black login stylesheet "
+                    "with if(requestedDark){...}"
+                )
+            elif LOGIN_WRT6_DARK_CSS_PATH not in dark_wrt6_block.group("dark"):
+                problems.append(
+                    "the Asuswrt 6 Black login stylesheet must be inside "
+                    "if(requestedDark){...}"
                 )
             if (
                 'setAttribute("data-webui-theme", "legacy")'
@@ -1131,7 +1249,17 @@ def check_login_gate():
                 if LOGIN_WRT6_CSS_PATH in outside:
                     problems.append(
                         "the Asuswrt 6 login stylesheet must not load outside "
-                        "the requestedWrt6 branch"
+                        "the requestedLight branch"
+                    )
+            if dark_wrt6_block is not None:
+                outside = (
+                    modern_branch[: dark_wrt6_block.start()]
+                    + modern_branch[dark_wrt6_block.end() :]
+                )
+                if LOGIN_WRT6_DARK_CSS_PATH in outside:
+                    problems.append(
+                        "the Asuswrt 6 Black login stylesheet must not load "
+                        "outside the requestedDark branch"
                     )
         if len(re.findall(r"data-webui-skin", gate)) != 1:
             problems.append(
@@ -1164,9 +1292,9 @@ def check_login_gate():
             problems.append("login gate adds a ?v= cache-buster to its CSS link")
 
     detail = (
-        "; login gate matrix matches state.js, all three modern values are read, "
-        "dark then light then Asuswrt 6 login links load only in the modern "
-        "branch, the variant/skin are set in the modern branch only"
+        "; login gate matrix matches state.js, all four modern values are read, "
+        "dark then light then Asuswrt 6 / Asuswrt 6 Black login links load only "
+        "in the modern branch, the variant/skin are set in the modern branch only"
     )
     return problems, detail
 
@@ -1271,11 +1399,61 @@ def check_login_tokens(css_result):
                         "defined locally, inherited from the dark login file, "
                         "or fallbacked"
                     )
+    dark_code = ""
+    dark_bytes = 0
+    dark_tokens = {}
+    dark_path = MODERN_DIR / BLACK_SKIN_LOGIN_FILE
+    if not dark_path.is_file():
+        problems.append(f"missing {rel(dark_path)}")
+    else:
+        dark_bytes = dark_path.stat().st_size
+        dark_tokens = wm_token_map(
+            css_result["parsed"], dark_path, SKIN_DARK_SCOPE, prefix="--wrt6-login-"
+        )
+        if not dark_tokens:
+            problems.append(
+                f"{rel(dark_path)} must declare its local --wrt6-login-* tokens "
+                f"in the {SKIN_DARK_SCOPE} scope"
+            )
+        for path, _raw, code, rules in css_result["parsed"]:
+            if path != dark_path:
+                continue
+            dark_code = code
+            for rule in rules:
+                for selector in split_selector_list(rule["selector"]):
+                    if not selector.startswith(SKIN_DARK_SCOPE):
+                        problems.append(
+                            f"{rel(path)}:{rule['line']}: selector is not "
+                            f"black-scoped: {selector!r} (must start with "
+                            f"{SKIN_DARK_SCOPE})"
+                        )
+        if dark_code:
+            local = set(re.findall(r"(--[-\w]+)\s*:", dark_code))
+            for arguments, position in iter_var_calls(dark_code):
+                match = re.match(r"\s*(--[-\w]+)\s*(,|$)", arguments)
+                if not match:
+                    problems.append(
+                        f"{rel(dark_path)}:{line_of(dark_code, position)}: "
+                        "malformed var()"
+                    )
+                    continue
+                name = match.group(1)
+                if match.group(2) == ",":
+                    continue
+                if name not in local and name not in login_tokens:
+                    problems.append(
+                        f"{rel(dark_path)}:{line_of(dark_code, position)}: "
+                        f"var({name}) is not defined locally, inherited from "
+                        "the dark login file, or fallbacked"
+                    )
+
     detail = (
         f"; login CSS {LOGIN_CSS.stat().st_size} bytes, "
         f"{len(login_tokens)} local --wm-* tokens match the base; "
         f"light login CSS {light_bytes} bytes, "
-        f"{len(light_tokens)} light --wm-* tokens with #7A5B00 warning"
+        f"{len(light_tokens)} light --wm-* tokens with #7A5B00 warning; "
+        f"black login CSS {dark_bytes} bytes, "
+        f"{len(dark_tokens)} black --wrt6-login-* tokens"
     )
     return problems, detail
 
@@ -1379,92 +1557,158 @@ def contrast_ratio(first, second):
     return (light + 0.05) / (dark + 0.05)
 
 
-def check_skin(css_result):
-    """Asuswrt 6 skin palette, scope and WCAG alignment.
+def _palette_contrast(tokens, pairs, label, problems, ratios):
+    for foreground, background, minimum in pairs:
+        try:
+            fg = parse_css_color(tokens[foreground])
+            bg = parse_css_color(tokens[background])
+        except ValueError as error:
+            problems.append(str(error))
+            continue
+        ratio = contrast_ratio(fg, bg)
+        ratios.append(f"{label} {foreground}/{background} {ratio:.2f}:1")
+        if ratio < minimum:
+            problems.append(
+                f"{label} {foreground} on {background} is {ratio:.2f}:1; "
+                f"must be >= {minimum}:1"
+            )
 
-    This is the gate that keeps the skin honest: the --wm-* values must match
-    the declared Asuswrt 6 palette (not drift into the light/dark Modern
-    values), and the text/button/warning pairs must stay AA-readable.
-    """
+
+def _literal_contrast(pairs, label, problems, ratios):
+    for foreground, background, minimum in pairs:
+        ratio = contrast_ratio(parse_css_color(foreground), parse_css_color(background))
+        ratios.append(f"{label} {foreground}/{background} {ratio:.2f}:1")
+        if ratio < minimum:
+            problems.append(
+                f"{label} {foreground} on {background} is {ratio:.2f}:1; "
+                f"must be >= {minimum}:1"
+            )
+
+
+def check_skin(css_result):
+    """Asuswrt 6 light/black palettes, scopes and WCAG alignment."""
     problems = []
     admin_path = MODERN_DIR / SKIN_ADMIN_FILE
     login_path = MODERN_DIR / SKIN_LOGIN_FILE
-    for path in (admin_path, login_path):
+    dark_admin_path = MODERN_DIR / BLACK_SKIN_ADMIN_FILE
+    dark_login_path = MODERN_DIR / BLACK_SKIN_LOGIN_FILE
+    for path in (admin_path, login_path, dark_admin_path, dark_login_path):
         if not path.is_file():
             problems.append(f"missing {rel(path)}")
     if problems:
         return problems, ""
 
-    admin_tokens = wm_token_map(css_result["parsed"], admin_path, SKIN_SCOPE)
-    login_text = read_text(login_path)
-    if not admin_tokens:
+    light_tokens = wm_token_map(css_result["parsed"], admin_path, SKIN_SCOPE)
+    dark_tokens = wm_token_map(css_result["parsed"], dark_admin_path, SKIN_DARK_SCOPE)
+    light_custom = wm_token_map(
+        css_result["parsed"], admin_path, SKIN_SCOPE, prefix="--wrt6-"
+    )
+    dark_custom = wm_token_map(
+        css_result["parsed"], dark_admin_path, SKIN_DARK_SCOPE, prefix="--wrt6-"
+    )
+    if not light_tokens:
         problems.append(
             f"{rel(admin_path)} must declare the Asuswrt 6 palette in the "
             f"{SKIN_SCOPE} scope"
         )
+    if not dark_tokens:
+        problems.append(
+            f"{rel(dark_admin_path)} must declare the Asuswrt 6 Black palette "
+            f"in the {SKIN_DARK_SCOPE} scope"
+        )
+
     for name, expected in SKIN_WM_TOKENS.items():
-        actual = re.sub(r"\s+", " ", admin_tokens.get(name, "")).strip()
+        actual = re.sub(r"\s+", " ", light_tokens.get(name, "")).strip()
         if actual != expected:
             problems.append(
                 f"{rel(admin_path)} {name} is {actual!r}; expected {expected!r}"
             )
-    for name in sorted(set(admin_tokens) - set(SKIN_WM_TOKENS)):
+    for name in sorted(set(light_tokens) - set(SKIN_WM_TOKENS)):
         problems.append(
             f"{rel(admin_path)} defines unexpected --wm-* token {name}; "
             "keep the skin palette aligned with SKIN_WM_TOKENS"
         )
-    admin_text = read_text(admin_path)
-    for name, expected in SKIN_CUSTOM_TOKENS.items():
-        match = re.search(rf"{re.escape(name)}\s*:\s*([^;]+);", admin_text)
-        actual = re.sub(r"\s+", " ", match.group(1)).strip() if match else ""
+    for name, expected in SKIN_DARK_WM_TOKENS.items():
+        actual = re.sub(r"\s+", " ", dark_tokens.get(name, "")).strip()
         if actual != expected:
             problems.append(
-                f"{rel(admin_path)} {name} is {actual!r}; expected {expected!r}"
+                f"{rel(dark_admin_path)} {name} is {actual!r}; expected {expected!r}"
             )
+    for name in sorted(set(dark_tokens) - set(SKIN_DARK_WM_TOKENS)):
+        problems.append(
+            f"{rel(dark_admin_path)} defines unexpected --wm-* token {name}; "
+            "keep the black palette aligned with SKIN_DARK_WM_TOKENS"
+        )
+
+    for label, tokens, expected in (
+        ("light", light_custom, SKIN_CUSTOM_TOKENS),
+        ("black", dark_custom, SKIN_DARK_CUSTOM_TOKENS),
+    ):
+        for name, value in expected.items():
+            actual = re.sub(r"\s+", " ", tokens.get(name, "")).strip()
+            if actual != value:
+                problems.append(
+                    f"{label} {name} is {actual!r}; expected {value!r}"
+                )
 
     ratios = []
-    for foreground, background, minimum in SKIN_CONTRAST_PAIRS:
-        try:
-            fg = parse_css_color(SKIN_WM_TOKENS[foreground])
-            bg = parse_css_color(SKIN_WM_TOKENS[background])
-        except ValueError as error:
-            problems.append(str(error))
-            continue
-        ratio = contrast_ratio(fg, bg)
-        ratios.append(f"{foreground}/{background} {ratio:.2f}:1")
-        if ratio < minimum:
-            problems.append(
-                f"{foreground} on {background} is {ratio:.2f}:1; "
-                f"must be >= {minimum}:1"
-            )
-    for foreground, background, minimum in SKIN_LITERAL_CONTRAST:
-        ratio = contrast_ratio(
-            parse_css_color(foreground), parse_css_color(background)
-        )
-        ratios.append(f"{foreground}/{background} {ratio:.2f}:1")
-        if ratio < minimum:
-            problems.append(
-                f"{foreground} on {background} is {ratio:.2f}:1; "
-                f"must be >= {minimum}:1"
-            )
+    _palette_contrast(
+        light_tokens, SKIN_CONTRAST_PAIRS, "light", problems, ratios
+    )
+    _literal_contrast(
+        SKIN_LITERAL_CONTRAST, "light", problems, ratios
+    )
+    _palette_contrast(
+        dark_tokens, SKIN_DARK_CONTRAST_PAIRS, "black", problems, ratios
+    )
+    _literal_contrast(
+        SKIN_DARK_LITERAL_CONTRAST, "black", problems, ratios
+    )
 
+    light_login_text = read_text(login_path)
+    dark_login_text = read_text(dark_login_path)
+    for text, path, needles in (
+        (
+            light_login_text,
+            login_path,
+            (
+                ("#006CE1", "Asuswrt 6 primary blue"),
+                ("#101828", "strong login text"),
+                ("border-radius: 20px", "login card radius"),
+            ),
+        ),
+        (
+            dark_login_text,
+            dark_login_path,
+            (
+                ("#006CE1", "Asuswrt 6 Black primary blue"),
+                ("border-radius: 20px", "login card radius"),
+            ),
+        ),
+    ):
+        for needle, label in needles:
+            if needle not in text:
+                problems.append(f"{rel(path)} is missing {label} ({needle})")
+
+    state_text = read_text(STATE)
+    login_text = read_text(LOGIN_ASP)
     for needle, label in (
-        ("#006CE1", "Asuswrt 6 primary blue"),
-        ("#101828", "strong login text"),
-        ("border-radius: 20px", "login card radius"),
+        ("webui-modern-wrt6.css", "Asuswrt 6 admin skin"),
+        ("webui-modern-wrt6-dark.css", "Asuswrt 6 Black admin skin"),
+    ):
+        if needle not in state_text:
+            problems.append(f"{rel(STATE)} does not load the {label}")
+    for needle, label in (
+        ("webui-modern-login-wrt6.css", "Asuswrt 6 login skin"),
+        ("webui-modern-login-wrt6-dark.css", "Asuswrt 6 Black login skin"),
     ):
         if needle not in login_text:
-            problems.append(f"{rel(login_path)} is missing {label} ({needle})")
-
-    if 'webui-modern-wrt6.css' not in read_text(STATE):
-        problems.append(f"{rel(STATE)} does not load the Asuswrt 6 admin skin")
-    if 'webui-modern-login-wrt6.css' not in read_text(LOGIN_ASP):
-        problems.append(f"{rel(LOGIN_ASP)} does not load the Asuswrt 6 login skin")
+            problems.append(f"{rel(LOGIN_ASP)} does not load the {label}")
 
     detail = (
-        f"{len(admin_tokens)} aligned --wm-* tokens; "
+        f"{len(light_tokens)} light + {len(dark_tokens)} black --wm-* tokens; "
         + ", ".join(ratios)
-        + "; skin CSS is loaded after the light layer"
+        + "; both skin layers are loaded after the shared modern layer"
     )
     return problems, detail
 
@@ -1482,6 +1726,10 @@ def css_detail(result):
         f"skin {result['skin_size']} B = admin {result['skin_admin']} B "
         f"(<= {SKIN_ADMIN_BUDGET}) + login {result['skin_login']} B "
         f"(<= {SKIN_LOGIN_BUDGET}) (<= {SKIN_BUDGET}), "
+        f"black skin {result['black_skin_size']} B = admin "
+        f"{result['black_skin_admin']} B (<= {BLACK_SKIN_ADMIN_BUDGET}) + login "
+        f"{result['black_skin_login']} B (<= {BLACK_SKIN_LOGIN_BUDGET}) "
+        f"(<= {BLACK_SKIN_BUDGET}), "
         f"{SIZE_BUDGET - result['size']} B hard-cap headroom "
         f"(< {SIZE_BUDGET / 1024:.0f} KiB), "
         f"{result['selectors']} selectors scoped, "
@@ -1754,6 +2002,7 @@ def check_state():
         ("_webuiThemeRequestedModern", "modern"),
         ("_webuiThemeRequestedLight", "modern-light"),
         ("_webuiThemeRequestedWrt6", "wrt6"),
+        ("_webuiThemeRequestedWrt6Dark", "wrt6-dark"),
     ):
         prelude_pos = text.find(prelude)
         if prelude_pos < 0:
@@ -1818,6 +2067,7 @@ def check_state():
             )
         light_pos = block.find("/css/webui-modern/webui-modern-light.css")
         skin_pos = block.find("/css/webui-modern/webui-modern-wrt6.css")
+        dark_skin_pos = block.find("/css/webui-modern/webui-modern-wrt6-dark.css")
         if light_pos < 0 or skin_pos < 0:
             problems.append(
                 "theme block must inject the light and Asuswrt 6 skin layers"
@@ -1825,6 +2075,18 @@ def check_state():
         elif light_pos > skin_pos:
             problems.append(
                 "Asuswrt 6 skin must be injected after webui-modern-light.css"
+            )
+        if dark_skin_pos < 0:
+            problems.append(
+                "theme block must inject the Asuswrt 6 Black skin layer"
+            )
+        elif dark_skin_pos < skin_pos:
+            problems.append(
+                "Asuswrt 6 Black skin must be injected after webui-modern-wrt6.css"
+            )
+        if 'skin && variant === "dark"' not in block:
+            problems.append(
+                "Asuswrt 6 Black skin must be guarded by skin && variant == dark"
             )
         if "requestedMode:" not in block:
             problems.append(
@@ -1849,8 +2111,9 @@ def check_state():
         detail = (
             f"markers at lines {start_line}-{line_of(text, end)}, "
             f"{len(paths)} modern CSS paths exist, "
-            f'nvram_match("webui_theme_mode", "modern"/"modern-light"/"wrt6", "1") '
-            "preludes, data-webui-variant + data-webui-skin + requestedMode, "
+            f'nvram_match("webui_theme_mode", "wrt6"/"wrt6-dark"/"modern"/"modern-light", "1") '
+            "preludes (retired aliases resolved), data-webui-variant + "
+            "data-webui-skin + requestedMode, light/WRT6/black layer order, "
             "prelude webWrapper guarded, no ?v="
         )
     report("state", problems, detail)
@@ -1906,27 +2169,31 @@ def check_nvram():
         if size < 16:
             problems.append(
                 f'webui_theme_mode uses CKN_STR{size}; need CKN_STR16 or larger '
-                'for "modern-light" (12 bytes)'
+                'so a stored "modern-light" alias (12 bytes) still fits'
             )
 
-    # Write-path capacity check: the longest option value the select can submit
-    # must fit the CKN_STR<N> length class that validate_apply() enforces.
+    # Write-path capacity check: the longest value the write gate can see (a
+    # selectable option or a retired alias already in nvram) must fit the
+    # CKN_STR<N> length class that validate_apply() enforces.
     options = theme_option_values()
-    longest = max(options, key=len) if options else ""
+    longest = max(options + list(RETIRED_THEME_VALUES), key=len) if options else ""
     if not options:
         problems.append(f"cannot read webui_theme_mode options from {rel(ASP)}")
-    elif "modern-light" not in options:
-        problems.append(f'{rel(ASP)} does not offer the "modern-light" option')
+    else:
+        if set(options) != set(THEME_OPTIONS):
+            problems.append(
+                f"{rel(ASP)} offers {options}, expected {list(THEME_OPTIONS)}"
+            )
     if length and longest and len(longest) > int(length.group(1)):
         problems.append(
-            f'longest theme option "{longest}" is {len(longest)} bytes and does not '
+            f'longest theme value "{longest}" is {len(longest)} bytes and does not '
             f"fit {length.group(0)}"
         )
 
     if length:
         detail = (
             f"webui_theme_mode defaults to legacy, {length.group(0)}, "
-            f'longest option "{longest}" ({len(longest)} bytes) fits'
+            f'longest value "{longest}" ({len(longest)} bytes) fits'
         )
     else:
         detail = "webui_theme_mode defaults to legacy, no length class"
@@ -2003,11 +2270,16 @@ def check_asp():
             text,
         )
     )
-    for value in ("legacy", "modern", "modern-light", "wrt6"):
+    for value in THEME_OPTIONS:
         if value not in options:
             problems.append(
                 f'option {value!r} is not selected via '
                 f'nvram_match("webui_theme_mode", "{value}")'
+            )
+    for value in RETIRED_THEME_VALUES:
+        if value in options:
+            problems.append(
+                f"retired theme value {value!r} is still offered in the select"
             )
 
     init_theme = extract_js_function(text, "init_webui_theme_mode")
@@ -2022,7 +2294,7 @@ def check_asp():
     elif "init_webui_theme_mode(" not in initial:
         problems.append("initial() does not call init_webui_theme_mode()")
 
-    report("asp", problems, "row hidden by default, select offers legacy/modern/modern-light/wrt6 via nvram_match, initial() gates on webuiTheme.supported")
+    report("asp", problems, "row hidden by default, select offers legacy/wrt6/wrt6-dark via nvram_match, retired modern values absent, initial() gates on webuiTheme.supported")
 
 
 # ---------------------------------------------------------------------------
