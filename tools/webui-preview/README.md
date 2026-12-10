@@ -6,7 +6,7 @@ router state, without building firmware or flashing a device.
 The router's `httpd` evaluates `<% ... %>` expressions and replaces
 `<#Dictionary#>` keys at request time. This tool does the same on the fly, so
 CSS, JavaScript and page markup changes show up on the next page load. It is
-aimed at visual work (including the Legacy/Modern theme) and page-level smoke
+aimed at visual work (including the Legacy/Asuswrt 6 theme) and page-level smoke
 tests, not at emulating router behaviour.
 
 ## Quick start
@@ -19,8 +19,8 @@ Open <http://127.0.0.1:8099/__preview/>.
 
 ```sh
 # Start on a specific build/appearance
-# (legacy, modern, modern-light, wrt6, wrt6-dark)
-python3 tools/webui-preview/preview.py --profile gt-be98-rog --theme modern
+# (legacy, wrt6, wrt6-dark; modern/modern-light are retired aliases)
+python3 tools/webui-preview/preview.py --profile gt-be98-rog --theme wrt6
 
 # Listen on all interfaces so another device on the LAN can reach the preview
 python3 tools/webui-preview/preview.py --expose
@@ -35,12 +35,12 @@ python3 tools/webui-preview/preview.py --audit
 python3 tools/webui-preview/preview.py --shot /index.asp /Advanced_System_Content.asp
 
 # Render pages and print one JSON report per page
-python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --probe --selector ".banner1" --selector ".app_list::after" \
   /index.asp /APP_Installation.asp
 
 # Force a hover-only menu open and evaluate a page global
-python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --style 'ul.navigation li dd{display:block !important}' \
   --eval "typeof clickEvent === 'function'" \
   --probe --selector "ul.navigation li dd" /index.asp
@@ -63,8 +63,9 @@ overlays applied by `release/src/router/www/Makefile`:
 | `rt-be82m` | RT-BE82M | default |
 
 The ROG/TUF/TS/UI4/business/proart builds intentionally do not offer the
-Legacy/Modern setting. Selecting Modern on `gt-be98-rog` should leave the UI in
-its branded legacy look; that is a useful check in itself.
+Asuswrt 6 themes. Selecting Asuswrt 6 or Asuswrt 6 Black on `gt-be98-rog`
+should leave the UI in its branded legacy look; that is a useful check in
+itself.
 
 Select a profile in the control page, or pass `--profile`. The selection is
 stored in the `preview_profile` cookie, so normal menu and tab navigation keeps
@@ -108,24 +109,25 @@ is merged into the `get_ui_support()` object read by `isSupport()`.
 list of every page. The selections are stored in cookies:
 
 * `preview_profile` - profile id from `profiles.json`
-* `preview_theme` - `legacy`, `modern` (dark), `modern-light`, `wrt6`
-  (Asuswrt 6) or `wrt6-dark` (Asuswrt 6 Black)
+* `preview_theme` - `legacy`, `wrt6` (Asuswrt 6) or `wrt6-dark`
+  (Asuswrt 6 Black); `modern` and `modern-light` are retired aliases kept for
+  migration checks
 
-The appearance selector offers all five values. `modern-light` stores
-`webui_theme_mode=modern-light`; admin and login pages then set
-`data-webui-theme="modern"` plus `data-webui-variant="light"` and load the
-light admin or login stylesheet after the dark layer. `wrt6` stores
-`webui_theme_mode=wrt6`, sets the same light variant plus
-`data-webui-skin="wrt6"`, and loads the Asuswrt 6 skin stylesheet last.
-`wrt6-dark` stores `webui_theme_mode=wrt6-dark`, sets the dark variant plus
-`data-webui-skin="wrt6"`, and loads the shared WRT6 skin followed by
-`webui-modern-wrt6-dark.css`; its login page loads the dark login stylesheet
-and `webui-modern-login-wrt6-dark.css`.
+The appearance selector offers all five values; the two Modern entries are
+labelled as retired. `wrt6` stores `webui_theme_mode=wrt6`, sets
+`data-webui-theme="modern"`, `data-webui-variant="light"` and
+`data-webui-skin="wrt6"`, and loads the light palette and the Asuswrt 6 skin
+stylesheet last. `wrt6-dark` stores `webui_theme_mode=wrt6-dark`, sets the
+dark variant plus `data-webui-skin="wrt6"`, and loads the shared WRT6 skin
+followed by `webui-modern-wrt6-dark.css`; its login page loads the dark login
+stylesheet and `webui-modern-login-wrt6-dark.css`. The retired `modern` and
+`modern-light` values resolve to `wrt6-dark` and `wrt6` at render time, exactly
+as they do on the router.
 
 They can also be set with a redirect, which is handy in scripts:
 
 ```text
-/__preview/config?profile=rt-be82u&theme=modern&next=/Advanced_System_Content.asp
+/__preview/config?profile=rt-be82u&theme=wrt6&next=/Advanced_System_Content.asp
 ```
 
 Every HTML page gets a small floating badge injected before `</body>` with the
@@ -172,8 +174,9 @@ If Chrome/Chromium is not installed the command prints
   "page": "/index.asp",
   "title": "ASUS Wireless Router ...",
   "theme": "modern",
-  "variant": "dark",
-  "modernLinks": 3,
+  "variant": "light",
+  "skin": "wrt6",
+  "modernLinks": 5,
   "scrollWidth": 1280,
   "clientWidth": 1280,
   "overflow": false,
@@ -200,9 +203,10 @@ If Chrome/Chromium is not installed the command prints
 - `variant` is the `data-webui-variant` attribute: `dark` or `light` for modern
   admin and login pages; `null` when the page sets no variant (legacy, branded
   builds and branded login overlays).
-- `modernLinks` counts `link[href*="/css/webui-modern/"]`: 3 for a dark admin
-  page, 4 for a light admin page, 1 for the dark login and 2 for the light
-  login; 0 for legacy.
+- `modernLinks` counts `link[href*="/css/webui-modern/"]`: 5 for a themed
+  admin page, 2 for the dark login and 3 for the light login; 0 for legacy.
+  The retired `modern`/`modern-light` aliases report the same counts as their
+  mapped Asuswrt 6 mode.
 - `overflow` is `scrollWidth > clientWidth` on the root element.
 - `banner` reports `.banner1`, its visible direct children, pairwise child
   overlaps and child containment (`contained` / `outOfBounds`).
@@ -229,7 +233,7 @@ appending
 from the originating element:
 
 ```sh
-python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --probe --selector ".app_list" --selector ".app_list::before" \
   --selector ".app_list::after" /APP_Installation.asp
 ```
@@ -251,7 +255,7 @@ Example scenarios:
 
 ```sh
 # Parental Controls with one rule
-python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE=1 \
   --nvram MULTIFILTER_MAC=AA:BB:CC:DD:EE:01 \
   --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
@@ -259,12 +263,12 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
   --probe --selector "#mainTable_table tr" /ParentalControl.asp
 
 # IPv6 configuration rows (the hook emits JavaScript statements)
-python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --asp 'get_ipv6net_array=var ipv6cfgarray = [["IPv6 Connection Type","Native"],[]]; var ipv6clientarray = [[]];' \
   --probe --selector "#ipv6config tr" /Main_IPV6Status_Content.asp
 
 # Branded login gate
-python3 tools/webui-preview/preview.py --profile rt-be82u --theme modern \
+python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --feature tuf=1 --probe --selector "#login_filed" /Main_Login.asp
 ```
 

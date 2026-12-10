@@ -347,7 +347,9 @@ else if(isEva){
 	document.write('<link rel="stylesheet" type="text/css" href="/css/eva.css"></link>');
 }
 
-/* nvram_match() writes only "1" or "" (never user data); String() keeps both expansions valid JS */
+/* nvram_match() writes only "1" or "" (never user data); String() keeps both expansions valid JS.
+ * "modern" and "modern-light" are retired selectable values. They are still read so existing
+ * installs keep a theme, then resolve to Asuswrt 6 Black / Asuswrt 6 below. */
 var _webuiThemeRequestedModern = String(<% nvram_match("webui_theme_mode", "modern", "1"); %>) === "1";
 var _webuiThemeRequestedLight = String(<% nvram_match("webui_theme_mode", "modern-light", "1"); %>) === "1";
 var _webuiThemeRequestedWrt6 = String(<% nvram_match("webui_theme_mode", "wrt6", "1"); %>) === "1";
@@ -363,13 +365,13 @@ var webuiTheme = (function(){
 	} catch(e) {
 		supported = false;
 	}
-	var requestedMode = _webuiThemeRequestedModern ? "modern" :
-	                    _webuiThemeRequestedLight ? "modern-light" :
-	                    _webuiThemeRequestedWrt6 ? "wrt6" :
-	                    _webuiThemeRequestedWrt6Dark ? "wrt6-dark" : null;
+	var requestedMode = _webuiThemeRequestedWrt6 ? "wrt6" :
+	                    _webuiThemeRequestedWrt6Dark ? "wrt6-dark" :
+	                    _webuiThemeRequestedModern ? "wrt6-dark" :
+	                    _webuiThemeRequestedLight ? "wrt6" : null;
 	var mode = (supported && requestedMode) ? "modern" : "legacy";
-	var variant = (requestedMode === "modern" || requestedMode === "wrt6-dark") ? "dark" : "light";
-	var skin = (mode === "modern" && (requestedMode === "wrt6" || requestedMode === "wrt6-dark")) ? "wrt6" : null;
+	var variant = (requestedMode === "wrt6-dark") ? "dark" : "light";
+	var skin = (mode === "modern" && requestedMode) ? "wrt6" : null;
 
 	document.documentElement.setAttribute("data-webui-theme", mode);
 

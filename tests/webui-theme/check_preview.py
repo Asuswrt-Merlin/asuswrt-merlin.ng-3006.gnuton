@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real-page assertions for the Legacy/Modern Web UI theme (issue #49).
+"""Real-page assertions for the Legacy/Asuswrt 6 Web UI theme (issue #49).
 
 Drives ``tools/webui-preview/preview.py --probe`` over the real ASP pages with
 mock router state and checks the JSON report for each page.  Chrome is
@@ -541,148 +541,6 @@ REGRESSION_SELECTORS = {
 
 SCENARIOS = [
     scenario(
-        "modern-admin", "modern", "rt-be82u", MODERN,
-        [
-            page(
-                "/index.asp",
-                dict(INDEX_ICON_SELECTORS, **{
-                    ".banner1": selector(count=1, visible=True),
-                }),
-            ),
-            page("/APP_Installation.asp", APP_SELECTORS),
-            page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
-            page("/Main_Login.asp", LOGIN_SELECTORS, banner=False),
-        ],
-    ),
-    # Fixed 998px shell at 1024: the network map and System page must fit
-    # without a horizontal scrollbar.  The page spec for /index.asp also gives
-    # the open-language-menu scenario its closed navigation baseline.
-    scenario(
-        "modern-1024", "modern", "rt-be82u", MODERN,
-        [
-            page(
-                "/index.asp",
-                dict(NAVIGATION_SELECTORS, **{
-                    ".banner1": selector(count=1, visible=True),
-                }),
-            ),
-            page("/Advanced_System_Content.asp", ADVANCED_SYSTEM_SELECTORS),
-        ],
-        window_size="1024,900",
-    ),
-    # Hover menus do not open in headless Chrome; --style forces every dd
-    # open.  The navigation top must not move and a dd must paint below the
-    # 54px banner.
-    scenario(
-        "modern-1024-language", "modern", "rt-be82u", MODERN,
-        [page("/index.asp", LANGUAGE_OPEN_SELECTORS)],
-        styles=[LANGUAGE_OPEN_STYLE],
-        window_size="1024,900",
-        navigation_baseline="modern-1024",
-        # The forced-open dropdown intentionally extends below the 54px bar;
-        # the dd below-banner assertion is the replacement for containment.
-        allow_out_of_bounds=(".navigation",),
-    ),
-    # Short-viewport error state. Chrome clamps the requested 320x480 window to
-    # an effective 500x393 viewport; the separate 320x480 screenshot is the
-    # 320px visual check. The fixed pseudo-footer must not paint over the card.
-    scenario(
-        "modern-login-short-viewport", "modern", "rt-be82u", MODERN,
-        [page("/Main_Login.asp", LOGIN_SHORT_SELECTORS, banner=False)],
-        args=[
-            "--asp",
-            'login_error_info={"error_num":0,"error_status":"3",'
-            '"last_time_lock_warning":0,"lock_time":0,"page":""}',
-        ],
-        window_size="320,480",
-    ),
-    scenario(
-        "modern-parental", "modern", "rt-be82u", MODERN,
-        [page("/ParentalControl.asp", PARENTAL_SELECTORS)],
-        args=PARENTAL_RULES,
-        evals=PARENTAL_EVALS,
-    ),
-    scenario(
-        "modern-parental-empty", "modern", "rt-be82u", MODERN,
-        [page("/ParentalControl.asp", PARENTAL_EMPTY_SELECTORS)],
-        args=PARENTAL_EMPTY,
-    ),
-    scenario(
-        "modern-ipv6-empty", "modern", "rt-be82u", MODERN,
-        [page("/Main_IPV6Status_Content.asp", IPV6_EMPTY_SELECTORS)],
-    ),
-    scenario(
-        "modern-ipv6-enabled", "modern", "rt-be82u", MODERN,
-        [page("/Main_IPV6Status_Content.asp", IPV6_ENABLED_SELECTORS)],
-        args=IPV6_ENABLED,
-    ),
-    scenario(
-        "modern-ipv6-advanced-disabled", "modern", "rt-be82u", MODERN,
-        [page(
-            "/Advanced_IPv6_Content.asp",
-            dict(IPV6_DISABLED_SELECTORS, **{
-                "#ipv6_service": selector(selected_value="disabled"),
-            }),
-        )],
-        args=["--nvram", "ipv6_service=disabled"],
-    ),
-    scenario(
-        "modern-ipv6-advanced-dhcp6", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_IPv6_Content.asp",
-              {"#ipv6_service": selector(selected_value="dhcp6")})],
-        args=["--nvram", "ipv6_service=dhcp6"],
-    ),
-    # Advanced_IPv61_Content.asp keeps the WAN table visible in the default
-    # dhcp6 state and inputCtrl() writes the legacy #596E74 inline grey; the
-    # modern surface rule must replace it.  A second scenario sets
-    # ipv61_dhcp_pd=0, which hides the table, to keep the hidden-state coverage.
-    scenario(
-        "modern-ipv61-dhcp6", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_IPv61_Content.asp", IPV61_INPUT_SELECTORS)],
-        args=["--nvram", "ipv61_service=dhcp6"],
-    ),
-    scenario(
-        "modern-ipv61-dhcp6-hidden", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_IPv61_Content.asp", IPV61_HIDDEN_SELECTORS)],
-        args=["--nvram", "ipv61_service=dhcp6",
-              "--nvram", "ipv61_dhcp_pd=0"],
-    ),
-    scenario(
-        "modern-vpn-inactive", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_VPNStatus.asp", VPN_INACTIVE_SELECTORS)],
-        evals=[TAB_CORNER_EVAL],
-    ),
-    scenario(
-        "modern-vpn-configured", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_VPNStatus.asp", VPN_CONFIGURED_SELECTORS)],
-        args=VPN_CONFIGURED,
-        evals=[TAB_CORNER_EVAL],
-    ),
-    scenario(
-        "modern-firewall-grid", "modern", "rt-be82u", MODERN,
-        [page("/Advanced_BasicFirewall_Content.asp", FIREWALL_SELECTORS)],
-        evals=[FIREWALL_GRID_EVAL],
-    ),
-    # Advanced_System_Content.asp has no #mainTable_table (that id belongs to
-    # ParentalControl/AiProtection/YandexDNS).  Its page assertion is the live
-    # theme row; the table row count is checked on the two regression pages.
-    scenario(
-        "modern-regressions", "modern", "rt-be82u", MODERN,
-        [
-            page("/AiProtection_WebProtector.asp", REGRESSION_SELECTORS),
-            page("/YandexDNS.asp", REGRESSION_SELECTORS),
-        ],
-        args=["--nvram", "wrs_enable=1", "--nvram", "yadns_enable_x=1"],
-    ),
-    # AiProtection home cards: legacy 34x34 PNG heroes, modern router/shield
-    # masks on the accent fill.  Both cards are visible on rt-be82u because
-    # dpi_mals/dpi_vp are enabled in the profile.
-    scenario(
-        "modern-aiprotection-home", "modern", "rt-be82u", MODERN,
-        [page("/AiProtection_HomeProtection.asp", AIPROTECTION_SELECTORS)],
-        args=["--nvram", "wrs_enable=1"],
-    ),
-    scenario(
         "legacy-admin", "legacy", "rt-be82u", LEGACY,
         [
             page("/index.asp"),
@@ -802,81 +660,6 @@ for name, key, value in (
                 args=["--nvram", key + "=" + value],
             )
         )
-
-
-def light_selector_spec(spec):
-    """Translate a dark modern selector expectation to the light palette."""
-    result = dict(spec)
-    if result.get("background_color") == ACCENT_BG:
-        result["background_color"] = LIGHT_ACCENT_STRONG
-    if result.get("background_color") == DARK_SURFACE:
-        result["background_color"] = LIGHT_SURFACE_ALT
-        result.pop("background_dark", None)
-        result["background_light"] = True
-    if result.get("color") == DARK_MUTED:
-        result["color"] = LIGHT_TEXT_MUTED
-    if result.get("selected_value") == MODERN:
-        result["selected_value"] = MODERN_LIGHT
-    return result
-
-
-def light_page_spec(page_spec, scenario_name):
-    """Clone one modern page for the light pass, keeping its scenario args."""
-    path = page_spec["path"]
-    base = (
-        LIGHT_LOGIN_SELECTORS
-        if path == "/Main_Login.asp"
-        else LIGHT_SHELL_SELECTORS
-    )
-    selectors = {name: dict(spec) for name, spec in base.items()}
-    for name, spec in page_spec["selectors"].items():
-        spec = light_selector_spec(spec)
-        if name in selectors:
-            selectors[name].update(spec)
-        else:
-            selectors[name] = spec
-    extras = dict(LIGHT_PAGE_EXTRA_SELECTORS.get(path, {}))
-    extras.update(
-        LIGHT_SCENARIO_PAGE_SELECTORS.get((scenario_name, path), {})
-    )
-    for name, spec in extras.items():
-        if name in selectors:
-            selectors[name].update(spec)
-        else:
-            selectors[name] = dict(spec)
-    return page(
-        path,
-        selectors,
-        theme=page_spec["theme"],
-        modern_links=page_spec["modern_links"],
-        banner=page_spec["banner"],
-        allow_errors=page_spec["allow_errors"],
-    )
-
-
-def light_scenario(spec):
-    """Clone a modern scenario with the light theme value and selectors."""
-    pages = [light_page_spec(item, spec["name"]) for item in spec["pages"]]
-    evals = list(spec["evals"])
-    if pages and all(item["path"] == "/Main_Login.asp" for item in pages):
-        evals.append(LIGHT_CAPTCHA_EVAL)
-    baseline = spec.get("navigation_baseline")
-    if baseline:
-        baseline += "-light"
-    return scenario(
-        spec["name"] + "-light",
-        "light",
-        spec["profile"],
-        MODERN_LIGHT,
-        pages,
-        args=list(spec["args"]),
-        banner_overlap=spec["banner_overlap"],
-        window_size=spec["window_size"],
-        styles=list(spec["styles"]),
-        evals=evals,
-        navigation_baseline=baseline,
-        allow_out_of_bounds=tuple(spec["allow_out_of_bounds"]),
-    )
 
 
 # Asuswrt 6 skin: the palette is checked statically by check_static.py, and
@@ -1651,11 +1434,6 @@ SCENARIOS.append(
     )
 )
 
-# Every modern scenario gets a light twin, not a hand-picked subset.
-for modern_spec in [item for item in SCENARIOS if item["kind"] == "modern"]:
-    SCENARIOS.append(light_scenario(modern_spec))
-
-
 def find_chrome():
     for candidate in (
         "google-chrome",
@@ -1672,13 +1450,11 @@ def find_chrome():
 def default_modern_links(expected_theme, path, theme_arg):
     if expected_theme != MODERN:
         return 0
-    if theme_arg == WRT6:
-        return 3 if path == "/Main_Login.asp" else 5
-    if theme_arg == WRT6_DARK:
+    # The retired modern/modern-light values resolve to the same skins as
+    # wrt6-dark/wrt6, so they request the same links.
+    if theme_arg in (MODERN, WRT6_DARK):
         return 2 if path == "/Main_Login.asp" else 5
-    if theme_arg == MODERN_LIGHT:
-        return 2 if path == "/Main_Login.asp" else 4
-    return 1 if path == "/Main_Login.asp" else 3
+    return 3 if path == "/Main_Login.asp" else 5
 
 
 def add_failure(failures, where, message):
@@ -2021,7 +1797,9 @@ def check_page(failures, scenario_spec, page_spec, report):
                 failures, where,
                 f"variant {actual_variant!r} != {expected_variant!r}",
             )
-        if scenario_spec["theme_arg"] in (WRT6, WRT6_DARK):
+        if scenario_spec["theme_arg"] in (
+            MODERN, MODERN_LIGHT, WRT6, WRT6_DARK
+        ):
             expected_skin = WRT6
         if actual_skin != expected_skin:
             add_failure(
@@ -2375,8 +2153,7 @@ def main():
 
     failures = []
     counts = {
-        "modern": 0, "light": 0, "wrt6": 0, "wrt6-black": 0,
-        "legacy": 0, "branded": 0,
+        "wrt6": 0, "wrt6-black": 0, "legacy": 0, "branded": 0,
     }
     pages_checked = 0
     navigation_tops = {}
@@ -2450,10 +2227,10 @@ def main():
 
     print(
         f"PASS preview: {pages_checked} real pages in {len(SCENARIOS)} "
-        f"scenarios (modern {counts['modern']}, light {counts['light']}, "
-        f"wrt6 {counts['wrt6']}, wrt6-black {counts['wrt6-black']}, "
-        f"legacy {counts['legacy']}, branded {counts['branded']}); theme/variant/skin, CSS links, banner, "
-        "overflow, images, selectors, eval results and console clean"
+        f"scenarios (wrt6 {counts['wrt6']}, wrt6-black {counts['wrt6-black']}, "
+        f"legacy {counts['legacy']}, branded {counts['branded']}); "
+        "theme/variant/skin, CSS links, banner, overflow, images, selectors, "
+        "eval results and console clean"
     )
     return 0
 

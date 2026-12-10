@@ -88,12 +88,12 @@ DEFAULTS = ROOT / "release/src/router/shared/defaults.c"
 ASP = WWW / "Advanced_System_Content.asp"
 DICT_KEYS = (
     "WebUI_theme_legacy",
-    "WebUI_theme_modern",
-    "WebUI_theme_modern_light",
     "WebUI_theme_wrt6",
     "WebUI_theme_wrt6_dark",
     "WebUI_theme_mode_desc",
 )
+RETIRED_THEME_VALUES = ("modern", "modern-light")
+THEME_OPTIONS = ("legacy", "wrt6", "wrt6-dark")
 EXPECTED_DICTS = 25
 SCOPE = 'html[data-webui-theme="modern"]'
 LIGHT_SCOPE = 'html[data-webui-theme="modern"][data-webui-variant="light"]'
@@ -1073,7 +1073,8 @@ def check_login_gate():
         if 'nvram_get("webui_theme_mode")' in login:
             problems.append(
                 f'{rel(LOGIN_ASP)} embeds the raw nvram theme value; use '
-                'nvram_match("webui_theme_mode", "modern"/"modern-light", "1")'
+                'nvram_match("webui_theme_mode", "wrt6"/"wrt6-dark"/'
+                '"modern"/"modern-light", "1")'
             )
         for mode in ("modern", "modern-light", "wrt6", "wrt6-dark"):
             if not re.search(
@@ -1112,17 +1113,16 @@ def check_login_gate():
                         f"state.js={state_matrix[field]!r}"
                     )
         branch = re.search(
-            r"if\s*\(\s*\(\s*requested\s*\|\|\s*requestedLight\s*\|\|\s*"
-            r"requestedWrt6\s*\|\|\s*requestedWrt6Dark\s*\)\s*&&\s*"
-            r"supported\s*\)\s*\{(?P<modern>.*?)\}\s*else\s*\{(?P<legacy>.*?)\}",
+            r"if\s*\(\s*\(\s*requestedDark\s*\|\|\s*requestedLight\s*\)"
+            r"\s*&&\s*supported\s*\)\s*\{(?P<modern>.*?)\}\s*else\s*"
+            r"\{(?P<legacy>.*?)\}",
             gate,
             re.S,
         )
         if branch is None:
             problems.append(
                 "login gate must branch on "
-                "if((requested || requestedLight || requestedWrt6 || "
-                "requestedWrt6Dark) && supported){...}else{...}"
+                "if((requestedDark || requestedLight) && supported){...}else{...}"
             )
         else:
             modern_branch = branch.group("modern")
@@ -1133,17 +1133,16 @@ def check_login_gate():
             ):
                 problems.append(
                     "dark login stylesheet link must be inside "
-                    "if((requested || requestedLight || requestedWrt6 || "
-                    "requestedWrt6Dark) && supported){...}, not the legacy branch"
+                    "if((requestedDark || requestedLight) && supported){...}, "
+                    "not the legacy branch"
                 )
             if not re.search(
-                r'var\s+variant\s*=\s*\(\s*requested\s*\|\|\s*'
-                r'requestedWrt6Dark\s*\)\s*\?\s*"dark"\s*:\s*"light"\s*;',
+                r'var\s+variant\s*=\s*requestedDark\s*\?\s*"dark"\s*:\s*"light"\s*;',
                 modern_branch,
             ):
                 problems.append(
                     'the modern branch must derive '
-                    'var variant = (requested || requestedWrt6Dark) ? "dark" : "light"'
+                    'var variant = requestedDark ? "dark" : "light"'
                 )
             if 'setAttribute("data-webui-theme", "modern")' not in modern_branch:
                 problems.append(
@@ -1154,46 +1153,40 @@ def check_login_gate():
                     "the modern branch must set data-webui-variant from the "
                     "derived variant"
                 )
-            skin_block = re.search(
-                r'if\s*\(\s*requestedWrt6\s*\|\|\s*requestedWrt6Dark\s*\)'
-                r'\s*\{(?P<skin>.*?)\}',
-                modern_branch,
-                re.S,
-            )
-            if skin_block is None or 'setAttribute("data-webui-skin", "wrt6")' not in skin_block.group("skin"):
+            if 'setAttribute("data-webui-skin", "wrt6")' not in modern_branch:
                 problems.append(
-                    'the modern branch must set data-webui-skin="wrt6" when '
-                    "requestedWrt6 or requestedWrt6Dark is true"
+                    'the modern branch must set data-webui-skin="wrt6" '
+                    "(both Asuswrt 6 modes use the skin)"
                 )
             wrt6_block = re.search(
-                r'if\s*\(\s*requestedWrt6\s*\)\s*\{(?P<wrt6>.*?)\}',
+                r'if\s*\(\s*requestedLight\s*\)\s*\{(?P<wrt6>.*?)\}',
                 modern_branch,
                 re.S,
             )
             if wrt6_block is None:
                 problems.append(
                     "login gate must guard the Asuswrt 6 login stylesheet with "
-                    "if(requestedWrt6){...}"
+                    "if(requestedLight){...}"
                 )
             elif LOGIN_WRT6_CSS_PATH not in wrt6_block.group("wrt6"):
                 problems.append(
                     "the Asuswrt 6 login stylesheet must be inside "
-                    "if(requestedWrt6){...}"
+                    "if(requestedLight){...}"
                 )
             dark_wrt6_block = re.search(
-                r'if\s*\(\s*requestedWrt6Dark\s*\)\s*\{(?P<dark>.*?)\}',
+                r'if\s*\(\s*requestedDark\s*\)\s*\{(?P<dark>.*?)\}',
                 modern_branch,
                 re.S,
             )
             if dark_wrt6_block is None:
                 problems.append(
                     "login gate must guard the Asuswrt 6 Black login stylesheet "
-                    "with if(requestedWrt6Dark){...}"
+                    "with if(requestedDark){...}"
                 )
             elif LOGIN_WRT6_DARK_CSS_PATH not in dark_wrt6_block.group("dark"):
                 problems.append(
                     "the Asuswrt 6 Black login stylesheet must be inside "
-                    "if(requestedWrt6Dark){...}"
+                    "if(requestedDark){...}"
                 )
             if (
                 'setAttribute("data-webui-theme", "legacy")'
@@ -1256,7 +1249,7 @@ def check_login_gate():
                 if LOGIN_WRT6_CSS_PATH in outside:
                     problems.append(
                         "the Asuswrt 6 login stylesheet must not load outside "
-                        "the requestedWrt6 branch"
+                        "the requestedLight branch"
                     )
             if dark_wrt6_block is not None:
                 outside = (
@@ -1266,7 +1259,7 @@ def check_login_gate():
                 if LOGIN_WRT6_DARK_CSS_PATH in outside:
                     problems.append(
                         "the Asuswrt 6 Black login stylesheet must not load "
-                        "outside the requestedWrt6Dark branch"
+                        "outside the requestedDark branch"
                     )
         if len(re.findall(r"data-webui-skin", gate)) != 1:
             problems.append(
@@ -2118,9 +2111,10 @@ def check_state():
         detail = (
             f"markers at lines {start_line}-{line_of(text, end)}, "
             f"{len(paths)} modern CSS paths exist, "
-            f'nvram_match("webui_theme_mode", "modern"/"modern-light"/"wrt6"/"wrt6-dark", "1") '
-            "preludes, data-webui-variant + data-webui-skin + requestedMode, "
-            "light/WRT6/black layer order, prelude webWrapper guarded, no ?v="
+            f'nvram_match("webui_theme_mode", "wrt6"/"wrt6-dark"/"modern"/"modern-light", "1") '
+            "preludes (retired aliases resolved), data-webui-variant + "
+            "data-webui-skin + requestedMode, light/WRT6/black layer order, "
+            "prelude webWrapper guarded, no ?v="
         )
     report("state", problems, detail)
 
@@ -2175,27 +2169,31 @@ def check_nvram():
         if size < 16:
             problems.append(
                 f'webui_theme_mode uses CKN_STR{size}; need CKN_STR16 or larger '
-                'for "modern-light" (12 bytes)'
+                'so a stored "modern-light" alias (12 bytes) still fits'
             )
 
-    # Write-path capacity check: the longest option value the select can submit
-    # must fit the CKN_STR<N> length class that validate_apply() enforces.
+    # Write-path capacity check: the longest value the write gate can see (a
+    # selectable option or a retired alias already in nvram) must fit the
+    # CKN_STR<N> length class that validate_apply() enforces.
     options = theme_option_values()
-    longest = max(options, key=len) if options else ""
+    longest = max(options + list(RETIRED_THEME_VALUES), key=len) if options else ""
     if not options:
         problems.append(f"cannot read webui_theme_mode options from {rel(ASP)}")
-    elif "modern-light" not in options:
-        problems.append(f'{rel(ASP)} does not offer the "modern-light" option')
+    else:
+        if set(options) != set(THEME_OPTIONS):
+            problems.append(
+                f"{rel(ASP)} offers {options}, expected {list(THEME_OPTIONS)}"
+            )
     if length and longest and len(longest) > int(length.group(1)):
         problems.append(
-            f'longest theme option "{longest}" is {len(longest)} bytes and does not '
+            f'longest theme value "{longest}" is {len(longest)} bytes and does not '
             f"fit {length.group(0)}"
         )
 
     if length:
         detail = (
             f"webui_theme_mode defaults to legacy, {length.group(0)}, "
-            f'longest option "{longest}" ({len(longest)} bytes) fits'
+            f'longest value "{longest}" ({len(longest)} bytes) fits'
         )
     else:
         detail = "webui_theme_mode defaults to legacy, no length class"
@@ -2272,11 +2270,16 @@ def check_asp():
             text,
         )
     )
-    for value in ("legacy", "modern", "modern-light", "wrt6", "wrt6-dark"):
+    for value in THEME_OPTIONS:
         if value not in options:
             problems.append(
                 f'option {value!r} is not selected via '
                 f'nvram_match("webui_theme_mode", "{value}")'
+            )
+    for value in RETIRED_THEME_VALUES:
+        if value in options:
+            problems.append(
+                f"retired theme value {value!r} is still offered in the select"
             )
 
     init_theme = extract_js_function(text, "init_webui_theme_mode")
@@ -2291,7 +2294,7 @@ def check_asp():
     elif "init_webui_theme_mode(" not in initial:
         problems.append("initial() does not call init_webui_theme_mode()")
 
-    report("asp", problems, "row hidden by default, select offers legacy/modern/modern-light/wrt6/wrt6-dark via nvram_match, initial() gates on webuiTheme.supported")
+    report("asp", problems, "row hidden by default, select offers legacy/wrt6/wrt6-dark via nvram_match, retired modern values absent, initial() gates on webuiTheme.supported")
 
 
 # ---------------------------------------------------------------------------

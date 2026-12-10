@@ -290,12 +290,9 @@ function checkLoginCase(block, config) {
   }
 
   if (config.expected === 'modern') {
-    const expectedVariant =
-      config.requested === MODERN || config.requested === WRT6_DARK
-        ? 'dark'
-        : 'light';
-    const expectedSkin =
-      config.requested === WRT6 || config.requested === WRT6_DARK ? 'wrt6' : null;
+    const expectedResolved = resolvedMode(config.requested);
+    const expectedVariant = expectedResolved === WRT6_DARK ? 'dark' : 'light';
+    const expectedSkin = expectedResolved ? 'wrt6' : null;
     if (result.variantAttributes.length !== 1) {
       problems.push(
         `${config.name}: data-webui-variant was set ` +
@@ -328,11 +325,9 @@ function checkLoginCase(block, config) {
       );
     }
     let expectedHrefs = [LOGIN_CSS];
-    if (config.requested === MODERN_LIGHT) {
-      expectedHrefs = [LOGIN_CSS, LOGIN_LIGHT_CSS];
-    } else if (config.requested === WRT6) {
+    if (expectedResolved === WRT6) {
       expectedHrefs = [LOGIN_CSS, LOGIN_LIGHT_CSS, LOGIN_WRT6_CSS];
-    } else if (config.requested === WRT6_DARK) {
+    } else if (expectedResolved === WRT6_DARK) {
       expectedHrefs = [LOGIN_CSS, LOGIN_WRT6_DARK_CSS];
     }
     if (!arraysEqual(result.hrefs, expectedHrefs)) {
@@ -487,7 +482,7 @@ function runLoginMatrix(block) {
     [
       'force the dark variant',
       (source) => source.replace(
-        '(requested || requestedWrt6Dark) ? "dark" : "light"',
+        'requestedDark ? "dark" : "light"',
         '"dark"',
       ),
       'modern-light: all support keys false, no CoBrand, non-GD territory',
@@ -530,6 +525,15 @@ function requestedMatches(value, requested) {
   );
 }
 
+/* "modern" and "modern-light" are retired selectable values; they resolve to
+ * the matching Asuswrt 6 mode so existing installs keep their light/dark look. */
+function resolvedMode(requested) {
+  if (requested === MODERN) return WRT6_DARK;
+  if (requested === MODERN_LIGHT) return WRT6;
+  if (requested === WRT6 || requested === WRT6_DARK) return requested;
+  return null;
+}
+
 function checkCase(block, config) {
   const label =
     `${config.supported ? 'supported' : `unsupported(${config.gate})`} ` +
@@ -540,20 +544,15 @@ function checkCase(block, config) {
     config.requested === WRT6 ||
     config.requested === WRT6_DARK;
   const expectedMode = config.supported && modernRequested ? MODERN : 'legacy';
+  const expectedResolved = resolvedMode(config.requested);
   const expectedVariant =
-    config.requested === MODERN || config.requested === WRT6_DARK
-      ? 'dark'
-      : 'light';
-  const expectedSkin =
-    config.supported &&
-    (config.requested === WRT6 || config.requested === WRT6_DARK)
-      ? 'wrt6'
-      : null;
-  const expectedRequestedMode = modernRequested ? config.requested : null;
+    expectedResolved === WRT6_DARK ? 'dark' : 'light';
+  const expectedSkin = config.supported && expectedResolved ? 'wrt6' : null;
+  const expectedRequestedMode = expectedResolved;
   const expectedHrefs =
-    config.requested === WRT6
+    expectedResolved === WRT6
       ? MODERN_WRT6_HREFS
-      : config.requested === WRT6_DARK
+      : expectedResolved === WRT6_DARK
         ? MODERN_WRT6_DARK_HREFS
         : expectedVariant === 'light'
           ? MODERN_LIGHT_HREFS
@@ -793,13 +792,13 @@ function main() {
   }
 
   console.log(
-    `PASS matrix: ${cases.length} state cases (gating, legacy/modern/modern-light/wrt6/` +
-      'wrt6-dark/invalid requests, boolean requested + requestedMode, variant + skin ' +
-      'attributes, link order, document.write + head.appendChild paths, no ?v=, branded ' +
-      'no variant); ' +
-      `${loginSummary.count} login cases (modern dark/light, Asuswrt 6/Black, legacy, six ` +
-      'build gates, CoBrand 1/2/3, GD/01 and GD\'/01, webWrapper true/throw, two light ' +
-      'links, two/three Asuswrt links, one dark link); ' +
+    `PASS matrix: ${cases.length} state cases (gating, legacy/wrt6/wrt6-dark, retired ` +
+      'modern/modern-light aliases resolved to Asuswrt 6 Black/Asuswrt 6, invalid ' +
+      'requests, boolean requested + mapped requestedMode, variant + skin attributes, ' +
+      'link order, document.write + head.appendChild paths, no ?v=, branded no variant); ' +
+      `${loginSummary.count} login cases (Asuswrt 6/Black, retired dark/light aliases, ` +
+      'legacy, six build gates, CoBrand 1/2/3, GD/01 and GD\'/01, webWrapper true/throw, ' +
+      'two/three Asuswrt links, one dark link); ' +
       `${loginSummary.mutations} mutation self-tests`,
   );
 }

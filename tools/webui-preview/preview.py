@@ -49,8 +49,8 @@ COOKIE_THEME = "preview_theme"
 THEMES = ("legacy", "modern", "modern-light", "wrt6", "wrt6-dark")
 THEME_LABELS = {
     "legacy": "Legacy",
-    "modern": "Modern (dark)",
-    "modern-light": "Modern (light)",
+    "modern": "Modern (retired, renders Asuswrt 6 Black)",
+    "modern-light": "Modern Light (retired, renders Asuswrt 6)",
     "wrt6": "Asuswrt 6",
     "wrt6-dark": "Asuswrt 6 Black",
 }
@@ -1885,8 +1885,8 @@ CLIENT_JS = r"""
 		if (!state) return 'Preview';
 		var bits = ['Preview', state.model || state.profile];
 		if (state.ui && state.ui !== 'default') bits.push(state.ui.toUpperCase());
-		bits.push(state.theme === 'modern' ? 'Modern dark' :
-			state.theme === 'modern-light' ? 'Modern light' :
+		bits.push(state.theme === 'modern' ? 'Modern \u2192 Asuswrt 6 Black' :
+			state.theme === 'modern-light' ? 'Modern Light \u2192 Asuswrt 6' :
 			state.theme === 'wrt6' ? 'Asuswrt 6' :
 			state.theme === 'wrt6-dark' ? 'Asuswrt 6 Black' : 'Legacy');
 		return bits.join(' \u00b7 ');
@@ -1977,8 +1977,8 @@ def control_page(profile: Profile, theme: str, app: PreviewApp, pages: Sequence[
     if not modern_ok:
         note = (
             '<p class="warn">This profile uses a branded UI (ROG/TUF/TS/UI4/'
-            "business/proart). The Legacy/Modern setting is hidden there by "
-            "design; selecting Modern should have no effect.</p>"
+            "business/proart). The theme setting is hidden there by design; "
+            "selecting an Asuswrt 6 theme should have no effect.</p>"
         )
 
     page_items = "\n".join(
@@ -2456,7 +2456,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         epilog=(
             "Examples:\n"
             "  preview.py\n"
-            "  preview.py --profile gt-be98-rog --theme modern\n"
+            "  preview.py --profile gt-be98-rog --theme wrt6\n"
             "  preview.py --audit\n"
             "  preview.py --shot /index.asp /Advanced_System_Content.asp\n"
             "  preview.py --probe /index.asp --selector '.banner1 img'\n"
