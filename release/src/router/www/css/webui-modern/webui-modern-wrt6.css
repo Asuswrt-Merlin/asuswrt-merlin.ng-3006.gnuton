@@ -396,6 +396,14 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content {
 	padding: 0;
 }
 
+/* Advanced_Wireless_Content.asp keeps the legacy inline -15px pull-up. The
+ * hidden frame's line box leaves a 5px canvas notch above the shell between the
+ * rail and the page column; extend the surface over it without moving the
+ * legacy layout. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content[style*="margin-top: -15px"] {
+	box-shadow: 0 -5px 0 0 var(--wm-surface);
+}
+
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td {
 	background-color: transparent;
 }
