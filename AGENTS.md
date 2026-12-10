@@ -63,6 +63,10 @@ Run from `release/src-rt-5.04behnd.4916/` (the SDK tree used by the BE models):
   do not reintroduce repository-name-specific paths such as
   `/home/runner/work/asuswrt-merlin.ng/...`.
 - `workflow_dispatch` accepts a `model` input; leave it empty to build all models.
+- A push to a branch with an open pull request emits both `push` and
+  `pull_request` events. The `push` run builds the matrix; `pull_request` runs
+  from this repository skip the build jobs so the same commit is not built
+  twice. Fork PRs still build there (their branch push happens in the fork).
 - `release-job` and `manifest-job` run only for tag **push** events, never for a
   manual `workflow_dispatch` on a tag. The manifest job also waits for the
   release job, so the feed is not updated if release creation fails.

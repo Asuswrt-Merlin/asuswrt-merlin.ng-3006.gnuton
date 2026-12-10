@@ -52,6 +52,13 @@ jobs:
     prepare-job:
       name: Prepare matrix
       runs-on: ubuntu-24.04
+      # A push to an internal branch with an open pull request emits both a
+      # "push" and a "pull_request" event for the same commit. The push run
+      # already builds that commit, so same-repository PR runs skip the
+      # firmware build instead of building every branch twice. Fork PRs still
+      # build here because their branch push happens in the fork's repository.
+      # The theme jobs above stay enabled for every PR.
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
       outputs:
         matrix: ${{ steps.matrix.outputs.matrix }}
       steps:
@@ -103,7 +110,9 @@ jobs:
       name: Build
       needs: prepare-job
       runs-on: ubuntu-24.04
-      if: needs.prepare-job.outputs.matrix != ''
+      # prepare-job is skipped for same-repository PRs; make the dependent
+      # build skip explicit too, so only the push run builds that commit.
+      if: needs.prepare-job.result == 'success' && needs.prepare-job.outputs.matrix != ''
       strategy:
         fail-fast: false
         matrix: ${{ fromJSON(needs.prepare-job.outputs.matrix) }}
