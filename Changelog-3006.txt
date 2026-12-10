@@ -1,6 +1,14 @@
 Asuswrt-Merlin 3006.xxx Changelog
 =================================
 
+3006.102.10_1-gnuton1 (xx-xxx-2026)
+  - NEW: Runtime Web UI appearance switch (Legacy, Asuswrt 6 and
+         Asuswrt 6 Black) on Administration -> System for
+         non-branded builds.
+  - FIXED: Wireless page could break when AiMesh nodes were
+           connected on 6 GHz.
+  - NOTE: First GNUton beta based on Asuswrt-Merlin 3006.102.10-beta2.
+
 3006.102.10 (xx-xxx-2026)
   - NOTE: the Asuswrt-Merlin project and its related repos,
           including Gnuton's, were moved to a new Github
