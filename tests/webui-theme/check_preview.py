@@ -888,11 +888,19 @@ WRT6_INDEX_SELECTORS = {
         background_color=WRT6_SURFACE,
         border_radius="18px 18px 0px 0px",
     ),
+    # The rail and page column meet the square status band, so their top
+    # corners are square; only the shell's bottom corners stay rounded.
+    ".content > tbody > tr > td:nth-child(1)": selector(
+        count=1,
+        visible=True,
+        background_color=WRT6_SURFACE,
+        border_radius="0px 0px 0px 18px",
+    ),
     ".content > tbody > tr > td:nth-child(3)": selector(
         count=1,
         visible=True,
         background_color=WRT6_SURFACE,
-        border_radius="0px 18px 18px 0px",
+        border_radius="0px 0px 18px",
     ),
     ".statusBar": selector(
         background_color=WRT6_SURFACE,
@@ -1156,7 +1164,8 @@ WRT6_SHELL_EVAL = (
     "const t=cell.getBoundingClientRect();"
     "const m=cell.previousElementSibling.getBoundingClientRect();"
     "return Math.round(f.width)+','+Math.round(c.width)+','"
-    "+Math.round(f.left-m.right)+','+Math.round(t.right-f.right);})()"
+    "+Math.round(f.left-m.right)+','+Math.round(t.right-f.right)+','"
+    "+Math.round(c.right-t.right);})()"
 )
 WRT6_SPEED_EVAL = (
     "(()=>{const f=document.getElementById('internetSpeed_iframe');"
@@ -1433,7 +1442,18 @@ SCENARIOS.append(
         "rt-be82u",
         WRT6,
         [page("/Advanced_Firewall_Content.asp")],
-        evals=[(WRT6_SHELL_EVAL, "755,998,12,12")],
+        evals=[(WRT6_SHELL_EVAL, "755,998,12,12,0")],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-vpn-shell",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/Advanced_VPNStatus.asp")],
+        evals=[(WRT6_SHELL_EVAL, "755,998,12,12,0")],
         dom_theme=MODERN,
     )
 )
@@ -1581,9 +1601,10 @@ def dark_scenario(spec):
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
             )
         elif expression == WRT6_SHELL_EVAL:
-            # The black skin now uses the light skin's 12px card gutter in the
-            # central column, so the shell probe reports 12px on both sides.
-            expected = "760,998,12,12"
+            # The black skin shares the light skin's gutter geometry: the page
+            # column reaches the content-table edge, so the legacy right spacer
+            # leaves a 0px gap and both variants report the same 755px card.
+            expected = "755,998,12,12,0"
         elif expression == WRT6_YANDEX_EVAL:
             expected = "none"
         elif expression == WRT6_VPNC_EVAL:

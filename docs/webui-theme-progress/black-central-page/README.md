@@ -5,9 +5,11 @@ central content column, while the banner, rail and cards used the charcoal
 surface. The page looked cut out of the shell.
 
 The status band and page column now use the shared `--wm-surface` rule in
-`webui-modern-wrt6.css`, with the same 12px gutter and inset rail divider as the
-light skin. The rule is palette-neutral: light resolves to white, Black to
-`#151519`, and the Black palette file stays palette-only.
+`webui-modern-wrt6.css`, and the shell table-layout/right-spacer normalisation
+lives in the shared WRT6 skin too. Light and Black therefore get the same 12px
+gutter, flush page-column edge and inset rail divider. The rules stay
+palette-neutral: light resolves to white, Black to `#151519`, and the Black
+palette file stays palette-only.
 
 Captures use profile `rt-be82u`, theme `wrt6-dark`, a 1280x900 viewport and
 full-page rendering.

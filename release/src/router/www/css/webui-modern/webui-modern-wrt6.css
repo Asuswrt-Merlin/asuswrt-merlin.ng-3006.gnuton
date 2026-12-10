@@ -400,9 +400,12 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > 
 	background-color: transparent;
 }
 
+/* The rail and page column meet the square status band above. Keep the top
+ * corners square so they do not cut a notch into the band; the shell keeps its
+ * rounded bottom corners. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(1) {
 	background-color: var(--wm-surface);
-	border-radius: 18px 0 0 18px;
+	border-radius: 0 0 0 18px;
 }
 
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(2) {
@@ -410,11 +413,12 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > 
 }
 
 /* The page column is a surface in every WRT6 palette. The divider keeps the
- * rail and the page distinct now that both use the same surface. */
+ * rail and the page distinct now that both use the same surface. Its top edge
+ * meets the square status band, so only the bottom-right corner is rounded. */
 html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) {
 	background-color: var(--wm-surface);
 	background-image: none !important; /* beats the legacy middown_bg reset */
-	border-radius: 0 18px 18px 0;
+	border-radius: 0 0 18px 0;
 	box-shadow: inset 1px 0 0 var(--wrt6-border-soft);
 	box-sizing: border-box;
 	padding: 0 12px 12px !important; /* inline card padding */
@@ -1770,64 +1774,65 @@ html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt
 	filter: brightness(0.3);
 }
 
-/* Asuswrt 6 light content gutter: fixed legacy tables leave the right spacer
- * at zero, so reserve a real 12px gutter and keep the page cards inside it. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content {
+/* Asuswrt 6 content gutter: fixed legacy tables keep a 10px right spacer and
+ * 740/760px cards, so normalise the shell columns and keep the page cards
+ * inside the 12px gutter. Shared by the light and Black palettes. */
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content {
 	table-layout: fixed;
 }
 
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(4) {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(4) {
 	padding: 0 !important; /* inline legacy spacer */
 	width: 0 !important; /* inline legacy spacer */
 }
 
 /* Override the legacy 740/760px card and 95/98% wrapper widths. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > :is(div, table),
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) #FormTitle {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > :is(div, table),
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) #FormTitle {
 	box-sizing: border-box;
 	width: 100% !important; /* legacy fixed card widths */
 }
 
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > :is(div, form) > table[width] {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > :is(div, form) > table[width] {
 	box-sizing: border-box;
 	width: 100% !important; /* legacy percentage wrapper */
 }
 
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > div > table[width],
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) > div > table[width],
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle {
 	table-layout: fixed;
 }
 
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle > tbody > tr > td,
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle > tr > td {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle > tbody > tr > td,
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle > tr > td {
 	min-width: 0;
 }
 
 /* Game Profile uses a fixed 769px card frame. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) .border-container {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .content > tbody > tr > td:nth-child(3) .border-container {
 	box-sizing: border-box;
 	width: 100% !important; /* fixed legacy frame */
 }
 
 /* Traffic Analyzer keeps its top-five panel inside the new gutter. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #graphical_info_block {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #graphical_info_block {
 	margin-right: 0 !important; /* inline -20px */
 }
 
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #traffic_chart {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #traffic_chart {
 	box-sizing: border-box;
 	display: block;
 	margin: 0 auto;
 	max-width: 100%;
 }
 
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #top5_info_block {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #top5_info_block {
 	max-width: 100%;
 }
 
 /* Legacy panels that combine display:table, width:100% and padding. */
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle div[style*="display:table"],
-html[data-webui-theme="modern"][data-webui-variant="light"][data-webui-skin="wrt6"] #FormTitle div[style*="display: table" i] {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle div[style*="display:table"],
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] #FormTitle div[style*="display: table" i] {
 	box-sizing: border-box;
 }
 
