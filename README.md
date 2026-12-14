@@ -44,9 +44,10 @@ on top of [RMerl/asuswrt-merlin.ng](https://github.com/RMerl/asuswrt-merlin.ng).
 
 ## Documentation
 
-- [Architecture overview](docs/ARCHITECTURE.md) — system/runtime/component diagrams, RC orchestration, and architectural constraints.
-- [Router component catalog](docs/router-components.md) — `release/src/router` component purposes, connections, NVRAM keys/prefixes, and IPC/bus mechanisms.
-- [RC service catalog](docs/rc-services.md) — `start_*`/service orchestration details.
+Architecture and component notes for the shared codebase live on the project website:
+[Developer docs](https://gnuton.asuswrt-merlin.net/dev-docs/). They cover repository
+layout, boot and service dispatch, networking, wireless/AiMesh, USB/storage and the web
+UI/control plane.
 
 ## Building
 
