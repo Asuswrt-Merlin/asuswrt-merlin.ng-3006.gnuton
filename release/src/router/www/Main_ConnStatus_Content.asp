@@ -324,7 +324,7 @@ function get_connection_list() {
 		url: '/ajax_conntrack.asp',
 		dataType: 'script',
 		error: function(xhr){
-				get_connection_list();
+				setTimeout(get_connection_list, 3000);
 				},
 		success: function(response){
 			connarray.pop();

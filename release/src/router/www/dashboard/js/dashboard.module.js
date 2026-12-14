@@ -1494,6 +1494,8 @@ export class WiFiInterferenceChart {
 
         // Refresh every 30 seconds
         this.refreshInterval = setInterval(async () => {
+            if (document.hidden || this._refreshing) return;
+            this._refreshing = true;
             try {
                 // Update current time
                 this.nowTime = new Date();
@@ -1515,8 +1517,10 @@ export class WiFiInterferenceChart {
                 } catch (fallbackError) {
                     console.error('Fallback chart regeneration failed:', fallbackError);
                 }
+            } finally {
+                this._refreshing = false;
             }
-        }, 5000);
+        }, 30000);
     }
 
     stopAutoRefresh() {

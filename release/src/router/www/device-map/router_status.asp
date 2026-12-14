@@ -42,6 +42,20 @@ if (qos_enable > 0 && qos_ibw > 0 && qos_obw > 0) {
 
 var color_table = ["#c6dafc", "#7baaf7", "#4285f4", "#3367d6"];
 var led_table = ["<#btn_disable#>", "<#Priority_Level_3#>", "<#Medium#>", "<#High#>"];
+var trafficTimer = null;
+var cpuRamTimer = null;
+var ethPortsTimer = null;
+
+function clearStatusTimers(){
+	clearTimeout(trafficTimer);
+	clearTimeout(cpuRamTimer);
+	clearTimeout(ethPortsTimer);
+	trafficTimer = null;
+	cpuRamTimer = null;
+	ethPortsTimer = null;
+}
+
+window.addEventListener("pagehide", clearStatusTimers);
 $(document).ready(function(){
 	const get_header_info = httpApi.hookGet("get_header_info");
 	window.parent.postMessage('router_status.asp', `${get_header_info.protocol}://${get_header_info.host}:${get_header_info.port}`);
@@ -296,12 +310,18 @@ function initiailzeParameter(){
 }
 
 function update_traffic() {
+	clearTimeout(trafficTimer);
+	if (document.hidden) {
+		last_rx = 0; last_tx = 0; current_rx = 0; current_tx = 0;
+		trafficTimer = setTimeout(update_traffic, 3000);
+		return;
+	}
 	$.ajax({
 	url: '/update.cgi',
 	dataType: 'script',
 	data: {'output': 'netdev'},
 	error: function(xhr) {
-			setTimeout("update_traffic();", 1000);
+			trafficTimer = setTimeout(update_traffic, 3000);
 	},
 	success: function(response){
 		var diff_rx = 0;
@@ -361,7 +381,7 @@ function update_traffic() {
 		used_percentage = Math.round((diff_tx/max_tx)*100);
 		$("#tx_bar").css("width", used_percentage +"%");
 
-		setTimeout("update_traffic();", 2000);
+		trafficTimer = setTimeout(update_traffic, 2000);
 	}
 	});
 }
@@ -378,20 +398,29 @@ function adjust_unit(value) {
 }
 
 function detect_CPU_RAM(){
+	clearTimeout(cpuRamTimer);
+	if (document.hidden) {
+		cpuRamTimer = setTimeout(detect_CPU_RAM, 3000);
+		return;
+	}
 	if(parent.isIE8){
 		require(['/require/modules/makeRequest.js'], function(makeRequest){
 			makeRequest.start('/cpu_ram_status.asp', function(xhr){				
 				render_CPU(cpuInfo);
 				render_RAM(memInfo);
-				setTimeout("detect_CPU_RAM();", 2000);
-			}, function(){});
+				cpuRamTimer = setTimeout(detect_CPU_RAM, 2000);
+			}, function(){
+				cpuRamTimer = setTimeout(detect_CPU_RAM, 3000);
+			});
 		});
 	}
 	else{
 		$.ajax({
 	    	url: '/cpu_ram_status.asp',
 	    	dataType: 'script',
-	    	error: detect_CPU_RAM,
+	    	error: function(){
+	    		cpuRamTimer = setTimeout(detect_CPU_RAM, 3000);
+	    	},
 	    	success: function(data){
 				var render_CPU = function(cpu_info_new){
 					var pt = "";
@@ -443,7 +472,7 @@ function detect_CPU_RAM(){
 
 				render_CPU(cpuInfo);
 				render_RAM(memInfo);
-				setTimeout("detect_CPU_RAM();", 2000);
+				cpuRamTimer = setTimeout(detect_CPU_RAM, 2000);
 			}
 		});
 	}
@@ -572,6 +601,11 @@ function genNETelement() {
 }
 
 function get_ethernet_ports() {
+	clearTimeout(ethPortsTimer);
+	if (document.hidden) {
+		ethPortsTimer = setTimeout(get_ethernet_ports, 3000);
+		return;
+	}
 	if(isSupport("NEW_PHYMAP")){
 		var popup_notice = function(_error_port_list){
 			var popup_id = "port_status_popup_hint";
@@ -775,7 +809,6 @@ function get_ethernet_ports() {
 			async: false,
 			dataType: 'script',
 			error: function(xhr) {
-				setTimeout("get_ethernet_ports();", 1000);
 			},
 			success: function(response) {
 				var wanLanStatus = get_wan_lan_status["portSpeed"];
@@ -843,7 +876,7 @@ function get_ethernet_ports() {
 			}
 		});
 	}
-	setTimeout("get_ethernet_ports();", 3000);
+	ethPortsTimer = setTimeout(get_ethernet_ports, 3000);
 }
 
 function get_plc_ports() {
