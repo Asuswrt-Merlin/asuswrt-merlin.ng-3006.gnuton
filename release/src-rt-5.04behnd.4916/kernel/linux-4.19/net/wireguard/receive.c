@@ -32,50 +32,45 @@ static void update_rx_stats(struct wg_peer *peer, size_t len)
 	put_cpu_ptr(tstats);
 }
 
-static size_t prepare_awg_message(struct sk_buff *skb, struct wg_device *wg)
+/* Classify only once. The handshake worker can run after a netlink
+ * update and MAC validation needs the original wire header unchanged.
+ */
+static int prepare_awg_message(struct sk_buff *skb, struct wg_device *wg)
 {
-	if (skb_is_nonlinear(skb) && unlikely(skb_linearize(skb))) {
-		net_dbg_skb_ratelimited("%s: non-linear sk_buff from %pISpfsc could not be linearized, dropping packet\n",
-					wg->dev->name, skb);
+	static const u16 sizes[] = {
+		MESSAGE_INITIATION_SIZE, MESSAGE_RESPONSE_SIZE,
+		MESSAGE_COOKIE_REPLY_SIZE, MESSAGE_TRANSPORT_SIZE
+	};
+	struct wg_awg_config cfg = wg_awg_snapshot(wg);
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(sizes); ++i) {
+		unsigned int prefix = cfg.junk_size[i];
+		__le32 type;
+
+		if (i == MSGIDX_TRANSPORT) {
+			if (skb->len < prefix + MESSAGE_MINIMUM_LENGTH)
+				continue;
+		} else if (skb->len != prefix + sizes[i]) {
+			continue;
+		}
+		if (!pskb_may_pull(skb, prefix + sizeof(type)))
+			return -EINVAL;
+		memcpy(&type, skb->data + prefix, sizeof(type));
+		if (!mh_validate(type, &cfg.headers[i]))
+			continue;
+		if (!pskb_may_pull(skb, prefix + sizes[i]))
+			return -EINVAL;
+		skb_pull(skb, prefix);
+		PACKET_CB(skb)->message_index = i;
 		return 0;
 	}
-
-	if (skb->len == (size_t)wg->junk_size[MSGIDX_HANDSHAKE_INIT] + MESSAGE_INITIATION_SIZE) {
-		skb_pull(skb, wg->junk_size[MSGIDX_HANDSHAKE_INIT]);
-		if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_INIT]))
-			return MESSAGE_INITIATION_SIZE;
-		skb_push(skb, wg->junk_size[MSGIDX_HANDSHAKE_INIT]);
-	}
-
-	if (skb->len == (size_t)wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE] + MESSAGE_RESPONSE_SIZE) {
-		skb_pull(skb, wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE]);
-		if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_RESPONSE]))
-			return MESSAGE_RESPONSE_SIZE;
-		skb_push(skb, wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE]);
-	}
-
-	if (skb->len == (size_t)wg->junk_size[MSGIDX_HANDSHAKE_COOKIE] + MESSAGE_COOKIE_REPLY_SIZE) {
-		skb_pull(skb, wg->junk_size[MSGIDX_HANDSHAKE_COOKIE]);
-		if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_COOKIE]))
-			return MESSAGE_COOKIE_REPLY_SIZE;
-		skb_push(skb, wg->junk_size[MSGIDX_HANDSHAKE_COOKIE]);
-	}
-
-	if (skb->len >= (size_t)wg->junk_size[MSGIDX_TRANSPORT] + MESSAGE_MINIMUM_LENGTH) {
-		skb_pull(skb, wg->junk_size[MSGIDX_TRANSPORT]);
-		if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_TRANSPORT]))
-			return MESSAGE_TRANSPORT_SIZE;
-		skb_push(skb, wg->junk_size[MSGIDX_TRANSPORT]);
-	}
-
-	net_dbg_skb_ratelimited("%s: Unknown message from %pISpfsc encountered, packet dropped\n",
-				wg->dev->name, skb);
-	return 0;
+	return -EINVAL;
 }
 
 static int prepare_skb_header(struct sk_buff *skb, struct wg_device *wg)
 {
-	size_t data_offset, data_len, header_len;
+	size_t data_offset, data_len;
 	struct udphdr *udp;
 
 	if (unlikely(!wg_check_packet_protocol(skb) ||
@@ -108,14 +103,7 @@ static int prepare_skb_header(struct sk_buff *skb, struct wg_device *wg)
 	if (unlikely(skb->len != data_len))
 		/* Final len does not agree with calculated len */
 		return -EINVAL;
-	header_len = prepare_awg_message(skb, wg);
-	if (unlikely(!header_len))
-		return -EINVAL;
-	__skb_push(skb, data_offset);
-	if (unlikely(!pskb_may_pull(skb, data_offset + header_len)))
-		return -EINVAL;
-	__skb_pull(skb, data_offset);
-	return 0;
+	return prepare_awg_message(skb, wg);
 }
 
 static void wg_receive_handshake_packet(struct wg_device *wg,
@@ -130,7 +118,7 @@ static void wg_receive_handshake_packet(struct wg_device *wg,
 	bool packet_needs_cookie;
 	bool under_load;
 
-	if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_COOKIE])) {
+	if (PACKET_CB(skb)->message_index == MSGIDX_HANDSHAKE_COOKIE) {
 		net_dbg_skb_ratelimited("%s: Receiving cookie response from %pISpfsc\n",
 					wg->dev->name, skb);
 		wg_cookie_message_consume(
@@ -160,7 +148,7 @@ static void wg_receive_handshake_packet(struct wg_device *wg,
 		return;
 	}
 
-	if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_INIT])) {
+	if (PACKET_CB(skb)->message_index == MSGIDX_HANDSHAKE_INIT) {
 		struct message_handshake_initiation *message =
 			(struct message_handshake_initiation *)skb->data;
 
@@ -180,7 +168,7 @@ static void wg_receive_handshake_packet(struct wg_device *wg,
 				    wg->dev->name, peer->internal_id,
 				    &peer->endpoint.addr);
 		wg_packet_send_handshake_response(peer);
-	} else if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_RESPONSE])) {
+	} else if (PACKET_CB(skb)->message_index == MSGIDX_HANDSHAKE_RESPONSE) {
 		struct message_handshake_response *message =
 			(struct message_handshake_response *)skb->data;
 
@@ -575,9 +563,7 @@ void wg_packet_receive(struct wg_device *wg, struct sk_buff *skb)
 {
 	if (unlikely(prepare_skb_header(skb, wg) < 0))
 		goto err;
-	if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_INIT]) ||
-	    mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_RESPONSE]) ||
-	    mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_HANDSHAKE_COOKIE])) {
+	if (PACKET_CB(skb)->message_index != MSGIDX_TRANSPORT) {
 		int cpu, ret = -EBUSY;
 
 		if (unlikely(!rng_is_initialized()))
@@ -600,12 +586,9 @@ void wg_packet_receive(struct wg_device *wg, struct sk_buff *skb)
 		/* Queues up a call to packet_process_queued_handshake_packets(skb): */
 		queue_work_on(cpu, wg->handshake_receive_wq,
 			      &per_cpu_ptr(wg->handshake_queue.worker, cpu)->work);
-	} else if (mh_validate(SKB_TYPE_LE32(skb), &wg->headers[MSGIDX_TRANSPORT])) {
+	} else {
 		PACKET_CB(skb)->ds = ip_tunnel_get_dsfield(ip_hdr(skb), skb);
 		wg_packet_consume_data(wg, skb);
-	} else {
-		WARN(1, "Non-exhaustive parsing of packet header lead to unknown packet type!\n");
-		goto err;
 	}
 	return;
 

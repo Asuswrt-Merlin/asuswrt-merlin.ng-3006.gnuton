@@ -307,19 +307,19 @@ static void wg_setup(struct net_device *dev)
 	memset(wg, 0, sizeof(*wg));
 	wg->dev = dev;
 
-	wg->headers[MSGIDX_HANDSHAKE_INIT] = (struct magic_header) {
+	wg->awg.headers[MSGIDX_HANDSHAKE_INIT] = (struct magic_header) {
 		.start = MESSAGE_HANDSHAKE_INITIATION,
 		.end = MESSAGE_HANDSHAKE_INITIATION
 	};
-	wg->headers[MSGIDX_HANDSHAKE_RESPONSE] = (struct magic_header) {
+	wg->awg.headers[MSGIDX_HANDSHAKE_RESPONSE] = (struct magic_header) {
 		.start = MESSAGE_HANDSHAKE_RESPONSE,
 		.end = MESSAGE_HANDSHAKE_RESPONSE
 	};
-	wg->headers[MSGIDX_HANDSHAKE_COOKIE] = (struct magic_header) {
+	wg->awg.headers[MSGIDX_HANDSHAKE_COOKIE] = (struct magic_header) {
 		.start = MESSAGE_HANDSHAKE_COOKIE,
 		.end = MESSAGE_HANDSHAKE_COOKIE
 	};
-	wg->headers[MSGIDX_TRANSPORT] = (struct magic_header) {
+	wg->awg.headers[MSGIDX_TRANSPORT] = (struct magic_header) {
 		.start = MESSAGE_DATA,
 		.end = MESSAGE_DATA
 	};
@@ -330,14 +330,14 @@ static int wg_newlink(struct net *src_net, struct net_device *dev,
 		      struct netlink_ext_ack *extack)
 {
 	struct wg_device *wg = netdev_priv(dev);
-	int ret = -ENOMEM, i;
+	int ret = -ENOMEM;
 
 	rcu_assign_pointer(wg->creating_net, src_net);
 	init_rwsem(&wg->static_identity.lock);
 	mutex_init(&wg->socket_update_lock);
 	mutex_init(&wg->device_update_lock);
-	for (i = 0; i < ARRAY_SIZE(wg->ispecs); ++i)
-		mutex_init(&wg->ispecs[i].lock);
+	mutex_init(&wg->ispecs_lock);
+	seqlock_init(&wg->awg_lock);
 	wg_allowedips_init(&wg->peer_allowedips);
 	wg_cookie_checker_init(&wg->cookie_checker, wg);
 	INIT_LIST_HEAD(&wg->peer_list);
@@ -497,65 +497,50 @@ void wg_device_uninit(void)
 	rcu_barrier();
 }
 
-int wg_device_handle_post_config(struct wg_device *wg)
+int wg_device_validate_awg(struct wg_device *wg, const struct wg_awg_config *cfg)
 {
-	int err, i, j;
+	int i, j;
 
-	if (!wg->advanced_security)
-		return 0;
-
-	if (wg->jc && wg->jmin == wg->jmax)
-		wg->jmax++;
-
-	if (wg->jmax >= MESSAGE_MAX_SIZE) {
+	if (cfg->jmax >= MESSAGE_MAX_SIZE) {
 		net_dbg_ratelimited("%s: JunkPacketMaxSize: %u; should be smaller than %u\n",
-				    wg->dev->name, wg->jmax, MESSAGE_MAX_SIZE);
+				    wg->dev->name, cfg->jmax, MESSAGE_MAX_SIZE);
 		return -EINVAL;
 	}
 
-	if (wg->jmax && wg->jmax < wg->jmin) {
+	if (cfg->jmax && cfg->jmax < cfg->jmin) {
 		net_dbg_ratelimited("%s: JunkPacketMaxSize: %u; should be greater than JunkPacketMinSize: %u\n",
-				    wg->dev->name, wg->jmax, wg->jmin);
+				    wg->dev->name, cfg->jmax, cfg->jmin);
 		return -EINVAL;
 	}
 
-	if ((size_t)wg->junk_size[MSGIDX_HANDSHAKE_INIT] + MESSAGE_INITIATION_SIZE > MESSAGE_MAX_SIZE) {
+	if ((size_t)cfg->junk_size[MSGIDX_HANDSHAKE_INIT] + MESSAGE_INITIATION_SIZE > MESSAGE_MAX_SIZE) {
 		net_dbg_ratelimited("%s: S1 is too large\n", wg->dev->name);
 		return -EINVAL;
 	}
 
-	if ((size_t)wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE] + MESSAGE_RESPONSE_SIZE > MESSAGE_MAX_SIZE) {
+	if ((size_t)cfg->junk_size[MSGIDX_HANDSHAKE_RESPONSE] + MESSAGE_RESPONSE_SIZE > MESSAGE_MAX_SIZE) {
 		net_dbg_ratelimited("%s: S2 is too large\n", wg->dev->name);
 		return -EINVAL;
 	}
 
-	if ((size_t)wg->junk_size[MSGIDX_HANDSHAKE_COOKIE] + MESSAGE_COOKIE_REPLY_SIZE > MESSAGE_MAX_SIZE) {
+	if ((size_t)cfg->junk_size[MSGIDX_HANDSHAKE_COOKIE] + MESSAGE_COOKIE_REPLY_SIZE > MESSAGE_MAX_SIZE) {
 		net_dbg_ratelimited("%s: S3 is too large\n", wg->dev->name);
 		return -EINVAL;
 	}
 
-	if ((size_t)wg->junk_size[MSGIDX_TRANSPORT] + MESSAGE_TRANSPORT_SIZE > MESSAGE_MAX_SIZE) {
+	if ((size_t)cfg->junk_size[MSGIDX_TRANSPORT] + MESSAGE_TRANSPORT_SIZE > MESSAGE_MAX_SIZE) {
 		net_dbg_ratelimited("%s: S4 is too large\n", wg->dev->name);
 		return -EINVAL;
 	}
 
-	for (i = 0; i < ARRAY_SIZE(wg->headers); ++i) {
-		for (j = i + 1; j < ARRAY_SIZE(wg->headers); ++j) {
-			if (!(wg->headers[j].end < wg->headers[i].start ||
-			      wg->headers[i].end < wg->headers[j].start)) {
+	for (i = 0; i < ARRAY_SIZE(cfg->headers); ++i) {
+		for (j = i + 1; j < ARRAY_SIZE(cfg->headers); ++j) {
+			if (!(cfg->headers[j].end < cfg->headers[i].start ||
+			      cfg->headers[i].end < cfg->headers[j].start)) {
 				net_dbg_ratelimited("%s: H%d and H%d ranges must not overlap\n",
 						    wg->dev->name, i + 1, j + 1);
 				return -EINVAL;
 			}
-		}
-	}
-
-	for (i = 0; i < ARRAY_SIZE(wg->ispecs); ++i) {
-		err = jp_spec_setup(&wg->ispecs[i]);
-		if (err) {
-			net_dbg_ratelimited("%s: I%d-packet invalid format\n",
-					    wg->dev->name, i + 1);
-			return err;
 		}
 	}
 

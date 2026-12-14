@@ -269,19 +269,9 @@ int jp_spec_setup(struct jp_spec *spec)
 	char *buf = NULL;
 	LIST_HEAD(head);
 
-	mutex_lock(&spec->lock);
-
-	kfree(spec->pkt);
-	kfree(spec->mods);
-	spec->pkt = NULL;
-	spec->mods = NULL;
-	spec->pkt_size = 0;
-	spec->mods_size = 0;
-
-	if (spec->desc == NULL || spec->desc[0] == '\0') {
-		mutex_unlock(&spec->lock);
+	/* Only called on a fresh, unpublished template. */
+	if (!spec->desc || !spec->desc[0])
 		return 0;
-	}
 
 	buf = kstrdup(spec->desc, GFP_KERNEL);
 	if (!buf) {
@@ -346,7 +336,6 @@ error:
 		kfree(tag);
 	}
 	kfree(buf);
-	mutex_unlock(&spec->lock);
 	return err;
 }
 

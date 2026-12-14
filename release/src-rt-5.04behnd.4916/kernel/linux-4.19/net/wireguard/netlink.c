@@ -39,11 +39,11 @@ static const struct nla_policy device_policy[WGDEVICE_A_MAX + 1] = {
 	[WGDEVICE_A_PEER]		= { .type = NLA_NESTED },
 	[WGDEVICE_A_S3]			= { .type = NLA_U16 },
 	[WGDEVICE_A_S4]			= { .type = NLA_U16 },
-	[WGDEVICE_A_I1]			= { .type = NLA_NUL_STRING },
-	[WGDEVICE_A_I2]			= { .type = NLA_NUL_STRING },
-	[WGDEVICE_A_I3]			= { .type = NLA_NUL_STRING },
-	[WGDEVICE_A_I4]			= { .type = NLA_NUL_STRING },
-	[WGDEVICE_A_I5]			= { .type = NLA_NUL_STRING }
+	[WGDEVICE_A_I1]			= { .type = NLA_NUL_STRING, .len = 1023 },
+	[WGDEVICE_A_I2]			= { .type = NLA_NUL_STRING, .len = 1023 },
+	[WGDEVICE_A_I3]			= { .type = NLA_NUL_STRING, .len = 1023 },
+	[WGDEVICE_A_I4]			= { .type = NLA_NUL_STRING, .len = 1023 },
+	[WGDEVICE_A_I5]			= { .type = NLA_NUL_STRING, .len = 1023 }
 };
 
 static const struct nla_policy peer_policy[WGPEER_A_MAX + 1] = {
@@ -220,6 +220,11 @@ static int wg_get_device_start(struct netlink_callback *cb)
 	wg = lookup_interface(genl_dumpit_info(cb)->attrs, cb->skb);
 	if (IS_ERR(wg))
 		return PTR_ERR(wg);
+	/* The first reply has to hold five 1023-byte templates plus device
+	 * attributes and a peer, even on kernels with 4 KiB pages.
+	 */
+	if (wg_awg_snapshot(wg).advanced_security)
+		cb->min_dump_alloc = 6144;
 	DUMP_CTX(cb)->wg = wg;
 	return 0;
 }
@@ -254,22 +259,22 @@ static int wg_get_device_dump(struct sk_buff *skb, struct netlink_callback *cb)
 		    nla_put_string(skb, WGDEVICE_A_IFNAME, wg->dev->name))
 			goto out;
 
-		if (wg->advanced_security) {
-			if (nla_put_u16(skb, WGDEVICE_A_JC, wg->jc) ||
-			    nla_put_u16(skb, WGDEVICE_A_JMIN, wg->jmin) ||
-			    nla_put_u16(skb, WGDEVICE_A_JMAX, wg->jmax) ||
-			    nla_put_u16(skb, WGDEVICE_A_S1, wg->junk_size[MSGIDX_HANDSHAKE_INIT]) ||
-			    nla_put_u16(skb, WGDEVICE_A_S2, wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE]) ||
-			    (mh_genspec(&wg->headers[MSGIDX_HANDSHAKE_INIT], buf, sizeof(buf)) > 0 &&
+		if (wg->awg.advanced_security) {
+			if (nla_put_u16(skb, WGDEVICE_A_JC, wg->awg.jc) ||
+			    nla_put_u16(skb, WGDEVICE_A_JMIN, wg->awg.jmin) ||
+			    nla_put_u16(skb, WGDEVICE_A_JMAX, wg->awg.jmax) ||
+			    nla_put_u16(skb, WGDEVICE_A_S1, wg->awg.junk_size[MSGIDX_HANDSHAKE_INIT]) ||
+			    nla_put_u16(skb, WGDEVICE_A_S2, wg->awg.junk_size[MSGIDX_HANDSHAKE_RESPONSE]) ||
+			    (mh_genspec(&wg->awg.headers[MSGIDX_HANDSHAKE_INIT], buf, sizeof(buf)) > 0 &&
 			     nla_put_string(skb, WGDEVICE_A_H1, buf)) ||
-			    (mh_genspec(&wg->headers[MSGIDX_HANDSHAKE_RESPONSE], buf, sizeof(buf)) > 0 &&
+			    (mh_genspec(&wg->awg.headers[MSGIDX_HANDSHAKE_RESPONSE], buf, sizeof(buf)) > 0 &&
 			     nla_put_string(skb, WGDEVICE_A_H2, buf)) ||
-			    (mh_genspec(&wg->headers[MSGIDX_HANDSHAKE_COOKIE], buf, sizeof(buf)) > 0 &&
+			    (mh_genspec(&wg->awg.headers[MSGIDX_HANDSHAKE_COOKIE], buf, sizeof(buf)) > 0 &&
 			     nla_put_string(skb, WGDEVICE_A_H3, buf)) ||
-			    (mh_genspec(&wg->headers[MSGIDX_TRANSPORT], buf, sizeof(buf)) > 0 &&
+			    (mh_genspec(&wg->awg.headers[MSGIDX_TRANSPORT], buf, sizeof(buf)) > 0 &&
 			     nla_put_string(skb, WGDEVICE_A_H4, buf)) ||
-			    nla_put_u16(skb, WGDEVICE_A_S3, wg->junk_size[MSGIDX_HANDSHAKE_COOKIE]) ||
-			    nla_put_u16(skb, WGDEVICE_A_S4, wg->junk_size[MSGIDX_TRANSPORT]) ||
+			    nla_put_u16(skb, WGDEVICE_A_S3, wg->awg.junk_size[MSGIDX_HANDSHAKE_COOKIE]) ||
+			    nla_put_u16(skb, WGDEVICE_A_S4, wg->awg.junk_size[MSGIDX_TRANSPORT]) ||
 			    (wg->ispecs[0].desc &&
 			     nla_put_string(skb, WGDEVICE_A_I1, wg->ispecs[0].desc)) ||
 			    (wg->ispecs[1].desc &&
@@ -528,7 +533,7 @@ static int set_peer(struct wg_device *wg, struct nlattr **attrs)
 	}
 
 	if (flags & WGPEER_F_HAS_ADVANCED_SECURITY) {
-		peer->advanced_security = wg->advanced_security &&
+		peer->advanced_security = wg->awg.advanced_security &&
 					  nla_get_flag(attrs[WGPEER_A_ADVANCED_SECURITY]);
 	}
 
@@ -540,6 +545,88 @@ out:
 	if (attrs[WGPEER_A_PRESHARED_KEY])
 		memzero_explicit(nla_data(attrs[WGPEER_A_PRESHARED_KEY]),
 				 nla_len(attrs[WGPEER_A_PRESHARED_KEY]));
+	return ret;
+}
+
+/* device_update_lock serializes netlink writers and dumps. Build and
+ * validate replacements privately so a rejected update leaves AWG intact.
+ */
+static int set_awg(struct wg_device *wg, struct nlattr **attrs)
+{
+	static const int h_attrs[] = {
+		WGDEVICE_A_H1, WGDEVICE_A_H2, WGDEVICE_A_H3, WGDEVICE_A_H4
+	};
+	static const int i_attrs[] = {
+		WGDEVICE_A_I1, WGDEVICE_A_I2, WGDEVICE_A_I3,
+		WGDEVICE_A_I4, WGDEVICE_A_I5
+	};
+	static const int s_attrs[] = {
+		WGDEVICE_A_S1, WGDEVICE_A_S2, WGDEVICE_A_S3, WGDEVICE_A_S4
+	};
+	struct wg_awg_config cfg = wg->awg;
+	struct jp_spec specs[ARRAY_SIZE(i_attrs)] = { 0 };
+	int i, ret = 0;
+
+	/* Ignore ordinary WireGuard peer and interface updates. */
+	for (i = WGDEVICE_A_JC; i <= WGDEVICE_A_MAX; ++i)
+		if (i != WGDEVICE_A_PEER && attrs[i])
+			break;
+	if (i > WGDEVICE_A_MAX)
+		return 0;
+	cfg.advanced_security = true;
+	if (attrs[WGDEVICE_A_JC])
+		cfg.jc = nla_get_u16(attrs[WGDEVICE_A_JC]);
+	if (attrs[WGDEVICE_A_JMIN])
+		cfg.jmin = nla_get_u16(attrs[WGDEVICE_A_JMIN]);
+	if (attrs[WGDEVICE_A_JMAX])
+		cfg.jmax = nla_get_u16(attrs[WGDEVICE_A_JMAX]);
+
+	for (i = 0; i < ARRAY_SIZE(h_attrs); ++i) {
+		char *str;
+
+		if (attrs[s_attrs[i]])
+			cfg.junk_size[i] = nla_get_u16(attrs[s_attrs[i]]);
+		if (!attrs[h_attrs[i]])
+			continue;
+		str = nla_strdup(attrs[h_attrs[i]], GFP_KERNEL);
+		if (!str)
+			return -ENOMEM;
+		ret = mh_parse(&cfg.headers[i], str);
+		kfree(str);
+		if (ret)
+			return ret;
+	}
+
+	ret = wg_device_validate_awg(wg, &cfg);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < ARRAY_SIZE(i_attrs); ++i) {
+		if (!attrs[i_attrs[i]] || !nla_len(attrs[i_attrs[i]]) ||
+		    !*(char *)nla_data(attrs[i_attrs[i]]))
+			continue;
+		specs[i].desc = nla_strdup(attrs[i_attrs[i]], GFP_KERNEL);
+		if (!specs[i].desc) {
+			ret = -ENOMEM;
+			goto out;
+		}
+		ret = jp_spec_setup(&specs[i]);
+		if (ret)
+			goto out;
+	}
+
+	mutex_lock(&wg->ispecs_lock);
+	for (i = 0; i < ARRAY_SIZE(i_attrs); ++i) {
+		if (attrs[i_attrs[i]])
+			swap(wg->ispecs[i], specs[i]);
+	}
+	write_seqlock_bh(&wg->awg_lock);
+	wg->awg = cfg;
+	write_sequnlock_bh(&wg->awg_lock);
+	mutex_unlock(&wg->ispecs_lock);
+out:
+	for (i = 0; i < ARRAY_SIZE(specs); ++i)
+		jp_spec_free(&specs[i]);
 	return ret;
 }
 
@@ -590,89 +677,9 @@ static int wg_set_device(struct sk_buff *skb, struct genl_info *info)
 			goto out;
 	}
 
-	if (info->attrs[WGDEVICE_A_JC]) {
-		wg->advanced_security = true;
-		wg->jc = nla_get_u16(info->attrs[WGDEVICE_A_JC]);
-	}
-
-	if (info->attrs[WGDEVICE_A_JMIN]) {
-		wg->advanced_security = true;
-		wg->jmin = nla_get_u16(info->attrs[WGDEVICE_A_JMIN]);
-	}
-
-	if (info->attrs[WGDEVICE_A_JMAX]) {
-		wg->advanced_security = true;
-		wg->jmax = nla_get_u16(info->attrs[WGDEVICE_A_JMAX]);
-	}
-
-	if (info->attrs[WGDEVICE_A_S1]) {
-		wg->advanced_security = true;
-		wg->junk_size[MSGIDX_HANDSHAKE_INIT] = nla_get_u16(info->attrs[WGDEVICE_A_S1]);
-	}
-
-	if (info->attrs[WGDEVICE_A_S2]) {
-		wg->advanced_security = true;
-		wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE] = nla_get_u16(info->attrs[WGDEVICE_A_S2]);
-	}
-
-	if (info->attrs[WGDEVICE_A_S3]) {
-		wg->advanced_security = true;
-		wg->junk_size[MSGIDX_HANDSHAKE_COOKIE] = nla_get_u16(info->attrs[WGDEVICE_A_S3]);
-	}
-
-	if (info->attrs[WGDEVICE_A_S4]) {
-		wg->advanced_security = true;
-		wg->junk_size[MSGIDX_TRANSPORT] = nla_get_u16(info->attrs[WGDEVICE_A_S4]);
-	}
-
-	{
-		static const int h_attrs[4] = {
-			WGDEVICE_A_H1, WGDEVICE_A_H2,
-			WGDEVICE_A_H3, WGDEVICE_A_H4
-		};
-		static const int i_attrs[5] = {
-			WGDEVICE_A_I1, WGDEVICE_A_I2, WGDEVICE_A_I3,
-			WGDEVICE_A_I4, WGDEVICE_A_I5
-		};
-		int idx;
-
-		for (idx = 0; idx < ARRAY_SIZE(h_attrs); ++idx) {
-			char *str;
-
-			if (!info->attrs[h_attrs[idx]])
-				continue;
-			wg->advanced_security = true;
-			str = nla_strdup(info->attrs[h_attrs[idx]], GFP_KERNEL);
-			if (!str) {
-				ret = -ENOMEM;
-				goto out;
-			}
-			ret = mh_parse(&wg->headers[idx], str);
-			kfree(str);
-			if (ret)
-				goto out;
-		}
-
-		for (idx = 0; idx < ARRAY_SIZE(i_attrs); ++idx) {
-			char *str;
-
-			if (!info->attrs[i_attrs[idx]])
-				continue;
-			wg->advanced_security = true;
-			str = nla_strdup(info->attrs[i_attrs[idx]], GFP_KERNEL);
-			if (!str) {
-				ret = -ENOMEM;
-				goto out;
-			}
-			kfree(wg->ispecs[idx].desc);
-			if (str[0] == '\0') {
-				kfree(str);
-				wg->ispecs[idx].desc = NULL;
-			} else {
-				wg->ispecs[idx].desc = str;
-			}
-		}
-	}
+	ret = set_awg(wg, info->attrs);
+	if (ret)
+		goto out;
 
 	if (flags & WGDEVICE_F_REPLACE_PEERS)
 		wg_peer_remove_all(wg);
@@ -712,10 +719,6 @@ static int wg_set_device(struct sk_buff *skb, struct genl_info *info)
 		up_write(&wg->static_identity.lock);
 	}
 skip_set_private_key:
-
-	ret = wg_device_handle_post_config(wg);
-	if (ret < 0)
-		goto out;
 
 	if (info->attrs[WGDEVICE_A_PEERS]) {
 		struct nlattr *attr, *peer[WGPEER_A_MAX + 1];

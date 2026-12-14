@@ -296,25 +296,15 @@ int is_tpvpn_configured(int provider, const char* region, const char* conntype, 
 #if defined(RTCONFIG_VPN_FUSION) || defined(RTCONFIG_WIREGUARD) || defined(RTCONFIG_NORDVPN)
 static char* _get_wgconf_val(char* buf)
 {
-	char *p = buf;
-	int i = 0, len = 0, j = 0;
+	char *p, *src, *dst;
 
-	if (!buf)
-		return p;
-	if ((p = strchr(buf, '='))) p++;
-
-	len = strlen(p);
-	for (i = 0; i < len; i++)
-	{
-		if (p[i] == ' ' || p[i] == '\r' || p[i] == '\n')
-		{
-			for(j = i; j < len; j++)
-			{
-				p[j] = p[j+1];
-			}
-			len--;
-		}
-	}
+	if (!buf || !(p = strchr(buf, '=')))
+		return "";
+	p++;
+	for (src = dst = p; *src; src++)
+		if (*src != ' ' && *src != '\t' && *src != '\r' && *src != '\n')
+			*dst++ = *src;
+	*dst = '\0';
 	return p;
 }
 
@@ -366,15 +356,14 @@ int read_wgc_config_file(const char* file_path, int wgc_unit)
 
 	snprintf(wgc_prefix, sizeof(wgc_prefix), "%s%d_", WG_CLIENT_NVRAM_PREFIX, wgc_unit);
 
-	nvram_pf_restore_default("wgc_", wgc_prefix);
-
 	fp = fopen(file_path, "r");
 	if (fp)
 	{
+		nvram_pf_restore_default("wgc_", wgc_prefix);
 		while (fgets(buf, sizeof(buf), fp))
 		{
-			strtok(buf, "\r\n");
-			if (buf[0] == '[' || buf[0] == '#' || buf[0] == '\n' || buf[0] == '\r')
+			buf[strcspn(buf, "#\r\n")] = '\0';
+			if (buf[0] == '[' || !strchr(buf, '='))
 				continue;
 			else if (!strncmp(buf, "PrivateKey", 10))
 				nvram_pf_set(wgc_prefix, "priv", _get_wgconf_val(buf));

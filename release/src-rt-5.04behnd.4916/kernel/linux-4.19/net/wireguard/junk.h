@@ -2,7 +2,6 @@
 #define _AWG_JUNK_H
 
 #include <linux/list.h>
-#include <linux/mutex.h>
 
 struct wg_peer;
 
@@ -28,7 +27,6 @@ struct jp_spec {
 	char *desc;
 	u8 *pkt;
 	struct jp_modifier *mods;
-	struct mutex lock;
 	int pkt_size;
 	int mods_size;
 };

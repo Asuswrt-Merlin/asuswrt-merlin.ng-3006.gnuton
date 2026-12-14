@@ -588,7 +588,6 @@ wg_noise_handshake_consume_initiation(struct message_handshake_initiation *src,
 	if (!peer)
 		goto out;
 	handshake = &peer->handshake;
-	peer->advanced_security = wg->advanced_security;
 
 	/* ss */
 	if (!mix_precomputed_dh(chaining_key, key,

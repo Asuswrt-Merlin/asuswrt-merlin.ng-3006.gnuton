@@ -1210,10 +1210,22 @@ static void _wg_server_gen_client_conf(char* s_prefix, char* c_prefix, char* c_p
 
 	if (caips[0] == '\0')
 	{
-		int ret = is_valid_ip(buf);
-		if (ret > 0)
+		char addr[64], *next, *mask;
+		int ret;
+
+		foreach_44(addr, buf, next) {
+			mask = strchr(addr, '/');
+			if (mask)
+				*mask = '\0';
+			ret = is_valid_ip(addr);
+			if (ret <= 0)
+				return;
+			if (*caips)
+				strlcat(caips, ",", sizeof(caips));
+			strlcat(caips, addr, sizeof(caips));
 			strlcat(caips, (ret > 1) ? "/128" : "/32", sizeof(caips));
-		else
+		}
+		if (!*caips)
 			return;
 	}
 

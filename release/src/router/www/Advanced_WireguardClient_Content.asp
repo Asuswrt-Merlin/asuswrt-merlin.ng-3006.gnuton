@@ -482,14 +482,15 @@ function Importwg(){
 			document.getElementById('importWgFile').style.display = "";
 			document.getElementById('loadingicon').style.display = "none";
 
+			document.getElementById("importWgFile").innerHTML = status_text;
 			if(httpApi.nvramGet(["wgc_upload_state"])["wgc_upload_state"] == "0"){
-				document.getElementById("importWgFile").innerHTML = status_text;
 				setTimeout("location.href='Advanced_WireguardClient_Content.asp';", 3000);
 			}
 		}
 		else if(count >= timer){
 			clearInterval(interval_check);
 			document.getElementById('loadingicon').style.display = "none";
+			document.getElementById('importWgFile').style.display = "";
 			document.getElementById("importWgFile").innerHTML = "<#SET_fail_desc#>";
 		}
 		count++;

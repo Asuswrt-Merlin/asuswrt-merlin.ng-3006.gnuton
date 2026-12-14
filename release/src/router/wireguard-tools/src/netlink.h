@@ -69,14 +69,9 @@ typedef int (*mnl_cb_t)(const struct nlmsghdr *nlh, void *data);
 
 static size_t mnl_ideal_socket_buffer_size(void)
 {
-	static size_t size = 0;
-
-	if (size)
-		return size;
-	size = (size_t)sysconf(_SC_PAGESIZE);
-	if (size > 8192)
-		size = 8192;
-	return size;
+	/* All five 1023-byte AWG handshake specs must fit in one message,
+	 * including on systems with 4 KiB pages. */
+	return 8192;
 }
 
 static size_t mnl_nlmsg_size(size_t len)
