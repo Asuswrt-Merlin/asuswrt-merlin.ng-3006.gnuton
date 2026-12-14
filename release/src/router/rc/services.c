@@ -6454,8 +6454,10 @@ start_mcpd_proxy(void)
 
 	stop_mcpd_proxy();
 
-	if (nvram_match("stop_mcpd", "1"))
+	if (nvram_match("stop_mcpd", "1")) {
+		file_unlock(lock);
 		return;
+	}
 
 	/* Create mcpd.conf */
 	mcpd_conf();

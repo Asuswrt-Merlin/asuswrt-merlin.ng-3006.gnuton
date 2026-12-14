@@ -1401,14 +1401,16 @@ function show_connect_result(_status, _newReMac, _model_name, _ui_model_name, _n
 	$amesh_action_bg.addClass("amesh_action_bg");
 	$connectResultHtml.append($amesh_action_bg);
 
-	$("<input/>")
-		.addClass("button_gen")
-		.attr({"type" : "button", "value" : `<#menu_feedback#>`})
-		.unbind("click").click(function(e){
-			e = e || event;
-			e.stopPropagation();
-			top.location.href = "/Advanced_Feedback.asp?origPage=AiMesh";
-		}).appendTo($amesh_action_bg);
+	if(frs_feedback_support){
+		$("<input/>")
+			.addClass("button_gen")
+			.attr({"type" : "button", "value" : `<#menu_feedback#>`})
+			.unbind("click").click(function(e){
+				e = e || event;
+				e.stopPropagation();
+				top.location.href = "/Advanced_Feedback.asp?origPage=AiMesh";
+			}).appendTo($amesh_action_bg);
+	}
 
 	var $amesh_cancel = $('<input/>');
 	$amesh_cancel.addClass("button_gen");

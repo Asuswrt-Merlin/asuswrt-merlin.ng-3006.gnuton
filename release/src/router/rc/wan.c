@@ -4402,18 +4402,11 @@ NOIP:
 #endif
 #endif
 
-		/* ntp is set, but it didn't just get set, so ntp_synced didn't already did these */
-		if (nvram_get_int("ntp_ready") && !first_ntp_sync) {
 #ifdef RTCONFIG_OPENVPN
-//#ifndef RTCONFIG_VPN_FUSION
-//	start_ovpn_clientall();
-//#endif
-//	start_ovpn_serverall();
+		/* ntpd_synced starts OpenVPN on the first sync. */
+		if (nvram_get_int("ntp_ready") && !first_ntp_sync)
 			start_ovpn_eas();
 #endif
-			stop_ddns();
-			start_ddns(NULL, 0);
-		}
 #ifdef RTCONFIG_WIREGUARD
 #if defined(RTCONFIG_VPN_FUSION_MERLIN) || !defined(RTCONFIG_VPN_FUSION)
 		stop_wgcall();
@@ -4444,10 +4437,12 @@ NOIP:
 		update_sdn_by_wan(wan_unit);
 #endif
 #endif
-		/* Restart DDNS when WAN was restored */
-		logmessage("wan_up", "Restart DDNS in load-balance\n");
-		stop_ddns();
-		start_ddns(NULL, 0);
+		/* On first sync ntpd_synced also restarts DDNS. */
+		if (!first_ntp_sync) {
+			logmessage("wan_up", "Restart DDNS in load-balance\n");
+			stop_ddns();
+			start_ddns(NULL, 0);
+		}
 
 		return;
 	}
