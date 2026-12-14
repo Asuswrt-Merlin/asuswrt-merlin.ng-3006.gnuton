@@ -859,6 +859,8 @@ OBJS += bwdpi_wred_alive.o
 OBJS += bwdpi_db_10.o
 
 OBJS += hour_monitor.o
+else ifeq ($(BUILD_NAME),RT-BE58U)
+OBJS += bwdpi_stub.o
 endif
 
 ifeq ($(RTCONFIG_DNSQUERY_INTERCEPT),y)
