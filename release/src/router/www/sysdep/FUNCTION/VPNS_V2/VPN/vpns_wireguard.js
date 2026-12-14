@@ -143,7 +143,8 @@ function Get_Component_Setup_Client_WGS(_wgsc_unit){
 					else if(isFirstClient){
 						nvramSet_obj.wgs_enable = "1";//the WGS will be activated automatically when client start up the profile.
 						nvramSet_obj.rc_service = "restart_wgs;restart_dnsmasq;";
-						var wgs_settings = httpApi.nvramGet(["wgs_lanaccess","wgs_addr", "wgs_port", "wgs_dns", "wgs_nat6", "wgs_psk", "wgs_alive", "wgs_ep_mode", "wgs_ep_custom"]);
+						var wgs_settings = httpApi.nvramGet(["wgs_lanaccess","wgs_addr", "wgs_port", "wgs_dns", "wgs_nat6", "wgs_psk", "wgs_alive", "wgs_ep_mode", "wgs_ep_custom", "wgs_jc", "wgs_jmin", "wgs_jmax", "wgs_s1", "wgs_s2", "wgs_s3", "wgs_s4", "wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4"]);
+						var wgs_awg_i = httpApi.nvramCharToAscii(["wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"]);
 						nvramSet_obj.wgs_lanaccess = wgs_settings.wgs_lanaccess;
 						nvramSet_obj.wgs_addr = wgs_settings.wgs_addr;
 						nvramSet_obj.wgs_port = wgs_settings.wgs_port;
@@ -153,6 +154,12 @@ function Get_Component_Setup_Client_WGS(_wgsc_unit){
 						nvramSet_obj.wgs_alive = wgs_settings.wgs_alive;
 						nvramSet_obj.wgs_ep_mode = wgs_settings.wgs_ep_mode;
 						nvramSet_obj.wgs_ep_custom = wgs_settings.wgs_ep_custom;
+						["wgs_jc", "wgs_jmin", "wgs_jmax", "wgs_s1", "wgs_s2", "wgs_s3", "wgs_s4", "wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4"].forEach(function(k){
+							nvramSet_obj[k] = wgs_settings[k] || "";
+						});
+						["wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"].forEach(function(k){
+							nvramSet_obj[k] = decodeURIComponent(wgs_awg_i[k] || "");
+						});
 					}
 					nvramSet_obj.wgs_unit = wgs_unit;
 					nvramSet_obj.wgsc_unit = _wgsc_unit;
@@ -748,12 +755,99 @@ function validate_format_WGS(_obj, _validField){
 				return false;
 			}
 		}
+
+		// AmneziaWG optional obfuscation fields (on Advanced tab)
+		var show_awg_err = function($el, msg){
+			set_value_Custom_Select(_obj, "detail_options", "2");
+			$(_obj).find("[detail_mode]").hide();
+			$(_obj).find("[detail_mode='2']").show();
+			$el.show_validate_hint(msg);
+			$el.focus();
+		};
+		var valid_wgs_awg_uint = function(id, label, min, max){
+			var $el = $(_obj).find("#" + id);
+			var v = $el.val().trim();
+			$el.val(v);
+			if(v === "")
+				return { 'ok': true, 'empty': true, 'val': 0 };
+			if(!/^\d+$/.test(v)){
+				show_awg_err($el, label + " must be a number between " + min + " and " + max);
+				return { 'ok': false };
+			}
+			var n = parseInt(v, 10);
+			if(n < min || n > max){
+				show_awg_err($el, label + " must be between " + min + " and " + max);
+				return { 'ok': false };
+			}
+			return { 'ok': true, 'empty': false, 'val': n };
+		};
+		var awg_jc = valid_wgs_awg_uint("wgs_jc", "Jc", 0, 128);
+		if(!awg_jc.ok) return false;
+		var awg_jmin = valid_wgs_awg_uint("wgs_jmin", "Jmin", 0, 1280);
+		if(!awg_jmin.ok) return false;
+		var awg_jmax = valid_wgs_awg_uint("wgs_jmax", "Jmax", 0, 1280);
+		if(!awg_jmax.ok) return false;
+		if((!awg_jmin.empty && !awg_jmax.empty) && awg_jmin.val > awg_jmax.val){
+			show_awg_err($(_obj).find("#wgs_jmin"), "Jmin must be <= Jmax");
+			return false;
+		}
+		var awg_s1 = valid_wgs_awg_uint("wgs_s1", "S1", 0, 1132);
+		if(!awg_s1.ok) return false;
+		var awg_s2 = valid_wgs_awg_uint("wgs_s2", "S2", 0, 1188);
+		if(!awg_s2.ok) return false;
+		var awg_s3 = valid_wgs_awg_uint("wgs_s3", "S3", 0, 1216);
+		if(!awg_s3.ok) return false;
+		var awg_s4 = valid_wgs_awg_uint("wgs_s4", "S4", 0, 1248);
+		if(!awg_s4.ok) return false;
+		if((awg_s1.val !== 0 || awg_s2.val !== 0) && (awg_s1.val + 56 === awg_s2.val)){
+			show_awg_err($(_obj).find("#wgs_s2"), "S1 + 56 must not equal S2");
+			return false;
+		}
+		var h_ids = ["wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4"];
+		var h_ranges = [[1, 1], [2, 2], [3, 3], [4, 4]];
+		var h_set = [false, false, false, false];
+		var h_any = false;
+		for(var hi = 0; hi < h_ids.length; hi++){
+			var $hel = $(_obj).find("#" + h_ids[hi]);
+			var hv = $hel.val().trim();
+			$hel.val(hv);
+			if(hv === "")
+				continue;
+			h_any = true;
+			h_set[hi] = true;
+			if(!/^\d+(-\d+)?$/.test(hv)){
+				show_awg_err($hel, "H" + (hi + 1) + " must be uint32 or min-max");
+				return false;
+			}
+			var hparts = hv.split("-");
+			var hstart = parseInt(hparts[0], 10);
+			var hend = (hparts.length === 2) ? parseInt(hparts[1], 10) : hstart;
+			if(hstart < 0 || hstart > 4294967295 || hend < 0 || hend > 4294967295 || hstart > hend){
+				show_awg_err($hel, "H" + (hi + 1) + " must be 0..4294967295 with start <= end");
+				return false;
+			}
+			h_ranges[hi] = [hstart, hend];
+		}
+		if(h_any){
+			for(var hi = 0; hi < h_ranges.length; hi++){
+				for(var hj = hi + 1; hj < h_ranges.length; hj++){
+					if(!(h_ranges[hj][1] < h_ranges[hi][0] || h_ranges[hi][1] < h_ranges[hj][0])){
+						show_awg_err($(_obj).find("#" + (h_set[hj] ? h_ids[hj] : h_ids[hi])), "H" + (hi + 1) + " and H" + (hj + 1) + " must not overlap");
+						return false;
+					}
+				}
+			}
+		}
+		["wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"].forEach(function(id){
+			var $iel = $(_obj).find("#" + id);
+			$iel.val($iel.val().trim());
+		});
 	}
 	else if(_validField == "wgs_clientlist"){
 		var $wgsc_name = $(_obj).find("#wgsc_name");
 		if($wgsc_name.val() == ""){
 			$wgsc_name.show_validate_hint("<#JS_fieldblank#>");
-			$valid_des.focus();
+			$wgsc_name.focus();
 			return false;
 		}
 		var isValid_wgsc_name = valid_block_chars($wgsc_name.val(), []);
@@ -961,6 +1055,9 @@ function set_apply_btn_status_WGS(_obj){
 				nvramSet_obj.wgs_nat6 = ($(_obj).find("#wgs_nat6").hasClass("on") ? "1" : "0");
 				nvramSet_obj.wgs_psk = ($(_obj).find("#wgs_psk").hasClass("on") ? "1" : "0");
 				nvramSet_obj.wgs_alive = $(_obj).find("#wgs_alive").val();
+				["wgs_jc", "wgs_jmin", "wgs_jmax", "wgs_s1", "wgs_s2", "wgs_s3", "wgs_s4", "wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4", "wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"].forEach(function(k){
+					nvramSet_obj[k] = $(_obj).find("#" + k).val();
+				});
 				//the dropdown only carries Auto / DDNS, the source radio is merged back in here.
 				//wgs_ep_mode: "0" auto, "1" system DDNS, "2" custom hostname
 				var ep_mode_sel = $(_obj).find("#select_wgs_ep_mode").children(".selected").attr("value");
@@ -979,7 +1076,8 @@ function set_apply_btn_status_WGS(_obj){
 					showLoading(time);
 					setTimeout(function(){
 						httpApi.hookGet("get_wgs_parameter", true);
-						httpApi.nvramGet(["wgs_lanaccess","wgs_addr", "wgs_port", "wgs_dns", "wgs_nat6", "wgs_psk", "wgs_alive", "wgs_priv", "wgs_pub"], true);
+						httpApi.nvramGet(["wgs_lanaccess","wgs_addr", "wgs_port", "wgs_dns", "wgs_nat6", "wgs_psk", "wgs_alive", "wgs_priv", "wgs_pub", "wgs_jc", "wgs_jmin", "wgs_jmax", "wgs_s1", "wgs_s2", "wgs_s3", "wgs_s4", "wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4"], true);
+						httpApi.nvramCharToAscii(["wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"], true);
 						if(!window.matchMedia('(max-width: 575px)').matches)
 							$("#srv_profile_list").children("[type='" + select_vpn_type + "']").addClass("selected").find(".svr_item_text_container").click();
 					}, time*1000);
@@ -989,7 +1087,8 @@ function set_apply_btn_status_WGS(_obj){
 	}
 }
 function Update_Profile_Data_WGS(_obj){
-	const settings = httpApi.nvramGet(["wgs_lanaccess","wgs_addr", "wgs_port", "wgs_dns", "wgs_nat6", "wgs_psk", "wgs_alive", "wgs_priv", "wgs_pub", "wgs_ep_mode", "wgs_ep_custom"], true);
+	const settings = httpApi.nvramGet(["wgs_lanaccess","wgs_addr", "wgs_port", "wgs_dns", "wgs_nat6", "wgs_psk", "wgs_alive", "wgs_priv", "wgs_pub", "wgs_ep_mode", "wgs_ep_custom", "wgs_jc", "wgs_jmin", "wgs_jmax", "wgs_s1", "wgs_s2", "wgs_s3", "wgs_s4", "wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4"], true);
+	const awg_i_settings = httpApi.nvramCharToAscii(["wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"], true);
 
 	$(_obj).find("#wgs_lanaccess").removeClass("off on").addClass((function(){
 		return ((settings.wgs_lanaccess == "1") ? "on" : "off");
@@ -1008,6 +1107,12 @@ function Update_Profile_Data_WGS(_obj){
 	$(_obj).find("#wgs_alive").val(htmlEnDeCode.htmlEncode(settings.wgs_alive));
 	$(_obj).find("#wgs_priv").html(htmlEnDeCode.htmlEncode(settings.wgs_priv));
 	$(_obj).find("#wgs_pub").html(htmlEnDeCode.htmlEncode(settings.wgs_pub));
+	["wgs_jc", "wgs_jmin", "wgs_jmax", "wgs_s1", "wgs_s2", "wgs_s3", "wgs_s4", "wgs_h1", "wgs_h2", "wgs_h3", "wgs_h4"].forEach(function(k){
+		$(_obj).find("#" + k).val(settings[k] || "");
+	});
+	["wgs_i1", "wgs_i2", "wgs_i3", "wgs_i4", "wgs_i5"].forEach(function(k){
+		$(_obj).find("#" + k).val(decodeURIComponent(awg_i_settings[k] || ""));
+	});
 
 	//mode "1" and "2" are both shown as DDNS, the second selector tells them apart
 	const wgs_ep_mode = ((settings.wgs_ep_mode == "1" || settings.wgs_ep_mode == "2") ? settings.wgs_ep_mode : "0");
@@ -1024,9 +1129,9 @@ function Get_Component_Setting_Profile_WGS(_type){
 	var $container = $("<div>").addClass("popup_edit_profile_container");
 
 	if(_type == "popup")
-		$container.append(Get_Component_Popup_Profile_Title("WireGuard"));
+		$container.append(Get_Component_Popup_Profile_Title("WireGuard / AmneziaWG"));
 	else
-		$container.append(Get_Component_Profile_Title("WireGuard"));
+		$container.append(Get_Component_Profile_Title("WireGuard / AmneziaWG"));
 
 	var $content_container = $("<div>").addClass("profile_setting");
 	if(_type == "popup"){
@@ -1202,6 +1307,45 @@ function Get_Component_Setting_Profile_WGS(_type){
 				});
 			}
 		});
+
+	var wgs_awg_num_fields = [
+		{"title":"AmneziaWG Jc (0-128)", "id":"wgs_jc"},
+		{"title":"AmneziaWG Jmin (0-1280)", "id":"wgs_jmin"},
+		{"title":"AmneziaWG Jmax (0-1280)", "id":"wgs_jmax"},
+		{"title":"AmneziaWG S1 (0-1132)", "id":"wgs_s1"},
+		{"title":"AmneziaWG S2 (0-1188)", "id":"wgs_s2"},
+		{"title":"AmneziaWG S3 (0-1216)", "id":"wgs_s3"},
+		{"title":"AmneziaWG S4 (0-1248)", "id":"wgs_s4"}
+	];
+	wgs_awg_num_fields.forEach(function(item){
+		var parm = {"title":item.title, "type":"text", "id":item.id, "need_check":false, "maxlength":5};
+		Get_Component_Input(parm).appendTo($detail_adv)
+			.find("#" + item.id)
+			.unbind("keypress").keypress(function(){
+				return validator.isNumber(this, event);
+			});
+	});
+	var wgs_awg_h_fields = [
+		{"title":"AmneziaWG H1 (uint32/range)", "id":"wgs_h1"},
+		{"title":"AmneziaWG H2 (uint32/range)", "id":"wgs_h2"},
+		{"title":"AmneziaWG H3 (uint32/range)", "id":"wgs_h3"},
+		{"title":"AmneziaWG H4 (uint32/range)", "id":"wgs_h4"}
+	];
+	wgs_awg_h_fields.forEach(function(item){
+		var parm = {"title":item.title, "type":"text", "id":item.id, "need_check":false, "maxlength":32};
+		Get_Component_Input(parm).appendTo($detail_adv);
+	});
+	var wgs_awg_i_fields = [
+		{"title":"AmneziaWG I1 (Optional)", "id":"wgs_i1"},
+		{"title":"AmneziaWG I2 (Optional)", "id":"wgs_i2"},
+		{"title":"AmneziaWG I3 (Optional)", "id":"wgs_i3"},
+		{"title":"AmneziaWG I4 (Optional)", "id":"wgs_i4"},
+		{"title":"AmneziaWG I5 (Optional)", "id":"wgs_i5"}
+	];
+	wgs_awg_i_fields.forEach(function(item){
+		var parm = {"title":item.title, "type":"text", "id":item.id, "need_check":false, "maxlength":1023};
+		Get_Component_Input(parm).appendTo($detail_adv);
+	});
 
 	var $action_container = $("<div>").addClass("action_container").appendTo($content_container);
 	var $btn_container_apply = $("<div>").addClass("btn_container apply").appendTo($action_container).html("<#CTL_apply1#>");

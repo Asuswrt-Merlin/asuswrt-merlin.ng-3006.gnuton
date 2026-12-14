@@ -150,7 +150,7 @@ function parseNvramToArray(_oriNvram, _arrayLength) {
 function initial(){
 	show_menu();
 
-	var vpn_client_array = {"OpenVPN" : ["OpenVPN", "Advanced_OpenVPNClient_Content.asp"], "PPTP" : ["PPTP/L2TP", "Advanced_VPNClient_Content.asp"], "Wireguard" : ["Wireguard", "Advanced_WireguardClient_Content.asp"]};
+	var vpn_client_array = {"OpenVPN" : ["OpenVPN", "Advanced_OpenVPNClient_Content.asp"], "PPTP" : ["PPTP/L2TP", "Advanced_VPNClient_Content.asp"], "Wireguard" : ["WireGuard / AmneziaWG", "Advanced_WireguardClient_Content.asp"]};
         if(!wireguard_support) {
                 delete vpn_client_array.Wireguard;
         }

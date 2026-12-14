@@ -51,6 +51,38 @@ static int userspace_set_device(struct wgdevice *dev)
 		fprintf(f, "fwmark=%u\n", dev->fwmark);
 	if (dev->flags & WGDEVICE_REPLACE_PEERS)
 		fprintf(f, "replace_peers=true\n");
+	if (dev->flags & WGDEVICE_HAS_JC)
+		fprintf(f, "jc=%u\n", dev->junk_packet_count);
+	if (dev->flags & WGDEVICE_HAS_JMIN)
+		fprintf(f, "jmin=%u\n", dev->junk_packet_min_size);
+	if (dev->flags & WGDEVICE_HAS_JMAX)
+		fprintf(f, "jmax=%u\n", dev->junk_packet_max_size);
+	if (dev->flags & WGDEVICE_HAS_S1)
+		fprintf(f, "s1=%u\n", dev->init_packet_junk_size);
+	if (dev->flags & WGDEVICE_HAS_S2)
+		fprintf(f, "s2=%u\n", dev->response_packet_junk_size);
+	if (dev->flags & WGDEVICE_HAS_S3)
+		fprintf(f, "s3=%u\n", dev->cookie_reply_packet_junk_size);
+	if (dev->flags & WGDEVICE_HAS_S4)
+		fprintf(f, "s4=%u\n", dev->transport_packet_junk_size);
+	if ((dev->flags & WGDEVICE_HAS_H1) && dev->init_packet_magic_header)
+		fprintf(f, "h1=%s\n", dev->init_packet_magic_header);
+	if ((dev->flags & WGDEVICE_HAS_H2) && dev->response_packet_magic_header)
+		fprintf(f, "h2=%s\n", dev->response_packet_magic_header);
+	if ((dev->flags & WGDEVICE_HAS_H3) && dev->underload_packet_magic_header)
+		fprintf(f, "h3=%s\n", dev->underload_packet_magic_header);
+	if ((dev->flags & WGDEVICE_HAS_H4) && dev->transport_packet_magic_header)
+		fprintf(f, "h4=%s\n", dev->transport_packet_magic_header);
+	if ((dev->flags & WGDEVICE_HAS_I1) && dev->i1)
+		fprintf(f, "i1=%s\n", dev->i1);
+	if ((dev->flags & WGDEVICE_HAS_I2) && dev->i2)
+		fprintf(f, "i2=%s\n", dev->i2);
+	if ((dev->flags & WGDEVICE_HAS_I3) && dev->i3)
+		fprintf(f, "i3=%s\n", dev->i3);
+	if ((dev->flags & WGDEVICE_HAS_I4) && dev->i4)
+		fprintf(f, "i4=%s\n", dev->i4);
+	if ((dev->flags & WGDEVICE_HAS_I5) && dev->i5)
+		fprintf(f, "i5=%s\n", dev->i5);
 
 	for_each_wgpeer(dev, peer) {
 		key_to_hex(hex, peer->public_key);
@@ -183,6 +215,99 @@ static int userspace_get_device(struct wgdevice **out, const char *iface)
 		} else if (!peer && !strcmp(key, "fwmark")) {
 			dev->fwmark = NUM(0xffffffffU);
 			dev->flags |= WGDEVICE_HAS_FWMARK;
+		} else if (!peer && !strcmp(key, "jc")) {
+			dev->junk_packet_count = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_JC;
+		} else if (!peer && !strcmp(key, "jmin")) {
+			dev->junk_packet_min_size = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_JMIN;
+		} else if (!peer && !strcmp(key, "jmax")) {
+			dev->junk_packet_max_size = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_JMAX;
+		} else if (!peer && !strcmp(key, "s1")) {
+			dev->init_packet_junk_size = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_S1;
+		} else if (!peer && !strcmp(key, "s2")) {
+			dev->response_packet_junk_size = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_S2;
+		} else if (!peer && !strcmp(key, "s3")) {
+			dev->cookie_reply_packet_junk_size = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_S3;
+		} else if (!peer && !strcmp(key, "s4")) {
+			dev->transport_packet_junk_size = NUM(0xffffU);
+			dev->flags |= WGDEVICE_HAS_S4;
+		} else if (!peer && !strcmp(key, "h1")) {
+			free(dev->init_packet_magic_header);
+			dev->init_packet_magic_header = strdup(value);
+			if (!dev->init_packet_magic_header) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_H1;
+		} else if (!peer && !strcmp(key, "h2")) {
+			free(dev->response_packet_magic_header);
+			dev->response_packet_magic_header = strdup(value);
+			if (!dev->response_packet_magic_header) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_H2;
+		} else if (!peer && !strcmp(key, "h3")) {
+			free(dev->underload_packet_magic_header);
+			dev->underload_packet_magic_header = strdup(value);
+			if (!dev->underload_packet_magic_header) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_H3;
+		} else if (!peer && !strcmp(key, "h4")) {
+			free(dev->transport_packet_magic_header);
+			dev->transport_packet_magic_header = strdup(value);
+			if (!dev->transport_packet_magic_header) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_H4;
+		} else if (!peer && !strcmp(key, "i1")) {
+			free(dev->i1);
+			dev->i1 = strdup(value);
+			if (!dev->i1) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_I1;
+		} else if (!peer && !strcmp(key, "i2")) {
+			free(dev->i2);
+			dev->i2 = strdup(value);
+			if (!dev->i2) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_I2;
+		} else if (!peer && !strcmp(key, "i3")) {
+			free(dev->i3);
+			dev->i3 = strdup(value);
+			if (!dev->i3) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_I3;
+		} else if (!peer && !strcmp(key, "i4")) {
+			free(dev->i4);
+			dev->i4 = strdup(value);
+			if (!dev->i4) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_I4;
+		} else if (!peer && !strcmp(key, "i5")) {
+			free(dev->i5);
+			dev->i5 = strdup(value);
+			if (!dev->i5) {
+				ret = -ENOMEM;
+				goto err;
+			}
+			dev->flags |= WGDEVICE_HAS_I5;
 		} else if (!strcmp(key, "public_key")) {
 			struct wgpeer *new_peer = calloc(1, sizeof(*new_peer));
 

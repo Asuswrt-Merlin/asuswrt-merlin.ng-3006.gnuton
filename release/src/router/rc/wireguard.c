@@ -938,6 +938,39 @@ static void _wg_client_dns_setup(char* prefix, char* ifname)
 }
 #endif
 
+static void _wg_write_awg_conf(FILE *fp, const char *prefix)
+{
+	static const struct {
+		const char *nvram_key;
+		const char *conf_key;
+	} awg_fields[] = {
+		{ "jc", "Jc" },
+		{ "jmin", "Jmin" },
+		{ "jmax", "Jmax" },
+		{ "s1", "S1" },
+		{ "s2", "S2" },
+		{ "s3", "S3" },
+		{ "s4", "S4" },
+		{ "h1", "H1" },
+		{ "h2", "H2" },
+		{ "h3", "H3" },
+		{ "h4", "H4" },
+		{ "i1", "I1" },
+		{ "i2", "I2" },
+		{ "i3", "I3" },
+		{ "i4", "I4" },
+		{ "i5", "I5" },
+	};
+	int i;
+	const char *val;
+
+	for (i = 0; i < (int)(sizeof(awg_fields) / sizeof(awg_fields[0])); i++) {
+		val = nvram_pf_safe_get(prefix, awg_fields[i].nvram_key);
+		if (val && val[0] != '\0')
+			fprintf(fp, "%s = %s\n", awg_fields[i].conf_key, val);
+	}
+}
+
 static void _wg_client_gen_conf(char* prefix, char* path)
 {
 	FILE* fp;
@@ -978,12 +1011,15 @@ static void _wg_client_gen_conf(char* prefix, char* path)
 	if (fp)
 	{
 		fprintf(fp, "[Interface]\n"
-			"PrivateKey = %s\n\n"
-			"[Peer]\n"
+			"PrivateKey = %s\n"
+			, priv
+			);
+		_wg_write_awg_conf(fp, prefix);
+		fprintf(fp, "\n[Peer]\n"
 			"PublicKey = %s\n"
 			"AllowedIPs = %s\n"
 			"Endpoint = %s:%d\n"
-			, priv, ppub, aips
+			, ppub, aips
 			, ep_addr, ep_port
 			);
 		if (psk[0] != '\0')
@@ -1189,6 +1225,7 @@ static void _wg_server_gen_client_conf(char* s_prefix, char* c_prefix, char* c_p
 			"Address = %s\n"
 			, cpriv, nvram_pf_safe_get(c_prefix, "addr")
 			);
+		_wg_write_awg_conf(fp, s_prefix);
 
 		if (dns)
 		{
@@ -1255,9 +1292,11 @@ static void _wg_server_gen_conf(char* prefix, char* path)
 	{
 		fprintf(fp, "[Interface]\n"
 			"PrivateKey = %s\n"
-			"ListenPort = %d\n\n"
+			"ListenPort = %d\n"
 			, priv, nvram_pf_get_int(prefix, "port")
 			);
+		_wg_write_awg_conf(fp, prefix);
+		fprintf(fp, "\n");
 
 		for(c = 1; c <= WG_SERVER_CLIENT_MAX; c++)
 		{
@@ -1420,7 +1459,7 @@ static int _wait_time_sync(int max)
 {
 	while (!nvram_match("ntp_ready", "1") && max--)
 		sleep(1);
-	if (max <= 0)
+	if (!nvram_match("ntp_ready", "1"))
 	{
 		logmessage_normal("WireGuard", "Unable to start clients as NTP not synced yet, retrying later");
 		return -1;

@@ -7,7 +7,7 @@
 <meta HTTP-EQUIV="Expires" CONTENT="-1">
 <link rel="shortcut icon" href="images/favicon.png">
 <link rel="icon" href="images/favicon.png">
-<title><#Web_Title#> - WireGuard Client</title>
+<title><#Web_Title#> - WireGuard / AmneziaWG Client</title>
 <link rel="stylesheet" href="index_style.css">
 <link rel="stylesheet" href="form_style.css">
 <script type="text/javascript" src="/js/jquery.js"></script>
@@ -30,7 +30,7 @@ var enforce_ori = "<% nvram_get("wgc_enforce"); %>";
 function initial(){
 	show_menu();
 
-	var vpn_client_array = {"OpenVPN" : ["OpenVPN", "Advanced_OpenVPNClient_Content.asp"], "PPTP" : ["PPTP/L2TP", "Advanced_VPNClient_Content.asp"], "Wireguard" : ["Wireguard", "Advanced_WireguardClient_Content.asp"]};
+	var vpn_client_array = {"OpenVPN" : ["OpenVPN", "Advanced_OpenVPNClient_Content.asp"], "PPTP" : ["PPTP/L2TP", "Advanced_VPNClient_Content.asp"], "Wireguard" : ["WireGuard / AmneziaWG", "Advanced_WireguardClient_Content.asp"]};
 
 	if(!wireguard_support) {
 		delete vpn_client_array.Wireguard;
@@ -139,14 +139,6 @@ function validForm(){
 		}
 		else
 			return testResultFail;
-	};
-
-	var valid_is_IP_format = function(str, type){
-		var cidr_exist = str.indexOf("/");
-		if(cidr_exist != -1)
-			str = str.substr(0, cidr_exist);
-		var format = new RegExp(ip_RegExp[type], "gi");
-		return format.test(str);
 	};
 
 	var valid_domainName = function(str){
@@ -306,8 +298,7 @@ function validForm(){
 				return false;
 		}
 		else{
-			isValid_wgc_aips.isError = true;
-			isValid_wgc_aips.errReason = "Invalid IP address!";
+			isValid_wgc_aips = { 'isError' : true, 'errReason' : "Invalid IP address!" };
 			return false;
 		}
 	});
@@ -370,6 +361,98 @@ function validForm(){
 	if(document.getElementById("wgc_mtu").value != "" &&
 	   !validator.numberRange(document.getElementById("wgc_mtu"), 576, 1500))
 		return false;
+
+// AmneziaWG (Optional)
+	var valid_awg_uint = function(id, label, min, max){
+		var $el = $("#" + id);
+		var v = $el.val().trim();
+		$el.val(v);
+		if(v === "")
+			return { 'ok': true, 'empty': true, 'val': 0 };
+		if(!/^\d+$/.test(v)){
+			alert(label + " must be a number between " + min + " and " + max + "!");
+			$el.focus();
+			return { 'ok': false };
+		}
+		var n = parseInt(v, 10);
+		if(n < min || n > max){
+			alert(label + " must be between " + min + " and " + max + "!");
+			$el.focus();
+			return { 'ok': false };
+		}
+		return { 'ok': true, 'empty': false, 'val': n };
+	};
+
+	var awg_jc = valid_awg_uint("wgc_jc", "Jc", 0, 128);
+	if(!awg_jc.ok) return false;
+	var awg_jmin = valid_awg_uint("wgc_jmin", "Jmin", 0, 1280);
+	if(!awg_jmin.ok) return false;
+	var awg_jmax = valid_awg_uint("wgc_jmax", "Jmax", 0, 1280);
+	if(!awg_jmax.ok) return false;
+	if((!awg_jmin.empty && !awg_jmax.empty) && awg_jmin.val > awg_jmax.val){
+		alert("Jmin must be less than or equal to Jmax!");
+		$("#wgc_jmin").focus();
+		return false;
+	}
+
+	var awg_s1 = valid_awg_uint("wgc_s1", "S1", 0, 1132);
+	if(!awg_s1.ok) return false;
+	var awg_s2 = valid_awg_uint("wgc_s2", "S2", 0, 1188);
+	if(!awg_s2.ok) return false;
+	var awg_s3 = valid_awg_uint("wgc_s3", "S3", 0, 1216);
+	if(!awg_s3.ok) return false;
+	var awg_s4 = valid_awg_uint("wgc_s4", "S4", 0, 1248);
+	if(!awg_s4.ok) return false;
+	if((awg_s1.val !== 0 || awg_s2.val !== 0) && (awg_s1.val + 56 === awg_s2.val)){
+		alert("Invalid S1/S2: S1 + 56 must not equal S2!");
+		$("#wgc_s2").focus();
+		return false;
+	}
+
+	var h_ids = ["wgc_h1", "wgc_h2", "wgc_h3", "wgc_h4"];
+	var h_ranges = [[1, 1], [2, 2], [3, 3], [4, 4]];
+	var h_set = [false, false, false, false];
+	var h_any = false;
+	for(var hi = 0; hi < h_ids.length; hi++){
+		var $hel = $("#" + h_ids[hi]);
+		var hv = $hel.val().trim();
+		$hel.val(hv);
+		if(hv === "")
+			continue;
+		h_any = true;
+		h_set[hi] = true;
+		if(!/^\d+(-\d+)?$/.test(hv)){
+			alert("H" + (hi + 1) + " must be a uint32 value or range (min-max)!");
+			$hel.focus();
+			return false;
+		}
+		var hparts = hv.split("-");
+		var hstart = parseInt(hparts[0], 10);
+		var hend = (hparts.length === 2) ? parseInt(hparts[1], 10) : hstart;
+		if(hstart < 0 || hstart > 4294967295 || hend < 0 || hend > 4294967295 || hstart > hend){
+			alert("H" + (hi + 1) + " must be within 0..4294967295 with start <= end!");
+			$hel.focus();
+			return false;
+		}
+		h_ranges[hi] = [hstart, hend];
+	}
+	if(h_any){
+		for(var hi = 0; hi < h_ranges.length; hi++){
+			for(var hj = hi + 1; hj < h_ranges.length; hj++){
+				if(!(h_ranges[hj][1] < h_ranges[hi][0] || h_ranges[hi][1] < h_ranges[hj][0])){
+					alert("H" + (hi + 1) + " and H" + (hj + 1) + " ranges must not overlap!");
+					$("#" + (h_set[hj] ? h_ids[hj] : h_ids[hi])).focus();
+					return false;
+				}
+			}
+		}
+	}
+
+	var i_ids = ["wgc_i1", "wgc_i2", "wgc_i3", "wgc_i4", "wgc_i5"];
+	for(var ii = 0; ii < i_ids.length; ii++){
+		var $iel = $("#" + i_ids[ii]);
+		$iel.val($iel.val().trim());
+	}
 
 	return true;
 }
@@ -510,7 +593,7 @@ function showConnStatus() {
 	}
 
 	if (state == 0) {
-		document.getElementById("wgcstate").innerHTML = "<spam>Stopped</span>";
+		document.getElementById("wgcstate").innerHTML = "<span>Stopped</span>";
 	} else {
 		document.getElementById("wgcstate").innerHTML =  "<span>Connected (Local: "+ localip + " - Public: " + remoteip + ") <a href='#' style='padding-left:12px;text-decoration:underline;' onclick='refreshVPNIP();'>Refresh</a></span>";
 	}
@@ -576,7 +659,7 @@ function defaultSettings() {
 					<div>&nbsp;</div>
 					<div class="formfonttitle">VPN Client</div>
 					<div style="margin:10px 0 10px 5px;" class="splitLine"></div>
-					<div class="formfontdesc">WireGuard Client Settings</div>
+					<div class="formfontdesc">WireGuard / AmneziaWG Client Settings</div>
 					<div id="divSwitchMenu" style="margin-top:-40px;float:right;"></div>
 
 					<table id="WgcBasicTable" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
@@ -593,7 +676,7 @@ function defaultSettings() {
 							</td>
 						</tr>
 						<tr id="wgc_enable">
-							<th>Enable WireGuard</th>
+							<th>Enable WireGuard / AmneziaWG</th>
 							<td>
 								<input type="radio" value="1" name="wgc_enable" class="input" <% nvram_match("wgc_enable", "1", "checked"); %>><#checkbox_Yes#></input>
 								<input type="radio" value="0" name="wgc_enable" class="input" <% nvram_match("wgc_enable", "0", "checked"); %>><#checkbox_No#></input>
@@ -679,6 +762,113 @@ function defaultSettings() {
 							<th>DNS Server (Optional)</th>
 							<td>
 								<input type="text" maxlength="39" name="wgc_dns" id="wgc_dns" class="input_32_table" value="<% nvram_get("wgc_dns"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+					</table>
+
+					<table id="WgcAwgTable" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
+						<thead>
+							<tr>
+								<td colspan="2">AmneziaWG (Obfuscation - Optional)</td>
+							</tr>
+						</thead>
+						<tr>
+							<td colspan="2" style="color:#CCCCCC;">Leave fields blank to use standard WireGuard. Importing an AmneziaWG .conf populates these fields automatically.</td>
+						</tr>
+						<tr>
+							<th>Jc (Junk Packet Count, 0-128)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_jc" id="wgc_jc" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_jc"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>Jmin (Junk Packet Min Size, 0-1280)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_jmin" id="wgc_jmin" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_jmin"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>Jmax (Junk Packet Max Size, 0-1280)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_jmax" id="wgc_jmax" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_jmax"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>S1 (Init Packet Junk Size, 0-1132)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_s1" id="wgc_s1" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_s1"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>S2 (Response Packet Junk Size, 0-1188)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_s2" id="wgc_s2" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_s2"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>S3 (Cookie Reply Junk Size, 0-1216)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_s3" id="wgc_s3" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_s3"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>S4 (Transport Packet Junk Size, 0-1248)</th>
+							<td>
+								<input type="text" maxlength="5" name="wgc_s4" id="wgc_s4" class="input_6_table" onKeyPress="return validator.isNumber(this,event);" value="<% nvram_get("wgc_s4"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>H1 (Init Header / Range)</th>
+							<td>
+								<input type="text" maxlength="32" name="wgc_h1" id="wgc_h1" class="input_25_table" value="<% nvram_get("wgc_h1"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>H2 (Response Header / Range)</th>
+							<td>
+								<input type="text" maxlength="32" name="wgc_h2" id="wgc_h2" class="input_25_table" value="<% nvram_get("wgc_h2"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>H3 (Underload Header / Range)</th>
+							<td>
+								<input type="text" maxlength="32" name="wgc_h3" id="wgc_h3" class="input_25_table" value="<% nvram_get("wgc_h3"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>H4 (Transport Header / Range)</th>
+							<td>
+								<input type="text" maxlength="32" name="wgc_h4" id="wgc_h4" class="input_25_table" value="<% nvram_get("wgc_h4"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>I1 (Signature Packet 1)</th>
+							<td>
+								<input type="text" maxlength="1023" name="wgc_i1" id="wgc_i1" class="input_32_table" value="<% nvram_clean_get("wgc_i1"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>I2 (Signature Packet 2)</th>
+							<td>
+								<input type="text" maxlength="1023" name="wgc_i2" id="wgc_i2" class="input_32_table" value="<% nvram_clean_get("wgc_i2"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>I3 (Signature Packet 3)</th>
+							<td>
+								<input type="text" maxlength="1023" name="wgc_i3" id="wgc_i3" class="input_32_table" value="<% nvram_clean_get("wgc_i3"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>I4 (Signature Packet 4)</th>
+							<td>
+								<input type="text" maxlength="1023" name="wgc_i4" id="wgc_i4" class="input_32_table" value="<% nvram_clean_get("wgc_i4"); %>" autocorrect="off" autocapitalize="off"></input>
+							</td>
+						</tr>
+						<tr>
+							<th>I5 (Signature Packet 5)</th>
+							<td>
+								<input type="text" maxlength="1023" name="wgc_i5" id="wgc_i5" class="input_32_table" value="<% nvram_clean_get("wgc_i5"); %>" autocorrect="off" autocapitalize="off"></input>
 							</td>
 						</tr>
 					</table>

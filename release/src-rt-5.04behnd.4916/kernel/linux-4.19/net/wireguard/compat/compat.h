@@ -1199,4 +1199,19 @@ static inline void dst_cache_reset_now(struct dst_cache *dst_cache)
 #define from_timer(var, callback_timer, timer_fieldname) container_of((struct timer_list *)callback_timer, typeof(*var), timer_fieldname)
 #endif
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)
+#include <linux/random.h>
+static inline u32 get_random_u32_inclusive(u32 floor, u32 ceil)
+{
+	u64 span;
+
+	if (ceil <= floor)
+		return floor;
+	span = (u64)ceil - (u64)floor + 1ULL;
+	if (!span)
+		return get_random_u32();
+	return floor + (u32)(((u64)get_random_u32() * span) >> 32);
+}
+#endif
+
 #endif /* _WG_COMPAT_H */

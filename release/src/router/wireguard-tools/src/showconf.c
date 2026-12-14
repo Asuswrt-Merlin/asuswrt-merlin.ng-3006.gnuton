@@ -46,6 +46,39 @@ int showconf_main(int argc, const char *argv[])
 		key_to_base64(base64, device->private_key);
 		printf("PrivateKey = %s\n", base64);
 	}
+	if (device->flags & WGDEVICE_HAS_JC)
+		printf("Jc = %u\n", device->junk_packet_count);
+	if (device->flags & WGDEVICE_HAS_JMIN)
+		printf("Jmin = %u\n", device->junk_packet_min_size);
+	if (device->flags & WGDEVICE_HAS_JMAX)
+		printf("Jmax = %u\n", device->junk_packet_max_size);
+	if (device->flags & WGDEVICE_HAS_S1)
+		printf("S1 = %u\n", device->init_packet_junk_size);
+	if (device->flags & WGDEVICE_HAS_S2)
+		printf("S2 = %u\n", device->response_packet_junk_size);
+	if (device->flags & WGDEVICE_HAS_S3)
+		printf("S3 = %u\n", device->cookie_reply_packet_junk_size);
+	if (device->flags & WGDEVICE_HAS_S4)
+		printf("S4 = %u\n", device->transport_packet_junk_size);
+	if ((device->flags & WGDEVICE_HAS_H1) && device->init_packet_magic_header)
+		printf("H1 = %s\n", device->init_packet_magic_header);
+	if ((device->flags & WGDEVICE_HAS_H2) && device->response_packet_magic_header)
+		printf("H2 = %s\n", device->response_packet_magic_header);
+	if ((device->flags & WGDEVICE_HAS_H3) && device->underload_packet_magic_header)
+		printf("H3 = %s\n", device->underload_packet_magic_header);
+	if ((device->flags & WGDEVICE_HAS_H4) && device->transport_packet_magic_header)
+		printf("H4 = %s\n", device->transport_packet_magic_header);
+	if ((device->flags & WGDEVICE_HAS_I1) && device->i1)
+		printf("I1 = %s\n", device->i1);
+	if ((device->flags & WGDEVICE_HAS_I2) && device->i2)
+		printf("I2 = %s\n", device->i2);
+	if ((device->flags & WGDEVICE_HAS_I3) && device->i3)
+		printf("I3 = %s\n", device->i3);
+	if ((device->flags & WGDEVICE_HAS_I4) && device->i4)
+		printf("I4 = %s\n", device->i4);
+	if ((device->flags & WGDEVICE_HAS_I5) && device->i5)
+		printf("I5 = %s\n", device->i5);
+
 	printf("\n");
 	for_each_wgpeer(device, peer) {
 		key_to_base64(base64, peer->public_key);
@@ -54,6 +87,8 @@ int showconf_main(int argc, const char *argv[])
 			key_to_base64(base64, peer->preshared_key);
 			printf("PresharedKey = %s\n", base64);
 		}
+		if (peer->flags & WGPEER_HAS_AWG)
+			printf("AdvancedSecurity = %s\n", peer->awg ? "on" : "off");
 		if (peer->first_allowedip)
 			printf("AllowedIPs = ");
 		for_each_wgallowedip(peer, allowedip) {

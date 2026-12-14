@@ -3,6 +3,7 @@
  * Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
  */
 
+#include "junk.h"
 #include "queueing.h"
 #include "socket.h"
 #include "timers.h"
@@ -234,6 +235,7 @@ static const struct net_device_ops netdev_ops = {
 static void wg_destruct(struct net_device *dev)
 {
 	struct wg_device *wg = netdev_priv(dev);
+	int i;
 
 	rtnl_lock();
 	list_del(&wg->device_list);
@@ -252,6 +254,8 @@ static void wg_destruct(struct net_device *dev)
 	wg_packet_queue_free(&wg->encrypt_queue, false);
 	rcu_barrier(); /* Wait for all the peers to be actually freed. */
 	wg_ratelimiter_uninit();
+	for (i = 0; i < ARRAY_SIZE(wg->ispecs); ++i)
+		jp_spec_free(&wg->ispecs[i]);
 	memzero_explicit(&wg->static_identity, sizeof(wg->static_identity));
 	free_percpu(dev->tstats);
 	kvfree(wg->index_hashtable);
@@ -302,6 +306,23 @@ static void wg_setup(struct net_device *dev)
 
 	memset(wg, 0, sizeof(*wg));
 	wg->dev = dev;
+
+	wg->headers[MSGIDX_HANDSHAKE_INIT] = (struct magic_header) {
+		.start = MESSAGE_HANDSHAKE_INITIATION,
+		.end = MESSAGE_HANDSHAKE_INITIATION
+	};
+	wg->headers[MSGIDX_HANDSHAKE_RESPONSE] = (struct magic_header) {
+		.start = MESSAGE_HANDSHAKE_RESPONSE,
+		.end = MESSAGE_HANDSHAKE_RESPONSE
+	};
+	wg->headers[MSGIDX_HANDSHAKE_COOKIE] = (struct magic_header) {
+		.start = MESSAGE_HANDSHAKE_COOKIE,
+		.end = MESSAGE_HANDSHAKE_COOKIE
+	};
+	wg->headers[MSGIDX_TRANSPORT] = (struct magic_header) {
+		.start = MESSAGE_DATA,
+		.end = MESSAGE_DATA
+	};
 }
 
 static int wg_newlink(struct net *src_net, struct net_device *dev,
@@ -309,12 +330,14 @@ static int wg_newlink(struct net *src_net, struct net_device *dev,
 		      struct netlink_ext_ack *extack)
 {
 	struct wg_device *wg = netdev_priv(dev);
-	int ret = -ENOMEM;
+	int ret = -ENOMEM, i;
 
 	rcu_assign_pointer(wg->creating_net, src_net);
 	init_rwsem(&wg->static_identity.lock);
 	mutex_init(&wg->socket_update_lock);
 	mutex_init(&wg->device_update_lock);
+	for (i = 0; i < ARRAY_SIZE(wg->ispecs); ++i)
+		mutex_init(&wg->ispecs[i].lock);
 	wg_allowedips_init(&wg->peer_allowedips);
 	wg_cookie_checker_init(&wg->cookie_checker, wg);
 	INIT_LIST_HEAD(&wg->peer_list);
@@ -472,4 +495,69 @@ void wg_device_uninit(void)
 	unregister_pm_notifier(&pm_notifier);
 #endif
 	rcu_barrier();
+}
+
+int wg_device_handle_post_config(struct wg_device *wg)
+{
+	int err, i, j;
+
+	if (!wg->advanced_security)
+		return 0;
+
+	if (wg->jc && wg->jmin == wg->jmax)
+		wg->jmax++;
+
+	if (wg->jmax >= MESSAGE_MAX_SIZE) {
+		net_dbg_ratelimited("%s: JunkPacketMaxSize: %u; should be smaller than %u\n",
+				    wg->dev->name, wg->jmax, MESSAGE_MAX_SIZE);
+		return -EINVAL;
+	}
+
+	if (wg->jmax && wg->jmax < wg->jmin) {
+		net_dbg_ratelimited("%s: JunkPacketMaxSize: %u; should be greater than JunkPacketMinSize: %u\n",
+				    wg->dev->name, wg->jmax, wg->jmin);
+		return -EINVAL;
+	}
+
+	if ((size_t)wg->junk_size[MSGIDX_HANDSHAKE_INIT] + MESSAGE_INITIATION_SIZE > MESSAGE_MAX_SIZE) {
+		net_dbg_ratelimited("%s: S1 is too large\n", wg->dev->name);
+		return -EINVAL;
+	}
+
+	if ((size_t)wg->junk_size[MSGIDX_HANDSHAKE_RESPONSE] + MESSAGE_RESPONSE_SIZE > MESSAGE_MAX_SIZE) {
+		net_dbg_ratelimited("%s: S2 is too large\n", wg->dev->name);
+		return -EINVAL;
+	}
+
+	if ((size_t)wg->junk_size[MSGIDX_HANDSHAKE_COOKIE] + MESSAGE_COOKIE_REPLY_SIZE > MESSAGE_MAX_SIZE) {
+		net_dbg_ratelimited("%s: S3 is too large\n", wg->dev->name);
+		return -EINVAL;
+	}
+
+	if ((size_t)wg->junk_size[MSGIDX_TRANSPORT] + MESSAGE_TRANSPORT_SIZE > MESSAGE_MAX_SIZE) {
+		net_dbg_ratelimited("%s: S4 is too large\n", wg->dev->name);
+		return -EINVAL;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(wg->headers); ++i) {
+		for (j = i + 1; j < ARRAY_SIZE(wg->headers); ++j) {
+			if (!(wg->headers[j].end < wg->headers[i].start ||
+			      wg->headers[i].end < wg->headers[j].start)) {
+				net_dbg_ratelimited("%s: H%d and H%d ranges must not overlap\n",
+						    wg->dev->name, i + 1, j + 1);
+				return -EINVAL;
+			}
+		}
+	}
+
+	for (i = 0; i < ARRAY_SIZE(wg->ispecs); ++i) {
+		err = jp_spec_setup(&wg->ispecs[i]);
+		if (err) {
+			net_dbg_ratelimited("%s: I%d-packet invalid format\n",
+					    wg->dev->name, i + 1);
+			return err;
+		}
+	}
+
+	return 0;
 }

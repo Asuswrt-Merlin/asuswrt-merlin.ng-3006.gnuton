@@ -11825,6 +11825,7 @@ wireguard-tools:
 wireguard-tools-install:
 	install -D wireguard-tools/src/wg $(INSTALLDIR)/wireguard-tools/usr/sbin/wg
 	$(STRIP) $(INSTALLDIR)/wireguard-tools/usr/sbin/wg
+	ln -sf wg $(INSTALLDIR)/wireguard-tools/usr/sbin/awg
 
 wireguard-tools-clean:
 	$(MAKE) -C wireguard-tools/src/ clean

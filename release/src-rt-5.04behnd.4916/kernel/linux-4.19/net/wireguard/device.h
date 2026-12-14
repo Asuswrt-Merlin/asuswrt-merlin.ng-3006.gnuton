@@ -6,10 +6,12 @@
 #ifndef _WG_DEVICE_H
 #define _WG_DEVICE_H
 
+#include "junk.h"
 #include "noise.h"
 #include "allowedips.h"
 #include "peerlookup.h"
 #include "cookie.h"
+#include "magic_header.h"
 
 #include <linux/types.h>
 #include <linux/netdevice.h>
@@ -54,9 +56,18 @@ struct wg_device {
 	unsigned int num_peers, device_update_gen;
 	u32 fwmark;
 	u16 incoming_port;
+
+	struct jp_spec ispecs[5];
+	struct magic_header headers[4];
+	u16 junk_size[4];
+	u16 jc;
+	u16 jmin;
+	u16 jmax;
+	bool advanced_security;
 };
 
 int wg_device_init(void);
 void wg_device_uninit(void);
+int wg_device_handle_post_config(struct wg_device *wg);
 
 #endif /* _WG_DEVICE_H */

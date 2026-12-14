@@ -318,11 +318,45 @@ static char* _get_wgconf_val(char* buf)
 	return p;
 }
 
+static char* _get_wgconf_val_raw(char* buf)
+{
+	char *p;
+	size_t len;
+
+	if (!buf)
+		return "";
+	p = strchr(buf, '=');
+	if (!p)
+		return "";
+	p++;
+	while (*p == ' ' || *p == '\t')
+		p++;
+	len = strlen(p);
+	while (len > 0 && (p[len - 1] == ' ' || p[len - 1] == '\t' || p[len - 1] == '\r' || p[len - 1] == '\n'))
+		p[--len] = '\0';
+	return p;
+}
+
+static int _wgconf_key_match(const char *line, const char *key)
+{
+	const char *p = line;
+	size_t len;
+
+	if (!line || !key)
+		return 0;
+	while (*p == ' ' || *p == '\t')
+		p++;
+	len = strlen(key);
+	if (strncasecmp(p, key, len) != 0)
+		return 0;
+	return (p[len] == '=' || p[len] == ' ' || p[len] == '\t');
+}
+
 int read_wgc_config_file(const char* file_path, int wgc_unit)
 {
 	char wgc_prefix[8] = {0};
 	FILE *fp;
-	char buf[256] = {0};
+	char buf[2048] = {0};
 	char allowedips[4096] = {0};
 	char dns[128] = {0};
 	char addresses[64] = {0};
@@ -388,6 +422,38 @@ int read_wgc_config_file(const char* file_path, int wgc_unit)
 				nvram_pf_set(wgc_prefix, "alive", _get_wgconf_val(buf));
 			else if (!strncmp(buf, "MTU", 3))
 				nvram_pf_set(wgc_prefix, "mtu", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "Jc"))
+				nvram_pf_set(wgc_prefix, "jc", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "Jmin"))
+				nvram_pf_set(wgc_prefix, "jmin", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "Jmax"))
+				nvram_pf_set(wgc_prefix, "jmax", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "S1"))
+				nvram_pf_set(wgc_prefix, "s1", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "S2"))
+				nvram_pf_set(wgc_prefix, "s2", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "S3"))
+				nvram_pf_set(wgc_prefix, "s3", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "S4"))
+				nvram_pf_set(wgc_prefix, "s4", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "H1"))
+				nvram_pf_set(wgc_prefix, "h1", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "H2"))
+				nvram_pf_set(wgc_prefix, "h2", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "H3"))
+				nvram_pf_set(wgc_prefix, "h3", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "H4"))
+				nvram_pf_set(wgc_prefix, "h4", _get_wgconf_val(buf));
+			else if (_wgconf_key_match(buf, "I1"))
+				nvram_pf_set(wgc_prefix, "i1", _get_wgconf_val_raw(buf));
+			else if (_wgconf_key_match(buf, "I2"))
+				nvram_pf_set(wgc_prefix, "i2", _get_wgconf_val_raw(buf));
+			else if (_wgconf_key_match(buf, "I3"))
+				nvram_pf_set(wgc_prefix, "i3", _get_wgconf_val_raw(buf));
+			else if (_wgconf_key_match(buf, "I4"))
+				nvram_pf_set(wgc_prefix, "i4", _get_wgconf_val_raw(buf));
+			else if (_wgconf_key_match(buf, "I5"))
+				nvram_pf_set(wgc_prefix, "i5", _get_wgconf_val_raw(buf));
 			else
 			{
 				cprintf("[WG] Unsupport: [%s]\n", buf);
