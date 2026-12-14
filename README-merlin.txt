@@ -201,7 +201,16 @@ The source code can be found on Github:
 https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng
 
 
-   
+
+OpenPGP Signing
+---------------
+Firmware releases are now PGP-signed.
+
+Fingerprint: D23F 7FBF 90A6 F88D C0E8  B69C CD2C D32D 0C0E 77AE
+Public Key: https://github.com/RMerl.gpg
+
+
+
 Contact information
 -------------------
 SmallNetBuilder forums (preferred method: https://www.snbforums.com/forums/asuswrt-merlin.42/ as RMerlin)
