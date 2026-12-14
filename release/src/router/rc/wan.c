@@ -4366,7 +4366,9 @@ NOIP:
 		first_ntp_sync = 1;
 #endif
 		refresh_ntpc();
+#ifdef RTCONFIG_NTPD
 	}
+#endif
 
 #if defined(RTCONFIG_HTTPS)
 	/* Update WAN IP to server certificate if it changed and httpds is enabled on WAN. */
