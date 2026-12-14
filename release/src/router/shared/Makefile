@@ -260,6 +260,8 @@ endif
 OBJS += timer_utils.o
 ifeq ($(or $(RTCONFIG_OOKLA),$(RTCONFIG_OOKLA_LITE)),y)
 OBJS += ookla_utils.o
+else
+OBJS += ookla_stub.o
 endif
 ifeq ($(RTCONFIG_TRAFFIC_LIMITER),y)
 OBJS += tld_utils.o
