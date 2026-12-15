@@ -401,6 +401,31 @@ jobs:
             jq -e '.schemaVersion == 1 and (.images | length) > 0' "${MANIFEST}" >/dev/null
             cat "${MANIFEST}"
             cat "${SHA256SUMS}"
+        - name: Validate update signing key
+          env:
+            MERLIN_UPDATE_SIGNING_KEY: ${{ secrets.MERLIN_UPDATE_SIGNING_KEY }}
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          run: |
+            set -euo pipefail
+            tag="${GITHUB_REF#refs/*/}"
+            if [ -z "${MERLIN_UPDATE_SIGNING_KEY:-}" ]; then
+              echo "::error::MERLIN_UPDATE_SIGNING_KEY secret is not configured."
+              exit 1
+            fi
+            key_file="$(mktemp)"
+            pub_file="$(mktemp)"
+            data_file="$(mktemp)"
+            sig_file="$(mktemp)"
+            trap 'rm -f "${key_file}" "${pub_file}" "${data_file}" "${sig_file}"' EXIT
+            printf '%s\n' "${MERLIN_UPDATE_SIGNING_KEY}" > "${key_file}"
+            chmod 600 "${key_file}"
+            gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${GITHUB_REPOSITORY}/contents/release/src/router/rom/webs_scripts/merlin_update.pem?ref=${tag}" \
+              > "${pub_file}"
+            printf 'merlin-update-key-check\n' > "${data_file}"
+            openssl dgst -sha256 -sign "${key_file}" -out "${sig_file}" "${data_file}"
+            openssl dgst -sha256 -verify "${pub_file}" -signature "${sig_file}" "${data_file}" >/dev/null
+            echo "Update signing key validated."
         - name: Publish archives and packages
           uses: softprops/action-gh-release@v3
           with:
@@ -448,6 +473,7 @@ jobs:
             UPDATE_DIR: "updates"
             DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
             MERLIN_UPDATE_SIGNING_KEY: ${{ secrets.MERLIN_UPDATE_SIGNING_KEY }}
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           run: |
             set -euo pipefail
 
@@ -516,7 +542,8 @@ jobs:
             done < <(sed -n 's/.*#URL\([^#]*\).*/\1/p' "${MANIFEST}" | sort -u)
 
             key_file="$(mktemp)"
-            trap 'rm -f "${key_file}"' EXIT
+            pub_file="$(mktemp)"
+            trap 'rm -f "${key_file}" "${pub_file}"' EXIT
             if [ -z "${MERLIN_UPDATE_SIGNING_KEY:-}" ]; then
               echo "::error::MERLIN_UPDATE_SIGNING_KEY secret is not configured."
               exit 1
@@ -524,8 +551,10 @@ jobs:
             printf '%s\n' "${MERLIN_UPDATE_SIGNING_KEY}" > "${key_file}"
             chmod 600 "${key_file}"
             openssl dgst -sha256 -sign "${key_file}" -out "${MANIFEST}.sig" "${MANIFEST}"
-            openssl dgst -sha256 -verify release/src/router/rom/webs_scripts/merlin_update.pem \
-              -signature "${MANIFEST}.sig" "${MANIFEST}" >/dev/null
+            gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${GITHUB_REPOSITORY}/contents/release/src/router/rom/webs_scripts/merlin_update.pem?ref=${CIRCLE_TAG}" \
+              > "${pub_file}"
+            openssl dgst -sha256 -verify "${pub_file}" -signature "${MANIFEST}.sig" "${MANIFEST}" >/dev/null
 
             CHANGELOG_FILE="release-gt-be98-default/CHANGELOG"
             if [ ! -f "${CHANGELOG_FILE}" ]; then

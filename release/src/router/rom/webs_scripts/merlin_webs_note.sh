@@ -15,20 +15,20 @@ fi
 
 echo "---- $new_firm ----" >> /tmp/webs_note.log
 
-if [ "$(echo $2 | cut -d "_" -f 3)" = "" ]; then
+if echo "$2" | grep -qi "gnuton"; then
+	echo "Merlin FW" >> /tmp/webs_note.log
+	new_firm=`echo $2 | sed s/'\.'/_/ | sed s/'_rog$'//;`
+	releasenote_file=${new_firm}_note.txt
+	releasenote_file_US=$releasenote_file
+	fwsite="https://raw.githubusercontent.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/master/updates"
+	fwsiteSQ=$fwsite
+else
 	echo "Asus FW" >> /tmp/webs_note.log
 	new_firm=`echo $2 | sed s/'\.'/_/4 | sed s/'\.'//g;`
 	releasenote_file=$1_"$new_firm"_"$LANG"_note.zip
 	releasenote_file_US=$1_"$new_firm"_US_note.zip
 	fwsite="https://dlcdnets.asus.com/pub/ASUS/wireless/ASUSWRT"
 	fwsiteSQ=$fwsite
-else
-	echo "Merlin FW" >> /tmp/webs_note.log
-	new_firm=`echo $2 | sed s/'\.'/_/g;`
-	releasenote_file=${new_firm}_note.txt
-	releasenote_file_US=$releasenote_file
-	fwsite="https://fwupdate.asuswrt-merlin.net"
-	fwsiteSQ=$fwsite"/test"
 fi
 	releasenote_path="/tmp/release_note.txt"
 

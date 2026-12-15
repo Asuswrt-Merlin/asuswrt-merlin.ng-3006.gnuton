@@ -3,6 +3,7 @@
 wget_options="-q -t 2 -T 30"
 fwsite="https://raw.githubusercontent.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/master/updates"
 
+cfg_trigger="$1"
 nvram set webs_state_upgrade=0 # INITIALIZING
 nvram set webs_state_error=0
 
@@ -49,6 +50,10 @@ if [ -z "$fw_url" ] || [ -z "$fw_sha256" ]; then
 	finish_error 3
 fi
 
+if [ "$cfg_trigger" = "1" ]; then
+	nvram set cfg_fwstatus=6
+fi
+
 echo "---- wget fw $fw_url ----" >> /tmp/webs_upgrade.log
 /usr/sbin/wget $wget_options "$fw_url" -O "$firmware_path"
 if [ "$?" != "0" ]; then
@@ -77,7 +82,9 @@ nvram set fwpath=2
 rc rc_service stop_logger
 rc rc_service "stop_jffs2 0"
 sleep 1
-nvram commit
-rc rc_service restart_upgrade
+if [ "$cfg_trigger" != "1" ]; then
+	nvram commit
+	rc rc_service restart_upgrade
+fi
 nvram set webs_state_upgrade=1
 nvram commit
