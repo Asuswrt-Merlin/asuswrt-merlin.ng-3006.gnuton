@@ -12400,6 +12400,16 @@ void auto_firmware_check_merlin()
 				logmessage("watchdog", "New firmware version %s.%s.%s_%s is available.", base, version, revision, build);
 				run_custom_script("update-notification", 0, NULL, NULL);
 			}
+			if (nvram_get_int("webs_update_enable") == 1 &&
+			    nvram_get_int("webs_state_flag") == 1 &&
+			    !nvram_match("x_Setting", "0") &&
+			    get_chance_to_control())
+			{
+				FAUPGRADE_DBG("auto upgrade firmware");
+				nvram_set("webs_state_dl", "1");
+				notify_rc_and_wait("stop_upgrade;start_webs_upgrade");
+				nvram_set("webs_state_dl", "0");
+			}
 		}
 	}
 }

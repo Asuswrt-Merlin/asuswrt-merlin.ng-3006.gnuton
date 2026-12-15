@@ -2,7 +2,7 @@
 
 # Please increment whenever updater behavior or feed compatibility changes.
 # SCRIPT_VERSTAG format: YYMMDDHH
-readonly SCRIPT_VERSTAG="26112413"
+readonly SCRIPT_VERSTAG="26121512"
 
 wget_options="-q -t 2 -T 30"
 
@@ -29,8 +29,10 @@ echo "$(nvram get extendno)" | grep -qiE 'beta|alpha' && current_is_beta=1 || cu
 
 # get firmware information
 forsq=$(nvram get apps_sq)
-model=$(nvram get productid)
-model="$model#"
+productid=$(nvram get productid)
+model="$productid#"
+variant="default"
+echo "$(nvram get rc_support)" | grep -qw rog && variant="rog"
 
 # This repo has no separate test feed: use the main 3006 feed for both paths.
 if [ "$forsq" == "1" ]; then
@@ -39,18 +41,33 @@ else
 	echo "---- update real normal----" > /tmp/webs_upgrade.log
 fi
 /usr/sbin/wget $wget_options $fwsite/manifest_3006.txt -O /tmp/wlan_update.txt
+download_ret=$?
+if [ "$download_ret" = "0" ]; then
+	/usr/sbin/wget $wget_options $fwsite/manifest_3006.txt.sig -O /tmp/wlan_update.sig
+	download_ret=$?
+fi
 
-if [ "$?" != "0" ]; then
+if [ "$download_ret" != "0" ]; then
+	echo "---- download manifest/signature failed ----" >> /tmp/webs_upgrade.log
 	nvram set webs_state_error=1
+	rm -f /tmp/wlan_update.*
+elif ! /usr/sbin/openssl dgst -sha256 -verify /usr/sbin/merlin_update.pem -signature /tmp/wlan_update.sig /tmp/wlan_update.txt >/dev/null 2>&1; then
+	echo "---- manifest signature check failed ----" >> /tmp/webs_upgrade.log
+	nvram set webs_state_error=3
+	rm -f /tmp/wlan_update.*
 else
+	update_line="$(grep "^${model}" /tmp/wlan_update.txt | grep "#VAR${variant}#" | tail -n1)"
+	if [ -z "$update_line" ]; then
+		update_line="$(grep "^${model}" /tmp/wlan_update.txt | grep -v "#VAR" | tail -n1)"
+	fi
 
-	fullver="$(grep "$model" /tmp/wlan_update.txt | tail -n1 | sed 's/.*#FW//')"
+	fullver="$(echo "$update_line" | sed 's/.*#FW//')"
 	fullver=$(echo $fullver | sed s/#.*//;)
 	firmbase=$(echo $fullver | cut -d. -f1)
 	firmver=$(echo $fullver | cut -d. -f2)
 	buildno=$(echo $fullver | cut -d. -f3)
 
-	extendno="$(grep "$model" /tmp/wlan_update.txt | tail -n1 | sed 's/.*#EXT//')"
+	extendno="$(echo "$update_line" | sed 's/.*#EXT//')"
 	extendno=$(echo $extendno | sed s/#.*//;)
 	lextendno=$(echo $extendno | sed s/-g.*//;)
 
@@ -69,7 +86,7 @@ echo "---- Stable available ${firmbase}.${firmver}.${buildno}_${extendno}----" >
 update_webs_state_info=$(nvram get webs_state_info)
 last_webs_state_info=$(nvram get webs_last_info)
 if [ "$firmbase" == "" ] || [ "$firmver" == "" ] || [ "$buildno" == "" ] || [ "$lextendno" == "" ]; then
-	nvram set webs_state_error=1	# exist no Info
+	[ "$(nvram get webs_state_error)" = "0" ] && nvram set webs_state_error=1	# exist no Info
 else
 
 	if [ "$current_base" -lt "$firmbase" ]; then
