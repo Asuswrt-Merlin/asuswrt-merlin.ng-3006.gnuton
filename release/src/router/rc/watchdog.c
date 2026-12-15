@@ -12290,6 +12290,10 @@ void auto_firmware_check_merlin()
 	static int bootup_check = 1;
 	int live_update_pause = nvram_get_int("live_update_pause");
 	int initial_state;
+	int update_enable = 0;
+	int auto_window = 0;
+	int update_time_hr, update_time_min;
+	char update_time_tmp[6];
 	time_t now;
 	struct tm local;
 	static int rand_hr, rand_min;
@@ -12316,8 +12320,22 @@ void auto_firmware_check_merlin()
 	time(&now);
 	localtime_r(&now, &local);
 
-	if(local.tm_hour == (2 + rand_hr) && local.tm_min == rand_min &&
-	   uptime() - periodic_check_timestamp > 60) { //at 2 am + random offset to check, once per minute
+	update_enable = nvram_get_int("webs_update_enable");
+	strlcpy(update_time_tmp, nvram_safe_get("webs_update_time"), sizeof(update_time_tmp));
+	if (update_enable == 1) {
+		if (sscanf(update_time_tmp, "%d:%d", &update_time_hr, &update_time_min) != 2) {
+			update_time_hr = (2 + rand_hr);
+			update_time_min = rand_min;
+		}
+		if(local.tm_hour == update_time_hr && local.tm_min == update_time_min &&
+		   uptime() - periodic_check_timestamp > 60) {
+			periodic_check = 1;
+			period_retry = 0;
+			periodic_check_timestamp = uptime();
+		}
+	}
+	else if(local.tm_hour == (2 + rand_hr) && local.tm_min == rand_min &&
+		   uptime() - periodic_check_timestamp > 60) { //at 2 am + random offset to check, once per minute
 		periodic_check = 1;
 		period_retry = 0;
 		periodic_check_timestamp = uptime();
@@ -12357,8 +12375,15 @@ void auto_firmware_check_merlin()
 				return;
 			}
 #endif
+			if (update_enable == 1) {
+				FAUPGRADE_DBG("update_enable==1, do webs_update only at bootup");
+				nvram_set("webs_update_trigger", "WDG_BT");
+				eval("/usr/sbin/webs_update.sh");
+				return;
+			}
 		}
 
+		auto_window = (periodic_check || period_retry != 0);
 		period_retry = (period_retry+1) % 3;
 
 		if (!nvram_get_int("firmware_check_enable") ||
@@ -12399,6 +12424,17 @@ void auto_firmware_check_merlin()
 				sscanf(nvram_safe_get("webs_state_info"), "%4[^_]_%3[^_]_%2[^_]_%15s", base, version, revision, build);
 				logmessage("watchdog", "New firmware version %s.%s.%s_%s is available.", base, version, revision, build);
 				run_custom_script("update-notification", 0, NULL, NULL);
+			}
+			if (auto_window &&
+			    update_enable == 1 &&
+			    nvram_get_int("webs_state_flag") == 1 &&
+			    !nvram_match("x_Setting", "0") &&
+			    get_chance_to_control())
+			{
+				FAUPGRADE_DBG("auto upgrade firmware");
+				nvram_set("webs_state_dl", "1");
+				notify_rc_and_wait("stop_upgrade;start_webs_upgrade");
+				nvram_set("webs_state_dl", "0");
 			}
 		}
 	}

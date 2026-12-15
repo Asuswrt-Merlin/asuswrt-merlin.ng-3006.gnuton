@@ -196,11 +196,13 @@ if(cfg_sync_support){
 	var cfg_check = '<% nvram_get("cfg_check"); %>';
 	var cfg_upgrade = '<% nvram_get("cfg_upgrade"); %>';
 }
-download_url_redir = "https://fwupdate.asuswrt-merlin.net/" + based_modelid;
-download_url = "https://www.asuswrt-merlin.net/download";
+/* Local router updates use the router-side webs_update/upgrade flow */
+cfg_sync_support=false;
+download_url_redir = "https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/releases";
+download_url = "https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/releases";
 
-/* Disable these for Asuswrt-Merlin */
-afwupg_support=false;
+/* Enable router-driven updates for Asuswrt-Merlin; keep beta/revert/rollback disabled */
+afwupg_support=true;
 betaupg_support=false;
 revertfw_support=false;
 rbkfw_support=false;
@@ -881,24 +883,17 @@ function do_show_confirm(flag){
 						document.getElementById('update_states').style.display="none";
 
 						confirm_asus({
-         					title: "New Firmware Available",
-         					contentA: "There is a newer firmware available.  For security reasons it is usually recommended to update to the latest version available.  Please review the release notes below.<br>",
-         					contentC: "<br><#ADSL_FW_note#> Visit the download site to manually download and upgrade your router",
-         					left_button: "<#CTL_Cancel#>",
-         					left_button_callback: function(){confirm_cancel();},
-         					left_button_args: {},
-         					right_button: "Visit download site",
+						title: "New Firmware Available",
+						contentA: "There is a newer firmware available.  For security reasons it is usually recommended to update to the latest version available.  Please review the release notes below.<br>",
+						contentC: "<br><#ADSL_FW_note#> The router will download, verify and install the new firmware.",
+						left_button: "<#CTL_Cancel#>",
+						left_button_callback: function(){confirm_cancel();},
+						left_button_args: {},
+						right_button: "Update now",
 							right_button_callback: function(){
-										if(cfg_sync_support){
-//											cfgsync_firmware_upgrade();
-											window.open(download_url_redir);
-										}
-										else{
-											window.open(download_url_redir);
-//											document.start_update.action_mode.value="apply";
-//											document.start_update.action_script.value="stop_upgrade;start_webs_upgrade";
-//											document.start_update.submit();
-										}
+										document.start_update.action_mode.value="apply";
+										document.start_update.action_script.value="stop_upgrade;start_webs_upgrade";
+										document.start_update.submit();
 									},
          					right_button_args: {},
          					iframe: "get_release_note0.asp",

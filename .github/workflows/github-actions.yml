@@ -401,6 +401,31 @@ jobs:
             jq -e '.schemaVersion == 1 and (.images | length) > 0' "${MANIFEST}" >/dev/null
             cat "${MANIFEST}"
             cat "${SHA256SUMS}"
+        - name: Validate update signing key
+          env:
+            MERLIN_UPDATE_SIGNING_KEY: ${{ secrets.MERLIN_UPDATE_SIGNING_KEY }}
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          run: |
+            set -euo pipefail
+            tag="${GITHUB_REF#refs/*/}"
+            if [ -z "${MERLIN_UPDATE_SIGNING_KEY:-}" ]; then
+              echo "::error::MERLIN_UPDATE_SIGNING_KEY secret is not configured."
+              exit 1
+            fi
+            key_file="$(mktemp)"
+            pub_file="$(mktemp)"
+            data_file="$(mktemp)"
+            sig_file="$(mktemp)"
+            trap 'rm -f "${key_file}" "${pub_file}" "${data_file}" "${sig_file}"' EXIT
+            printf '%s\n' "${MERLIN_UPDATE_SIGNING_KEY}" > "${key_file}"
+            chmod 600 "${key_file}"
+            gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${GITHUB_REPOSITORY}/contents/release/src/router/rom/webs_scripts/merlin_update.pem?ref=${tag}" \
+              > "${pub_file}"
+            printf 'merlin-update-key-check\n' > "${data_file}"
+            openssl dgst -sha256 -sign "${key_file}" -out "${sig_file}" "${data_file}"
+            openssl dgst -sha256 -verify "${pub_file}" -signature "${sig_file}" "${data_file}" >/dev/null
+            echo "Update signing key validated."
         - name: Publish archives and packages
           uses: softprops/action-gh-release@v3
           with:
@@ -413,6 +438,10 @@ jobs:
               firmware-meta/*
           env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        - name: Publish release
+          env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          run: gh release edit "${version}" --repo "${GITHUB_REPOSITORY}" --draft=false
         - name: Upload release metadata
           uses: actions/upload-artifact@v7
           with:
@@ -443,6 +472,8 @@ jobs:
           env:
             UPDATE_DIR: "updates"
             DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+            MERLIN_UPDATE_SIGNING_KEY: ${{ secrets.MERLIN_UPDATE_SIGNING_KEY }}
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           run: |
             set -euo pipefail
 
@@ -455,27 +486,75 @@ jobs:
             MANIFEST="${UPDATE_DIR}/manifest_3006.txt"
             TMP_MANIFEST="$(mktemp)"
 
-            echo "Generating ${MANIFEST} from downloaded default artifacts..."
-            # Rewrite the line for every model that produced an artifact in
-            # this release, and preserve the latest line for models that did
-            # not. This keeps repeated runs idempotent and never advertises a
-            # model for which this release has no image.
-            for entry in \
-              "gt-be98:GT-BE98" \
-              "rt-be58u:RT-BE58U" \
-              "rt-be82u:RT-BE82U" \
-              "rt-be82m:RT-BE82M"
-            do
-              model="${entry%%:*}"
-              name="${entry#*:}"
-              if [ -d "release-${model}-default" ]; then
-                echo "${name}#FW${MAJOR_VER}#EXT${MINOR_VER}" >> "${TMP_MANIFEST}"
-              elif [ -f "${MANIFEST}" ]; then
-                grep -m1 "^${name}#" "${MANIFEST}" >> "${TMP_MANIFEST}" || true
+            echo "Generating ${MANIFEST} from downloaded artifacts..."
+            # Rewrite lines for every model/variant that produced an artifact
+            # in this release, and preserve lines for models that did not.
+            # Appending VAR/SHA256/URL keeps the legacy FW/EXT parsing working.
+            while IFS=: read -r model name variants; do
+              found=0
+              for variant in ${variants}; do
+                dir="release-${model}-${variant}"
+                [ -d "${dir}" ] || continue
+                found=1
+                image=""
+                for f in "${dir}"/*; do
+                  [ -f "${f}" ] || continue
+                  file="$(basename "${f}")"
+                  case "${file}" in
+                    CHANGELOG|firmware-release.json|SHA256SUMS|*.md5) continue ;;
+                  esac
+                  case "${file##*.}" in
+                    pkgtb|w|trx|bin|img|chk) ;;
+                    *) continue ;;
+                  esac
+                  if [ -n "${image}" ]; then
+                    echo "::error::Multiple firmware images in ${dir}: ${image} and ${f}"
+                    exit 1
+                  fi
+                  image="${f}"
+                done
+                if [ -z "${image}" ]; then
+                  echo "::error::No firmware image found in ${dir} for ${name}/${variant}."
+                  exit 1
+                fi
+                file="$(basename "${image}")"
+                sha256="$(sha256sum "${image}" | awk '{print $1}')"
+                url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${CIRCLE_TAG}/${file}"
+                echo "${name}#FW${MAJOR_VER}#EXT${MINOR_VER}#VAR${variant}#SHA256${sha256}#URL${url}" >> "${TMP_MANIFEST}"
+              done
+              if [ "${found}" -eq 0 ] && [ -f "${MANIFEST}" ]; then
+                grep "^${name}#" "${MANIFEST}" >> "${TMP_MANIFEST}" || true
               fi
-            done
+            done <<'EOF'
+            gt-be98:GT-BE98:default rog
+            rt-be58u:RT-BE58U:default
+            rt-be82u:RT-BE82U:default
+            rt-be82m:RT-BE82M:default
+            EOF
             mv "${TMP_MANIFEST}" "${MANIFEST}"
             cat "${MANIFEST}"
+
+            while read -r url; do
+              curl -fsSIL --retry 3 --retry-delay 2 --retry-all-errors --max-time 30 "${url}" >/dev/null || {
+                echo "::error::Release asset not reachable: ${url}"
+                exit 1
+              }
+            done < <(sed -n 's/.*#URL\([^#]*\).*/\1/p' "${MANIFEST}" | sort -u)
+
+            key_file="$(mktemp)"
+            pub_file="$(mktemp)"
+            trap 'rm -f "${key_file}" "${pub_file}"' EXIT
+            if [ -z "${MERLIN_UPDATE_SIGNING_KEY:-}" ]; then
+              echo "::error::MERLIN_UPDATE_SIGNING_KEY secret is not configured."
+              exit 1
+            fi
+            printf '%s\n' "${MERLIN_UPDATE_SIGNING_KEY}" > "${key_file}"
+            chmod 600 "${key_file}"
+            openssl dgst -sha256 -sign "${key_file}" -out "${MANIFEST}.sig" "${MANIFEST}"
+            gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${GITHUB_REPOSITORY}/contents/release/src/router/rom/webs_scripts/merlin_update.pem?ref=${CIRCLE_TAG}" \
+              > "${pub_file}"
+            openssl dgst -sha256 -verify "${pub_file}" -signature "${MANIFEST}.sig" "${MANIFEST}" >/dev/null
 
             CHANGELOG_FILE="release-gt-be98-default/CHANGELOG"
             if [ ! -f "${CHANGELOG_FILE}" ]; then
@@ -490,7 +569,7 @@ jobs:
             # Feed notes should end with exactly one newline so feed commits
             # stay free of "new blank line at EOF" warnings.
             perl -0pi -e 's/\n+\z/\n/' "${UPDATE_DIR}/${RELEASE_NOTE_FILE}"
-            echo "Uploading ${MANIFEST} and ${RELEASE_NOTE_FILE}"
+            echo "Uploading ${MANIFEST}, ${MANIFEST}.sig and ${RELEASE_NOTE_FILE}"
             git add "${UPDATE_DIR}"
             if git diff --cached --quiet; then
               echo "No update feed changes to commit."

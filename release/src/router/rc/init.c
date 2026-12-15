@@ -23972,7 +23972,7 @@ NO_USB_CAP:
 	add_rc_support("fupgrade");
 #endif
 
-#ifdef RTCONFIG_AUTO_FW_UPGRADE
+#if defined(RTCONFIG_AUTO_FW_UPGRADE) || defined(RTCONFIG_MERLINUPDATE)
         add_rc_support("afwupg");
 #endif
 #ifdef RTCONFIG_BETA_UPGRADE

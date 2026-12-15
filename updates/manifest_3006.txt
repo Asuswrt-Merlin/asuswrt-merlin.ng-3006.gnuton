@@ -1,3 +1,4 @@
-GT-BE98#FW3006.102.9#EXT1-gnuton1
-RT-BE82U#FW3006.102.9#EXT1-gnuton1
-RT-BE82M#FW3006.102.9#EXT1-gnuton1
+GT-BE98#FW3006.102.9#EXT1-gnuton1#VARdefault#SHA25616520fb8e19153c3f41f1b91b5ca7813699f07d6ec9c0686a2ca518c08c664f5#URLhttps://github.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/releases/download/3006.102.9_1-gnuton1/GT-BE98_3006_102.9_1-gnuton1_nand_squashfs.pkgtb
+GT-BE98#FW3006.102.9#EXT1-gnuton1#VARrog#SHA256af100c0f04b7d2b60f007d6a81752a242b8db2874085d76209c0f440e4822190#URLhttps://github.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/releases/download/3006.102.9_1-gnuton1/GT-BE98_3006_102.9_1-gnuton1_rog_nand_squashfs.pkgtb
+RT-BE82U#FW3006.102.9#EXT1-gnuton1#VARdefault#SHA25690869277edf7ec37ac00ebacaef5067ed8250decfe927dd94055d9617a002c2d#URLhttps://github.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/releases/download/3006.102.9_1-gnuton1/RT-BE82U_3006_102.9_1-gnuton1_nand_squashfs.pkgtb
+RT-BE82M#FW3006.102.9#EXT1-gnuton1#VARdefault#SHA256a60ba80aefc880ad3af203331ea73b82ae2b69b3c7b3f8284624b367fdddaa0e#URLhttps://github.com/Asuswrt-Merlin/asuswrt-merlin.ng-3006.gnuton/releases/download/3006.102.9_1-gnuton1/RT-BE82M_3006_102.9_1-gnuton1_nand_squashfs.pkgtb

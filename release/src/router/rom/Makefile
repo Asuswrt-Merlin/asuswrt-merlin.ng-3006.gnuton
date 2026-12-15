@@ -198,6 +198,8 @@ endif
 else
 ifeq ($(RTCONFIG_MERLINUPDATE),y)
 	cp -f webs_scripts/merlin_webs_update.sh $(INSTALLDIR)/usr/sbin/webs_update.sh
+	cp -f webs_scripts/merlin_webs_upgrade.sh $(INSTALLDIR)/usr/sbin/webs_upgrade.sh
+	cp -f webs_scripts/merlin_update.pem $(INSTALLDIR)/usr/sbin/merlin_update.pem
 ifeq ($(RTCONFIG_CFGSYNC),y)
 	cp -f webs_scripts/merlin_webs_note.sh $(INSTALLDIR)/usr/sbin/webs_note.sh
 endif
