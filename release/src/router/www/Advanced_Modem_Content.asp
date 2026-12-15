@@ -663,7 +663,7 @@ function check_dongle_status(){
     	dataType: 'script', 
 
     	error: function(xhr){
-      		check_dongle_status();
+		setTimeout(check_dongle_status, 3000);
     	},
     	success: function(response){
 			if(pin_status != "" && pin_status != "0")

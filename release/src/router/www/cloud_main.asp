@@ -204,7 +204,7 @@ function get_real_ip(){
 		url: 'get_real_ip.asp',
 		dataType: 'script',
 		error: function(xhr){
-			get_real_ip();
+			setTimeout(get_real_ip, 3000);
 		},
 		success: function(response){
 			external_ip_retry_cnt--;
@@ -373,7 +373,7 @@ function update_appstate(e){
     dataType: 'script',
 	
     error: function(xhr){
-      update_appstate();
+      setTimeout(update_appstate, 3000);
     },
     success: function(response){
 			if(stoppullstate == 1)
@@ -623,7 +623,7 @@ function update_applist(e){
     dataType: 'script',
 	
     error: function(xhr){
-      update_applist();
+      setTimeout(update_applist, 3000);
     },
     success: function(response){
 			if(isinstall > 0 && cookie.get("apps_last") == "aicloud"){

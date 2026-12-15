@@ -197,7 +197,7 @@ function update_appstate(e){
     dataType: 'script',
 	
     error: function(xhr){
-      update_appstate();
+      setTimeout(update_appstate, 3000);
     },
     success: function(response){
 			if(stoppullstate == 1)
@@ -217,7 +217,7 @@ function update_applist(e){
     dataType: 'script',
 	
     error: function(xhr){
-		update_applist();
+		setTimeout(update_applist, 3000);
     },
     success: function(response){
 			if(isinstall > 0 && cookie.get("apps_last") == "downloadmaster"){
