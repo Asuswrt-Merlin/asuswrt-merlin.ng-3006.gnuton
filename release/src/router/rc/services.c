@@ -21169,6 +21169,10 @@ retry_wps_enr:
 			if (action & RC_SERVICE_START) start_ovpn_server(safe_atoi(&script[9]));
 		}
 	}
+	else if (strcmp(script, "ovpn_eas") == 0) {
+		if (action & RC_SERVICE_STOP) stop_ovpn_eas();
+		if (action & RC_SERVICE_START) start_ovpn_eas();
+	}
 	else if (strncmp(script, "vpnrouting" ,10) == 0) {
 		int unit, lock;
 

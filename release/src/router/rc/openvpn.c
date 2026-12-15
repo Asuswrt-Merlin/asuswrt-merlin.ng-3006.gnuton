@@ -24,6 +24,7 @@
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include <string.h>
+#include <ctype.h>
 
 #include <openvpn_config.h>
 #include <openvpn_control.h>
@@ -146,12 +147,52 @@ int ovpn_route_pre_down_main(int argc, char **argv) {
 
 
 /* Wrappers for library functions */
-void inline start_ovpn_eas() {
+void start_ovpn_eas(void) {
+#ifdef RTCONFIG_MULTILAN_CFG
+	char enabled[32], *ptr;
+	int unit;
+#endif
+
+	if (getpid() != 1) {
+		notify_rc_after_wait("start_ovpn_eas");
+		return;
+	}
+
+#ifdef RTCONFIG_MULTILAN_CFG
+	strlcpy(enabled, nvram_safe_get("vpn_clientx_eas"), sizeof(enabled));
+	for (ptr = enabled; *ptr != '\0'; ptr++) {
+		if (!isdigit((unsigned char)*ptr))
+			continue;
+		unit = atoi(ptr);
+		if (unit > 0 && unit <= OVPN_CLIENT_MAX)
+			_vpnc_ipset_create(get_vpnc_idx_by_proto_unit(VPN_PROTO_OVPN, unit));
+	}
+#endif
 	ovpn_process_eas(1);
 }
 
-void inline stop_ovpn_eas() {
+void stop_ovpn_eas(void) {
+#ifdef RTCONFIG_MULTILAN_CFG
+	char enabled[32], *ptr;
+	int unit;
+#endif
+
+	if (getpid() != 1) {
+		notify_rc_after_wait("stop_ovpn_eas");
+		return;
+	}
+
 	ovpn_process_eas(0);
+#ifdef RTCONFIG_MULTILAN_CFG
+	strlcpy(enabled, nvram_safe_get("vpn_clientx_eas"), sizeof(enabled));
+	for (ptr = enabled; *ptr != '\0'; ptr++) {
+		if (!isdigit((unsigned char)*ptr))
+			continue;
+		unit = atoi(ptr);
+		if (unit > 0 && unit <= OVPN_CLIENT_MAX)
+			_vpnc_ipset_destroy(get_vpnc_idx_by_proto_unit(VPN_PROTO_OVPN, unit));
+	}
+#endif
 }
 
 void inline stop_ovpn_client(int unit) {
