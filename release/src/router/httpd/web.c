@@ -12860,19 +12860,25 @@ int do_json_decode(struct json_object *root)
 	struct json_object *tmp_obj = NULL;
 	struct json_object *copy_json = NULL;
 
+	if (post_json_buf[0] == '\0')
+		return 0;
+
 	decode_json_buffer(post_json_buf);
 
-	if((tmp_obj = json_tokener_parse(post_json_buf)) != NULL && json_object_get_type(tmp_obj) == json_type_object){
-		json_object_object_foreach(tmp_obj, key, val){
-			memset(name_tmp, 0, sizeof(name_tmp));
-			wl_nband_to_wlx(key, name_tmp, sizeof(name_tmp));
-			copy_json = json_object_get(val);
-			json_object_object_add(root, name_tmp, copy_json);
+	if ((tmp_obj = json_tokener_parse(post_json_buf)) != NULL) {
+		if (json_object_get_type(tmp_obj) == json_type_object) {
+			json_object_object_foreach(tmp_obj, key, val) {
+				memset(name_tmp, 0, sizeof(name_tmp));
+				wl_nband_to_wlx(key, name_tmp, sizeof(name_tmp));
+				copy_json = json_object_get(val);
+				json_object_object_add(root, name_tmp, copy_json);
+			}
+			json_object_put(tmp_obj);
+			return 1;
 		}
 		json_object_put(tmp_obj);
-		return 1;
-	}else
-		return 0;
+	}
+	return 0;
 }
 
 static void
