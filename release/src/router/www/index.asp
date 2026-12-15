@@ -1505,6 +1505,10 @@ function edit_confirm(){
 		}
 
 		// submit list_form
+		if(typeof clearUploadIconCache == "function")
+			clearUploadIconCache();
+		if(typeof card_client_variable != "undefined" && !document.list_form.custom_clientlist.disabled)
+			card_client_variable.custom_clientlist = document.list_form.custom_clientlist.value;
 		document.list_form.submit();
 
 		// display waiting effect
@@ -2229,6 +2233,8 @@ function btUserIconEdit() {
 	document.list_form.custom_usericon_del.value = custom_usericon_del.replace(/\:/g, "");
 
 	// submit list_form
+	if(typeof clearUploadIconCache == "function")
+		clearUploadIconCache();
 	document.list_form.submit();
 	document.getElementById("loadingUserIcon").style.display = "";
 	setTimeout(function(){

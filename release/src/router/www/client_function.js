@@ -381,6 +381,7 @@ const saveCloudAsusClientIcon = (mac, name) => {
 						let nvramSet_obj = {"action_mode": "apply"};
 						nvramSet_obj["custom_usericon"] = `${mac.replace(/\:/g, "")}>${reader.result}`
 						httpApi.nvramSet(nvramSet_obj, () => {
+							clearUploadIconCache(mac);
 						}, true, false)
 					}
 				});
@@ -389,6 +390,9 @@ const saveCloudAsusClientIcon = (mac, name) => {
 		.catch(error => {
 		});
 }
+
+var _uploadIconMacListCache = null;
+var _uploadIconCache = {};
 
 var clientList = new Array(0);
 function genClientList(){
@@ -609,19 +613,40 @@ function genClientList(){
 //Initialize client list obj immediately
 genClientList();
 
+function clearUploadIconCache(mac) {
+	_uploadIconMacListCache = null;
+	if (mac) {
+		delete _uploadIconCache[String(mac).toUpperCase().replace(/\:/g, "")];
+	} else {
+		_uploadIconCache = {};
+	}
+}
+
 function getUploadIcon(clientMac) {
 	var result = "NoIcon";
-	if(isSupport("usericon")){
-		$.ajax({
-			url: '/appGet.cgi?hook=get_upload_icon()&clientmac=' + clientMac,
-			dataType: 'json',
-			async: false,
-			success: function(response){
-				var base64_image = htmlEnDeCode.htmlEncode(response.get_upload_icon);
-				result = (isImageBase64(base64_image)) ? base64_image : "NoIcon";
-			}
-		});
+	if (!clientMac || !isSupport("usericon"))
+		return result;
+	var normMac = String(clientMac).toUpperCase().replace(/\:/g, "");
+	if (_uploadIconCache.hasOwnProperty(normMac))
+		return _uploadIconCache[normMac];
+	if (normMac.length === 12 && typeof card_client_variable !== "undefined") {
+		var iconListUpper = String(getUploadIconList() || "").replace(/\.log/gi, "").toUpperCase();
+		var customListUpper = String(card_client_variable.custom_clientlist || "").toUpperCase().replace(/\:/g, "");
+		if (iconListUpper.indexOf(normMac) === -1 && customListUpper.indexOf(normMac) === -1) {
+			_uploadIconCache[normMac] = "NoIcon";
+			return "NoIcon";
+		}
 	}
+	$.ajax({
+		url: '/appGet.cgi?hook=get_upload_icon()&clientmac=' + clientMac,
+		dataType: 'json',
+		async: false,
+		success: function(response){
+			var base64_image = htmlEnDeCode.htmlEncode(response.get_upload_icon);
+			result = (isImageBase64(base64_image)) ? base64_image : "NoIcon";
+		}
+	});
+	_uploadIconCache[normMac] = result;
 	return result;
 
 	function isImageBase64(str){
@@ -671,7 +696,9 @@ function getUploadIconCount() {
 	return count
 }
 
-function getUploadIconList() {
+function getUploadIconList(forceRefresh) {
+	if(!forceRefresh && _uploadIconMacListCache != null)
+		return _uploadIconMacListCache;
 	var list = "";
 	if(isSupport("usericon")){
 		$.ajax({
@@ -679,10 +706,11 @@ function getUploadIconList() {
 			dataType: 'json',
 			async: false,
 			success: function(response){
-				list = response.get_upload_icon_count_list.upload_icon_list;
+				list = (response && response.get_upload_icon_count_list && response.get_upload_icon_count_list.upload_icon_list) || "";
 			}
 		});
 	}
+	_uploadIconMacListCache = list;
 	return list
 }
 
@@ -1817,6 +1845,7 @@ function card_confirm(event) {
 		}
 
 		// submit card_clientlist_form
+		clearUploadIconCache();
 		document.card_clientlist_form.submit();
 
 		// display waiting effect
@@ -1832,9 +1861,10 @@ function card_confirm(event) {
 						url: '/update_clients.asp',
 						dataType: 'script',
 						error: function(xhr) {
-							setTimeout("updateClientListObj();", 1000);
+							setTimeout(updateClientListObj, 1000);
 						},
 						success: function(response){
+							clearUploadIconCache();
 							genClientList();
 
 							switch(callBack) {
@@ -2020,6 +2050,7 @@ function uploadIcon_confirm() {
 	document.card_clientlist_form.custom_usericon_del.value = card_client_variable.custom_usericon_del.replace(/\:/g, "");
 
 	// submit card_clientlist_form
+	clearUploadIconCache();
 	document.card_clientlist_form.submit();
 	document.getElementById("card_upload_loadingIcon").style.display = "";
 	setTimeout(function(){
@@ -3958,6 +3989,8 @@ function showDropdownClientList(_callBackFun, _callBackFunParam, _interfaceMode,
 		return code;
 	};
 
+	var onlineHtml = "";
+	var offlineHtml = "";
 	for(var i = 0; i < clientList.length; i +=1 ) {
 		var clientObj = clientList[clientList[i]];
 		if(clientObj.amesh_isRe)
@@ -3971,10 +4004,10 @@ function showDropdownClientList(_callBackFun, _callBackFunParam, _interfaceMode,
 					continue;
 				}
 				if(clientObj.isOnline) {
-					document.getElementById("" + _containerID + "_clientlist_online").innerHTML += genClientItem("online");
+					onlineHtml += genClientItem("online");
 				}
 				else if(clientObj.from == "nmpClient") {
-					document.getElementById("" + _containerID + "_clientlist_offline").innerHTML += genClientItem("offline");
+					offlineHtml += genClientItem("offline");
 				}
 				break;
 			case "online" :
@@ -3985,7 +4018,7 @@ function showDropdownClientList(_callBackFun, _callBackFunParam, _interfaceMode,
 					continue;
 				}
 				if(clientObj.isOnline) {
-					document.getElementById("" + _containerID + "_clientlist_online").innerHTML += genClientItem("online");
+					onlineHtml += genClientItem("online");
 				}
 				break;
 			case "offline" :
@@ -3996,11 +4029,15 @@ function showDropdownClientList(_callBackFun, _callBackFunParam, _interfaceMode,
 					continue;
 				}
 				if(clientObj.from == "nmpClient") {
-					document.getElementById("" + _containerID + "_clientlist_offline").innerHTML += genClientItem("offline");
+					offlineHtml += genClientItem("offline");
 				}
 				break;
 		}		
 	}
+	if(onlineHtml !== "")
+		document.getElementById("" + _containerID + "_clientlist_online").innerHTML += onlineHtml;
+	if(offlineHtml !== "")
+		document.getElementById("" + _containerID + "_clientlist_offline").innerHTML += offlineHtml;
 	
 	if(document.getElementById("" + _containerID + "_clientlist_offline").childNodes.length == "0") {
 		if(document.getElementById("" + _containerID + "_clientlist_dropdown_expand") != null) {
