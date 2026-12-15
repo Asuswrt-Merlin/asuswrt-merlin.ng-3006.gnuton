@@ -141,14 +141,6 @@ function validForm(){
 			return testResultFail;
 	};
 
-	var valid_is_IP_format = function(str, type){
-		var cidr_exist = str.indexOf("/");
-		if(cidr_exist != -1)
-			str = str.substr(0, cidr_exist);
-		var format = new RegExp(ip_RegExp[type], "gi");
-		return format.test(str);
-	};
-
 	var valid_domainName = function(str){
 		var testResult = {
 			'isError': false,
@@ -306,8 +298,7 @@ function validForm(){
 				return false;
 		}
 		else{
-			isValid_wgc_aips.isError = true;
-			isValid_wgc_aips.errReason = "Invalid IP address!";
+			isValid_wgc_aips = { 'isError' : true, 'errReason' : "Invalid IP address!" };
 			return false;
 		}
 	});
@@ -510,7 +501,7 @@ function showConnStatus() {
 	}
 
 	if (state == 0) {
-		document.getElementById("wgcstate").innerHTML = "<spam>Stopped</span>";
+		document.getElementById("wgcstate").innerHTML = "<span>Stopped</span>";
 	} else {
 		document.getElementById("wgcstate").innerHTML =  "<span>Connected (Local: "+ localip + " - Public: " + remoteip + ") <a href='#' style='padding-left:12px;text-decoration:underline;' onclick='refreshVPNIP();'>Refresh</a></span>";
 	}
