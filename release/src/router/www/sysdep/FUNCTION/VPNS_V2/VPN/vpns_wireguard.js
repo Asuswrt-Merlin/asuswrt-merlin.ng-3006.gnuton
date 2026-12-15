@@ -753,7 +753,7 @@ function validate_format_WGS(_obj, _validField){
 		var $wgsc_name = $(_obj).find("#wgsc_name");
 		if($wgsc_name.val() == ""){
 			$wgsc_name.show_validate_hint("<#JS_fieldblank#>");
-			$valid_des.focus();
+			$wgsc_name.focus();
 			return false;
 		}
 		var isValid_wgsc_name = valid_block_chars($wgsc_name.val(), []);
