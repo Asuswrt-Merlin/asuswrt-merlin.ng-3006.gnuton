@@ -73,6 +73,18 @@ Run from `release/src-rt-5.04behnd.4916/` (the SDK tree used by the BE models):
 - The manifest job only advertises models whose default artifact exists in the
   tag's build, and updates `updates/manifest_3006.txt` idempotently.
 
+## Writing Style
+- Before writing or editing code comments, commit messages, pull request
+  descriptions, documentation, README files, changelogs, or release notes, load
+  the `anti-slop` skill and apply it to the text.
+- For short items such as comments and commit subjects, apply the skill's rules
+  and quick checks directly.
+- For longer prose, run the skill's rewrite or detect pass and its completeness
+  verifier with a fresh-context subagent.
+- The skill is installed globally at
+  `~/.config/opencode/skills/anti-slop/SKILL.md`. If it is not listed as a
+  skill, read that file directly.
+
 ## Development Constraints
 - **Proprietary Code**: Proprietary components from ASUSTeK, Broadcom, Trend Micro, and Tuxera are present. These are licensed ONLY for original ASUSTeK devices.
 - **Prebuilt Components**: Many components in `prebuilt` directories are precompiled binaries. Source code for these is not available; changes requiring modifications to these binaries cannot be implemented.
