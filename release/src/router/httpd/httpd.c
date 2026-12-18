@@ -992,7 +992,7 @@ copy_request_path_without_query(const char *request_path, char *out, size_t len)
 void do_file(char *path, FILE *stream)
 {
 	FILE *fp;
-	char buf[1024], request_path[1024], tmp_path[256];
+	char buf[8192], request_path[1024], tmp_path[256];
 	char *_path;
 	int nr;
 	int read_count = 0;
