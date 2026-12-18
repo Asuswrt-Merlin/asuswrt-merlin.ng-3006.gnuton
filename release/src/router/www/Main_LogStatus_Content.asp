@@ -23,6 +23,17 @@
 AUTOLOGOUT_MAX_MINUTE = 0;
 var clockinterval;
 var bootinterval;
+var logTimer = null;
+var lastLogResponse = null;
+
+function cleanupTimers(){
+	clearInterval(clockinterval);
+	clearInterval(bootinterval);
+	clearTimeout(logTimer);
+	logTimer = null;
+}
+
+window.addEventListener("pagehide", cleanupTimers);
 
 var current_page = window.location.pathname.split("/").pop();
 var faq_index_tmp = get_faq_index(FAQ_List, current_page, 1);
@@ -117,7 +128,8 @@ function initial(){
 	}
 	showDST();
 	document.getElementById('textarea').scrollTop = 9999999;//make Scroll_y bottom
-	setTimeout(get_log_data, 100);
+	clearTimeout(logTimer);
+	logTimer = setTimeout(get_log_data, 100);
 }
 
 function applySettings(){
@@ -169,14 +181,16 @@ var filter = [
 
 $.getJSON("/ajax/logFilter.json", function(data){
 	filter = filter.concat(data.filter);
+	lastLogResponse = null;
 })
 
 var height = 0;
 function get_log_data(){
 	var h = 0;
 
-	if (!document.getElementById("auto_refresh").checked) {
-		setTimeout(get_log_data, 3000)
+	clearTimeout(logTimer);
+	if (document.hidden || !document.getElementById("auto_refresh").checked) {
+		logTimer = setTimeout(get_log_data, 3000);
 		return;
 	}
 
@@ -184,30 +198,34 @@ function get_log_data(){
 		url: '/appGet.cgi?hook=nvram_dump(\"syslog.log\",\"syslog.sh\")',
 		dataType: 'text',
 		error: function(xhr){
-			setTimeout(get_log_data, 1000);
+			logTimer = setTimeout(get_log_data, 3000);
 		},
 		success: function(response){
-			var logString = htmlEnDeCode.htmlEncode(response.toString().slice(26,-4));
-			h = $("#textarea").scrollTop();
-			var _log = '';
-			if(!(height > 0 && h < height)){
-				var _string = logString.split('\n');
-				for(var i=0;i<_string.length;i++){
-					var found = filter.find(function(e){
-						return (_string[i].indexOf(e) != -1)
-					});
+			if(response !== lastLogResponse){
+				var logString = htmlEnDeCode.htmlEncode(response.toString().slice(26,-4));
+				var ta = document.getElementById("textarea");
+				h = ta.scrollTop;
+				if(!(height > 0 && h < height)){
+					var _string = logString.split('\n');
+					var out = [];
+					for(var i=0;i<_string.length;i++){
+						var found = filter.find(function(e){
+							return (_string[i].indexOf(e) != -1)
+						});
 
-					if(!found){
-						_log += _string[i] + '\n';
+						if(!found){
+							out.push(_string[i]);
+						}
 					}
-				}
 
-				document.getElementById("textarea").innerHTML = _log;
-				$("#textarea").animate({ scrollTop: 9999999 }, "slow");
-				setTimeout('height = $("#textarea").scrollTop();', 500);
+					lastLogResponse = response;
+					ta.innerHTML = out.join('\n') + (out.length ? '\n' : '');
+					ta.scrollTop = ta.scrollHeight;
+					height = ta.scrollTop;
+				}
 			}
 
-			setTimeout(get_log_data, 3000);
+			logTimer = setTimeout(get_log_data, 3000);
 		}
    });
 }
