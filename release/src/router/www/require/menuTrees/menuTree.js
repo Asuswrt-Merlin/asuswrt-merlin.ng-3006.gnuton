@@ -568,7 +568,8 @@ define(function(){
 								}		
 							}
 
-							menuTree.list[i].tab.splice(index, 1);
+							if (index !== -1)
+								menuTree.list[i].tab.splice(index, 1);
 						}
 					}
 				}
