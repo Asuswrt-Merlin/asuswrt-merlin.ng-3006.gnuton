@@ -8125,7 +8125,10 @@ void refresh_ntpc(void)
 	setup_timezone();
 
 #ifdef RTCONFIG_NTPD
-	/* TODO: refresh ntpd with signal */
+	if (getpid() != 1) {
+		notify_rc_after_wait("restart_ntpd");
+		return;
+	}
 	stop_ntpd();
 	start_ntpd();
 #else
