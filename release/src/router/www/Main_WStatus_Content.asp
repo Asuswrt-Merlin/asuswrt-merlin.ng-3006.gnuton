@@ -357,7 +357,7 @@ function get_wlclient_list() {
 		url: '/ajax_wificlients.asp',
 		dataType: 'script', 
 		error: function(xhr){
-				get_wlclient_list();
+				setTimeout(get_wlclient_list, 3000);
 				},
 		success: function(response){
 			redraw();

@@ -363,7 +363,7 @@ function get_real_ip(){
 		url: 'get_real_ip.asp',
 		dataType: 'script',
 		error: function(xhr){
-			get_real_ip();
+			setTimeout(get_real_ip, 3000);
 		},
 		success: function(response){
 			external_ip_retry_cnt--;
@@ -700,7 +700,7 @@ function checkDDNSReturnCode(){
     	url: '/ajax_ddnscode.asp',
     	dataType: 'script', 
     	error: function(xhr){
-      		checkDDNSReturnCode();
+		setTimeout(checkDDNSReturnCode, 3000);
     	},
     	success: function(response){
             if(ddns_return_code == 'ddns_query')
@@ -716,7 +716,7 @@ function checkDDNSReturnCode_noRefresh(){
 		url: '/ajax_ddnscode.asp',
 		dataType: 'script',
 		error: function(xhr){
-			checkDDNSReturnCode_noRefresh();
+			setTimeout(checkDDNSReturnCode_noRefresh, 3000);
 		},
 		success: function(response){
 			var ddnsHint = getDDNSState(ddns_return_code, ddns_hostname_x_t, ddns_old_name);
