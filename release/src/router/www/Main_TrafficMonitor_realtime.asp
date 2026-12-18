@@ -34,6 +34,20 @@ var speed_data = {};
 var last_speed_data = {};
 var chartObj = {};
 var refresh_toggle = 1;
+var trafficTimer = null;
+
+function destroyTrafficCharts(){
+	clearTimeout(trafficTimer);
+	trafficTimer = null;
+	for (var k in chartObj) {
+		if (chartObj[k] && chartObj[k].obj) {
+			chartObj[k].obj.destroy();
+			chartObj[k].obj = undefined;
+		}
+	}
+}
+
+window.addEventListener("pagehide", destroyTrafficCharts);
 
 const updateFrequency = 1000;
 const maxSamples = 60;
@@ -125,12 +139,21 @@ function init_data_object(){
 
 
 function update_traffic() {
+	clearTimeout(trafficTimer);
+	if (document.hidden) {
+		for (var k in last_speed_data) {
+			last_speed_data[k].rx = 0;
+			last_speed_data[k].tx = 0;
+		}
+		trafficTimer = setTimeout(update_traffic, 3000);
+		return;
+	}
 	$.ajax({
 		url: '/update.cgi',
 		dataType: 'script',
 		data: {'output': 'netdev'},
 		error: function(xhr) {
-				setTimeout("update_traffic();", 1000);
+			trafficTimer = setTimeout(update_traffic, 1000);
 		},
 		success: function(response){
 			 if (Object.keys(speed_data).length === 0) {
@@ -189,7 +212,7 @@ function update_traffic() {
 					document.getElementById(ifname + "_TX_max").innerHTML = rescale_data_rate(speed_data[ifname].max_tx, (showBitrate ? 2 : 1));
 				}
 			}
-			setTimeout("update_traffic();", updateFrequency);
+			trafficTimer = setTimeout(update_traffic, updateFrequency);
 		}
 	});
 }
@@ -200,7 +223,7 @@ function drawGraph(ifname){
 	var displayed_data_tx = speed_data[ifname].tx;
 
 	if (chartObj[ifname].obj != undefined) {
-		chartObj[ifname].obj.update();
+		chartObj[ifname].obj.update('none');
 		return;
 	}
 
