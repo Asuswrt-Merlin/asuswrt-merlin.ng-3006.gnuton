@@ -658,6 +658,7 @@ typedef struct {
     int queue;
 } rdpa_cpu_int_arg_t;
 
+#if !defined(CONFIG_BCM96764)
 #define CC_CROSSBOW_SWBCACPE_60718
 
 #if defined(CONFIG_BCM_DHD_CROSSBOW) && defined(CC_CROSSBOW_SWBCACPE_60718)
@@ -670,6 +671,7 @@ static inline int rdpa_cpu_rxq_empty(uint32_t radio_idx, int queue)
 
     return hook(&arg);
 }
+#endif
 #endif
 
 static inline void rdpa_cpu_int_enable(uint32_t radio_idx, int queue)
