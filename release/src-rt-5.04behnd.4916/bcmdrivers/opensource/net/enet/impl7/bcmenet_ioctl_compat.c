@@ -1973,7 +1973,11 @@ cd_end:
                 [PHY_TYPE_158CLASS_SERDES] = "PHY_TYPE_158CLASS_SERDES",
             };
 
+#if defined(CONFIG_BCM96764)
+            if (ethctl->flags & ETHCTL_FLAG_ACCESS_I2C_PHY)
+#else
             if (ethctl->flags & (ETHCTL_FLAG_ACCESS_I2C_PHY | ETHCTL_FLAG_ACCESS_I2C_PHY_EEPROM))
+#endif
                 phy_type = PHY_TYPE_I2C_PHY;
             else if (ethctl->flags & (ETHCTL_FLAG_ACCESS_10GSERDES|ETHCTL_FLAG_ACCESS_10GPCS))
                 phy_type = PHY_TYPE_158CLASS_SERDES;
@@ -2043,6 +2047,7 @@ cd_end:
                         ethctl->long_tmr_ms, ethctl->long_tmr_weight, ethctl->val);
                 }
             } 
+#if !defined(CONFIG_BCM96764)
             else if (ethctl->flags & ETHCTL_FLAG_ACCESS_I2C_PHY_EEPROM)
             {
                 void *buf;
@@ -2055,6 +2060,7 @@ cd_end:
                     copy_to_user(ethctl->buf, buf, ethctl->buf_size);
                 kfree(buf);
             }
+#endif
             else
             {
                 uint16_t val = ethctl->val;
