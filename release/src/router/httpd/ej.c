@@ -44,16 +44,19 @@ static void call(char *func, FILE *stream);
 static char *
 unqstrstr(const char *haystack, const char *needle)
 {
-	char *cur;
-	int q;
+	const char *cur, *end;
+	size_t needle_len;
+	int q = 0;
 
-	for (cur = (char*) haystack, q = 0;
-	     cur < (haystack + strlen(haystack)) && !(!q && !strncmp(needle, cur, strlen(needle)));
+	end = haystack + strlen(haystack);
+	needle_len = strlen(needle);
+	for (cur = haystack;
+	     cur < end && !(!q && !strncmp(needle, cur, needle_len));
 	     cur++) {
 		if (*cur == '"')
 			q ? q-- : q++;
 	}
-	return (cur < (haystack + strlen(haystack))) ? cur : NULL;
+	return (cur < end) ? (char *)cur : NULL;
 }
 
 static char *
@@ -175,20 +178,24 @@ static char *replace_tag_string(char *desc, char *pattern, int pattern_len){
 
 		while((p_PID_STR = strstr(pSrc, target_string)))
 		{
-			if((p_PID_STR - pSrc) > 0){
-				memcpy(pDest, pSrc, p_PID_STR - pSrc);
-				pDest[p_PID_STR - pSrc] = '\0';
-			}
-			pDest += (p_PID_STR - pSrc);
+			size_t seg = p_PID_STR - pSrc;
+			size_t used = pDest - pattern_tmp;
+
+			if(used + seg + get_pid_len >= sizeof(pattern_tmp))
+				break;
+
+			if(seg > 0)
+				memcpy(pDest, pSrc, seg);
+			pDest += seg;
 			pSrc   =  p_PID_STR + pid_len;
 
 			memcpy(pDest, replace_string, get_pid_len);
-			pDest[get_pid_len] = '\0';
 			pDest += get_pid_len;
+			*pDest = '\0';
 		}
 		if(pDest != pattern_tmp)
 		{
-			strlcpy(pDest, pSrc, sizeof(pattern_tmp));
+			strlcpy(pDest, pSrc, sizeof(pattern_tmp) - (pDest - pattern_tmp));
 			strlcpy(pattern, pattern_tmp, pattern_len);
 			desc = pattern;
 		}
@@ -237,7 +244,7 @@ extern int is_firsttime(void);
 void
 do_ej(char *path, FILE *stream)
 {
-#define PATTERN_LENGTH	1024
+#define PATTERN_LENGTH	4096
 #define FRAG_SIZE	128
 #define RESERVE_SIZE	4
 	int frag_size = FRAG_SIZE;
