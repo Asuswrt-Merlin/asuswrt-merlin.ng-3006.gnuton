@@ -349,9 +349,15 @@ export class ClientList {
             stats.wireless_band['6g2']
         ];
 
+        const customClientListUpper = isSupport("usericon")
+            ? decodeURIComponent(httpApi.nvramCharToAscii(["custom_clientlist"]).custom_clientlist || "").toUpperCase().replace(/\:/g, "")
+            : "";
         const iconLoadPromises = onlineClients.map(async client => {
             await client.saveCloudAsusClientIcon();
-            await client.getUploadIcon();
+            const macClean = typeof client.mac === "string" ? client.mac.toUpperCase().replace(/\:/g, "") : "";
+            if (client.isUserUploadImg || (macClean && customClientListUpper.indexOf(macClean) !== -1)) {
+                await client.getUploadIcon();
+            }
         });
         await Promise.all(iconLoadPromises);
         this.fetchDone = true;
@@ -383,8 +389,17 @@ export class ClientList {
     }
 
     startTrafficFetch() {
-        setInterval(() => {
-            this.fetchTraffic();
+        if (this.trafficInterval) {
+            clearInterval(this.trafficInterval);
+        }
+        this.trafficInterval = setInterval(async () => {
+            if (document.hidden || this._trafficFetching) return;
+            this._trafficFetching = true;
+            try {
+                await this.fetchTraffic();
+            } finally {
+                this._trafficFetching = false;
+            }
         }, 2000);
     }
 
@@ -438,7 +453,7 @@ export class ClientList {
     }
 
     async fetchTraffic() {
-        fetch(`/appGet.cgi?hook=bwdpi_status("traffic","","realtime","")`)
+        return fetch(`/appGet.cgi?hook=bwdpi_status("traffic","","realtime","")`)
             .then(response => response.json())
             .then(data => {
                 const traffic = data['bwdpi_status-traffic'];
@@ -1395,9 +1410,14 @@ export class ClientListTable {
             }
         });
 
-        setInterval(() => {
-            this.dataTable.rows().invalidate().draw();
-        }, 2000);
+        if (this.drawInterval) {
+            clearInterval(this.drawInterval);
+        }
+        this.drawInterval = setInterval(() => {
+            if (!document.hidden && this.dataTable) {
+                this.dataTable.rows().invalidate().draw('page');
+            }
+        }, 3000);
     }
 
     isSwMode = (mode) => {
@@ -2391,6 +2411,11 @@ export class ClientInfoView {
             }
 
             const observer = new MutationObserver(() => {
+                if (!myChart) return;
+                if (!myChart.canvas || !myChart.canvas.isConnected) {
+                    observer.disconnect();
+                    return;
+                }
                 reloadChartColor();
                 myChart.update();
             });
@@ -2494,6 +2519,11 @@ export class ClientInfoView {
             reloadChartColor(data, config);
 
             setTimeout(() => {
+                if (!traffic_chart.isConnected) return;
+                if (typeof Chart !== 'undefined' && Chart.getChart) {
+                    const existing = Chart.getChart(traffic_chart);
+                    if (existing) existing.destroy();
+                }
                 myChart = new Chart(ctx, config);
             }, 1000)
         }
@@ -2543,6 +2573,11 @@ export class ClientInfoView {
                 }
 
                 const observer = new MutationObserver(() => {
+                    if (!myChart) return;
+                    if (!myChart.canvas || !myChart.canvas.isConnected) {
+                        observer.disconnect();
+                        return;
+                    }
                     reloadChartColor();
                     myChart.update();
                 });
@@ -2640,6 +2675,11 @@ export class ClientInfoView {
                 reloadChartColor(data, config);
 
                 setTimeout(() => {
+                    if (!rssi_chart.isConnected) return;
+                    if (typeof Chart !== 'undefined' && Chart.getChart) {
+                        const existing = Chart.getChart(rssi_chart);
+                        if (existing) existing.destroy();
+                    }
                     myChart = new Chart(ctx, config);
                 }, 1000)
             }
@@ -2704,6 +2744,11 @@ export class ClientInfoView {
                 }
 
                 const observer = new MutationObserver(() => {
+                    if (!myChart) return;
+                    if (!myChart.canvas || !myChart.canvas.isConnected) {
+                        observer.disconnect();
+                        return;
+                    }
                     reloadChartColor();
                     myChart.update();
                 });
@@ -2794,7 +2839,9 @@ export class ClientInfoView {
                 reloadChartColor(data, config);
 
                 setTimeout(async () => {
+                    if (!system_chart.isConnected) return;
                     await this.fetchClientDB(client.mac);
+                    if (!system_chart.isConnected) return;
                     if (client.system_data?.length > 0) {
                         client.system_data.forEach((item, index) => {
                             const date = item.timestamp;
@@ -2808,6 +2855,10 @@ export class ClientInfoView {
                             data.datasets[0].data.push({x: formattedDate, y: parseFloat(item.cpu_usage)});
                             data.datasets[1].data.push({x: formattedDate, y: parseFloat(item.mem_usage)});
                         });
+                    }
+                    if (typeof Chart !== 'undefined' && Chart.getChart) {
+                        const existing = Chart.getChart(system_chart);
+                        if (existing) existing.destroy();
                     }
                     myChart = new Chart(ctx, config);
                 }, 1000)
@@ -3437,6 +3488,12 @@ export class RightPanel {
     }
 
     resetContent() {
+        this.element.shadowRoot.querySelectorAll('canvas').forEach(canvas => {
+            if (typeof Chart !== 'undefined' && Chart.getChart) {
+                const existing = Chart.getChart(canvas);
+                if (existing) existing.destroy();
+            }
+        });
         this.element.shadowRoot.querySelector('div')?.remove();
     }
 
