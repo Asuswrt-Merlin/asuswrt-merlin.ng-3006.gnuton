@@ -1420,7 +1420,7 @@ static int _wait_time_sync(int max)
 {
 	while (!nvram_match("ntp_ready", "1") && max--)
 		sleep(1);
-	if (max <= 0)
+	if (!nvram_match("ntp_ready", "1"))
 	{
 		logmessage_normal("WireGuard", "Unable to start clients as NTP not synced yet, retrying later");
 		return -1;
