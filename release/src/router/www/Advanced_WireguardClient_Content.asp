@@ -388,47 +388,18 @@ function Importwg(){
 		"wgc_upload_unit": wgc_unit,
 		"file": $('#wgfile').prop('files')[0]
 	};
-	httpApi.uploadWGCFile(postData);
-
-	var count = 0;
-	var timer = 10;
-	var interval_check = setInterval(function(inputObj){
-		var status_text = wgcFileChecker("init");
-		if(status_text != ""){
-			clearInterval(interval_check);
-			document.getElementById('importWgFile').style.display = "";
-			document.getElementById('loadingicon').style.display = "none";
-
-			if(httpApi.nvramGet(["wgc_upload_state"])["wgc_upload_state"] == "0"){
-				document.getElementById("importWgFile").innerHTML = status_text;
-				setTimeout("location.href='Advanced_WireguardClient_Content.asp';", 3000);
-			}
+	httpApi.uploadWGCFile(postData, function(result){
+		var message = "<#Setting_upload_hint#>";
+		switch(result){
+			case "0":
+				message = "<#Main_alert_proceeding_desc3#>";
+				setTimeout(function(){ location.reload(); }, 3000);
+				break;
 		}
-		else if(count >= timer){
-			clearInterval(interval_check);
-			document.getElementById('loadingicon').style.display = "none";
-			document.getElementById("importWgFile").innerHTML = "<#SET_fail_desc#>";
-		}
-		count++;
-	},1000, $(this));
-}
-
-function wgcFileChecker(_init){
-	var result = "";
-	var wgc_upload_state = _init;
-	var wgc_upload_state_current = httpApi.nvramGet(["wgc_upload_state"],true)["wgc_upload_state"];
-	if(wgc_upload_state_current != "")
-		wgc_upload_state = wgc_upload_state_current;
-
-	if(wgc_upload_state != "init"){
-		if(wgc_upload_state == "err"){
-			result = "<#Setting_upload_hint#>";
-		}
-		else if(wgc_upload_state == "0"){
-			result = "<#Main_alert_proceeding_desc3#>";
-		}
-	}
-	return result;
+		document.getElementById("loadingicon").style.display = "none";
+		document.getElementById("importWgFile").style.display = "";
+		document.getElementById("importWgFile").innerHTML = message;
+	});
 }
 
 function show_director_rules(){

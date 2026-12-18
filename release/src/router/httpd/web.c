@@ -27658,12 +27658,13 @@ err:
 static void
 do_upload_wgc_config_cgi(char *url, FILE *stream)
 {
-	int ret;
+	int ret, result = -1;
 	char *wgc_upload_unit = nvram_safe_get("wgc_upload_unit");
 	int unit;
 
 	if(*wgc_upload_unit == '\0') {
 		unlink(WGC_CONFIG_FILE);
+		websWrite(stream, "-1");
 		return;
 	}
 
@@ -27677,15 +27678,15 @@ do_upload_wgc_config_cgi(char *url, FILE *stream)
 	ret = fcntl(fileno(stream), F_GETOWN, 0);
 
 	if (ret == 0)
-	{
-		ret = read_wgc_config_file(WGC_CONFIG_FILE, unit);
-		if (ret < 0)
-			nvram_set("wgc_upload_state", "err");
-		else
-			nvram_set_int("wgc_upload_state", ret);
+		result = read_wgc_config_file(WGC_CONFIG_FILE, unit);
+	if (result < 0)
+		nvram_set("wgc_upload_state", "err");
+	else
+		nvram_set_int("wgc_upload_state", result);
+	if (result == 0)
 		httpd_nvram_commit();
-	}
 	unlink(WGC_CONFIG_FILE);
+	websWrite(stream, "%d", result);
 }
 #endif
 
