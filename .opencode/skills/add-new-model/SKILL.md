@@ -1,14 +1,14 @@
 ---
 name: Add a New Router Model
-description: Enable a new ASUS router model in AsusWrt-Merlin.ng, including target.mak, CI, copy-prebuilt support, model-specific prebuilts, and build verification.
+description: Enable a new ASUS router model in AsusWrt-Merlin.ng, including target.mak, SDK tree files, WWW assets, CI, copy-prebuilt support, model-specific prebuilts, and build verification.
 ---
 
 # Add a New Router Model
 
 Use this skill when asked to enable a new router model (for example
 `RT-BE58U`) from an extracted ASUS GPL tree. It covers the full workflow:
-target configuration, CI, prebuilt copying, model-specific U-Boot objects,
-ignored binaries, committing, and CI iteration.
+target configuration, SDK tree files, WWW assets, CI, prebuilt copying,
+model-specific U-Boot objects, ignored binaries, committing, and CI iteration.
 
 For the prebuilt-copy workflow itself, also read
 `.opencode/skills/merge-gpl-prebuilts/SKILL.md`.
@@ -73,7 +73,59 @@ If it already exists and matches the GPL, keep it. If missing, copy it from
 the GPL. Also check `release/src-rt/Makefile` for model-specific branches
 (DTS selection, image naming, special LED/switch handling, etc.).
 
-## 3. Add the model to CI
+## 3. Update the SDK tree
+
+Copy and track the model's SDK source and prebuilt files. The build copies
+`router-sysdep.<model>` into `router-sysdep` and selects bootloader objects
+from the model directory.
+
+Confirm these paths exist after the import:
+
+```text
+release/src-rt-<sdk>/router-sysdep.<model-lowercase>/
+release/src-rt-<sdk>/bootloaders/obj.<model-lowercase>/
+release/src-rt-<sdk>/targets/<PROFILE>/<PROFILE>.<BUILD_NAME>
+```
+
+- Copy the full GPL `router-sysdep/` tree with the same excludes as
+  `tools/copy-prebuilt` (for example `stress/Makefile`, `wlc_types.h`, and
+  `*.orig`). Do not limit the copy to `*/prebuilt/`.
+- Copy model-specific bootloader objects, `hostTools/prebuilt/<MODEL>/`,
+  kernel and driver prebuilts, and `bcmdrivers` or dongle `sysdeps/<MODEL>`
+  files.
+- Copy model-specific DTS files under `release/src-rt-<sdk>/kernel/dts/` and
+  bootloader configs under `release/src-rt-<sdk>/bootloaders/build/configs/`
+  when the GPL provides them.
+- Add the model to every relevant branch and preflight `mkdir -p` list in
+  `tools/copy-prebuilt` before running it.
+- Check `release/src-rt-<sdk>/Makefile` and `release/src-rt/Makefile` for model
+  branches that set DTS selection, image naming, or LED and switch handling.
+- Run the ignored-file check in section 8 and force-add every binary the build
+  expects.
+
+## 4. Update the WWW tree
+
+The 3006 `tools/copy-prebuilt` script does not copy the model-specific WWW
+tree. Copy it from the GPL and update the shared lists by hand:
+
+```bash
+rsync -a "$GPL/release/src/router/www/sysdep/<MODEL>/" \
+  release/src/router/www/sysdep/<MODEL>/
+```
+
+- Add `<MODEL>` to the relevant model lists and filters in
+  `release/src/router/www/Makefile`, including USB, traffic analyzer, UI, and
+  language filters that apply.
+- Copy other model-specific router assets from the GPL, including
+  `release/src/router/rom/apps_scripts/runin/<MODEL>/` and `lltd.arm/` icons.
+- Check `based_modelid` conditions in `.asp` and `.js` files when the model
+  needs different UI behavior. Take only the model-specific changes from the
+  GPL.
+- Confirm the copied images, scripts, and assets are tracked. Check
+  `git status --porcelain=v1 | grep -i '<MODEL>'` and the ignored-file command
+  in section 8.
+
+## 5. Add the model to CI
 
 Edit the `prepare-job` matrix `entries` array in
 `.github/workflows/github-actions.yml`. Use the lowercase model name because
@@ -91,7 +143,7 @@ input (for example `rt-be82m`) instead of commenting matrix rows out. Leaving
 the input empty builds the full matrix. This repository only builds `3006.*`
 tags; the build job rejects any other tag before compiling.
 
-## 4. Add copy-prebuilt support
+## 6. Add copy-prebuilt support
 
 Edit `tools/copy-prebuilt` (the maintained script; `copy-prebuilt-be` is an
 older impl101-era script and normally should not be used for current GPLs).
@@ -126,7 +178,7 @@ Add the model in all relevant places:
 10. **vlanctl fallback**: some GPLs omit `vlanctl`/`vlanctl_lib` prebuilts;
     reuse the BE4916 reference model (`router-sysdep.rt-be92u`).
 
-## 5. Run the copy script
+## 7. Run the copy script
 
 Run from the GPL root, with `REPO` pointing at the repo:
 
@@ -154,7 +206,7 @@ git status --porcelain=v1 | grep '^??'
 git ls-files --others --ignored --exclude-standard | grep -i '<MODEL>'
 ```
 
-## 6. Commit ignored prebuilts
+## 8. Commit ignored prebuilts
 
 `.gitignore` files exclude `*.so` and some binaries. New model prebuilts are
 often silently left untracked. Force-add them:
@@ -170,7 +222,7 @@ xargs -r git add -f < /tmp/<model>-ignored.txt
 Check for missing `protect_srv`, `libbcm`, `httpd`, `rc`, `shared`,
 `lighttpd`, `networkmap`, `nt_center`, `rc`, `wlc_nt`, etc.
 
-## 7. Handle architecture-specific U-Boot and kernel prebuilts
+## 9. Handle architecture-specific U-Boot and kernel prebuilts
 
 U-Boot and kernel prebuilts are architecture- and model-specific. Never
 overwrite the shared tree with one model's objects; store a complete per-model
@@ -210,7 +262,7 @@ architecture. For RT-BE82U this includes:
 
 Copy those from the exact model GPL.
 
-## 8. Commit and push
+## 10. Commit and push
 
 Keep commits focused, for example:
 
@@ -226,7 +278,7 @@ Push the model branch and let CI build it. Before merging the model branch,
 re-enable any CI rows that were temporarily commented out and run the full
 matrix once.
 
-## 9. CI iteration
+## 11. CI iteration
 
 Use `gh` with an explicit repository (the repo has both `origin` and an
 `upstream` remote; without `-R` it may query RMerl or the 3004 repo):
@@ -273,6 +325,8 @@ is followed by a fatal error.
 
 - [ ] `target.mak` block matches the GPL
 - [ ] target profile file exists
+- [ ] `router-sysdep.<model>`, `bootloaders/obj.<model>`, and model-specific SDK files are present and tracked
+- [ ] model-specific WWW files are copied and `release/src/router/www/Makefile` lists the model
 - [ ] CI matrix has the model
 - [ ] `copy-prebuilt` handles the model and its SDK
 - [ ] complete model-specific U-Boot prebuilts exist in `u-boot-2019.07/prebuilt/<MODEL>`
