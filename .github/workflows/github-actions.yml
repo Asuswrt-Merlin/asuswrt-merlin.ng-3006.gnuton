@@ -430,6 +430,7 @@ jobs:
             for entry in \
               "gt-be98:GT-BE98" \
               "rt-be58u:RT-BE58U" \
+              "rt-be58u_v2:RT-BE58U_V2" \
               "rt-be82u:RT-BE82U" \
               "rt-be82m:RT-BE82M"
             do
