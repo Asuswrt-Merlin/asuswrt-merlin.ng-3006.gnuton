@@ -473,7 +473,7 @@ function get_data() {
 		url: '/ajax_gettcdata.asp',
 		dataType: 'script',
 		error: function(xhr){
-			get_data();
+			setTimeout(get_data, 3000);
 		},
 		success: function(response){
 			if (qos_type == 0 || qos_type == 1 || qos_type == 3) redraw();

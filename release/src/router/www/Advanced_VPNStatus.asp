@@ -72,7 +72,7 @@ function refresh_vpn_data(){
 		url: 'ajax_vpn_status.asp',
 		dataType: 'script',
 		error: function(xhr){
-			refresh_vpn_data();
+			setTimeout(refresh_vpn_data, 3000);
 		},
 		success: function(response){
 			document.getElementById("pageloading").style.display = "none";

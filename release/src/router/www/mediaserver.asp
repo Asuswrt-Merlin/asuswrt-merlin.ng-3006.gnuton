@@ -199,7 +199,7 @@ function check_dms_status(){
     	dataType: 'script', 
 
     	error: function(xhr){
-      		check_dms_status();
+		setTimeout(check_dms_status, 3000);
     	},
     	success: function(response){
 					if(dms_status[0] != "")

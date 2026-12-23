@@ -342,7 +342,7 @@ function get_real_ip(){
 		url: 'get_real_ip.asp',
 		dataType: 'script',
 		error: function(xhr){
-			get_real_ip();
+			setTimeout(get_real_ip, 3000);
 		},
 		success: function(response){
 			external_ip_retry_cnt--;
