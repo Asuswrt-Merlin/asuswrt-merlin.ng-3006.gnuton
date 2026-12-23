@@ -149,6 +149,29 @@ var wifi52data = [];
 var wifi6data = [];
 var wifi62data = [];
 var tempchartOffset = 0;
+var tempTimer = null;
+var sysinfoTimer = null;
+
+function destroySysinfoCharts(){
+	clearTimeout(tempTimer);
+	clearTimeout(sysinfoTimer);
+	tempTimer = null;
+	sysinfoTimer = null;
+	if (memchartPie != undefined) {
+		memchartPie.destroy();
+		memchartPie = undefined;
+	}
+	if (swapchartPie != undefined) {
+		swapchartPie.destroy();
+		swapchartPie = undefined;
+	}
+	if (cputempGraph != undefined) {
+		cputempGraph.destroy();
+		cputempGraph = undefined;
+	}
+}
+
+window.addEventListener("pagehide", destroySysinfoCharts);
 
 function draw_mem_charts(){
 /* Memory */
@@ -157,7 +180,7 @@ function draw_mem_charts(){
 
 	if (memchartPie != undefined) {
 		memchartPie.data.datasets[0].data = memdata;
-		memchartPie.update();
+		memchartPie.update('none');
 	} else {
 		memchartPie = new Chart(memchart, {
 			type: 'doughnut',
@@ -205,7 +228,7 @@ function draw_mem_charts(){
 			swapchartPie = undefined;
 		} else {
 			swapchartPie.data.datasets[0].data = swapdata;
-			swapchartPie.update();
+			swapchartPie.update('none');
 		}
 	} else if (mem_stats_arr[5] > 0) {
 		swapchartPie = new Chart(swapchart, {
@@ -299,7 +322,7 @@ function draw_temps_charts(){
 		wifi62data.shift();
 
         if (cputempGraph != undefined) {
-                cputempGraph.update();
+                cputempGraph.update('none');
                 return;
         }
 	var cpuchart = document.getElementById("tempchartId").getContext("2d");
@@ -496,11 +519,16 @@ function initial(){
 }
 
 function update_temperatures(){
+	clearTimeout(tempTimer);
+	if (document.hidden) {
+		tempTimer = setTimeout(update_temperatures, 3000);
+		return;
+	}
 	$.ajax({
 		url: '/ajax_coretmp.asp',
 		dataType: 'script',
 		error: function(xhr){
-			update_temperatures();
+			tempTimer = setTimeout(update_temperatures, 3000);
 		},
 		success: function(response){
 			if (based_modelid === 'GT-AXE16000' || based_modelid === 'GT-BE98') {
@@ -552,7 +580,7 @@ function update_temperatures(){
 			}
 			document.getElementById("temp_td").innerHTML = code;
 			draw_temps_charts();
-			setTimeout("update_temperatures();", 3000);
+			tempTimer = setTimeout(update_temperatures, 3000);
 		}
 	});
 }
@@ -672,16 +700,21 @@ function show_memcpu(){
 }
 
 function update_sysinfo(e){
+	clearTimeout(sysinfoTimer);
+	if (document.hidden) {
+		sysinfoTimer = setTimeout(update_sysinfo, 3000);
+		return;
+	}
 	$.ajax({
 		url: '/ajax_sysinfo.asp',
 		dataType: 'script',
 		error: function(xhr) {
-			setTimeout("update_sysinfo();", 1000);
+			sysinfoTimer = setTimeout(update_sysinfo, 3000);
 		},
 		success: function(response){
 			show_memcpu();
 			show_connstate();
-			setTimeout("update_sysinfo();", 3000);
+			sysinfoTimer = setTimeout(update_sysinfo, 3000);
 		}
 	});
 }
