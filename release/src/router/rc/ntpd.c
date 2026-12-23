@@ -45,6 +45,14 @@ int start_ntpd(void)
 		return 0;
 	}
 
+	if (pids("ntp"))
+		killall_tk("ntp");
+	if (pids("ntpd"))
+		killall_tk("ntpd");
+
+	if (!f_exists("/usr/sbin/ntp") && f_exists("/usr/sbin/ntpd"))
+		ntpd_argv[0] = "/usr/sbin/ntpd";
+
 	if (!nvram_match("ntp_server0", ""))
 		ntpd_argv[index - 1] = nvram_safe_get("ntp_server0");
 
@@ -82,21 +90,33 @@ void stop_ntpd(void)
 		killall_tk("ntp");
 		logmessage("ntpd", "Stopped ntpd");
 	}
+	if (pids("ntpd")) {
+		killall_tk("ntpd");
+		logmessage("ntpd", "Stopped ntpd");
+	}
 }
 
 int ntpd_synced_main(int argc, char *argv[])
 {
 	time_t now=0;
+	int lock;
 #if 0
 	if (argc == 2 && !strcmp(argv[1], "unsync"))
 		logmessage("ntpd", "Unable to reach ntp server so far, keep trying");
 #endif
 
-	if (!nvram_match("ntp_ready", "1") && (argc == 2 && !strcmp(argv[1], "step"))) {
+	if (argc != 2 || (strcmp(argv[1], "step") && strcmp(argv[1], "stratum")))
+		return 0;
+
+	lock = file_lock("ntpd_synced");
+	if (!nvram_match("ntp_ready", "1")) {
 		nvram_set("ntp_ready", "1");
 		logmessage("ntpd", "Initial clock set");
 /* Code from ntpclient */
 		now = time( (time_t*) 0 );
+		bf_time = (time_t)nvram_get_int("ntp_bf_time");
+		if (bf_time <= 0)
+			bf_time = now;
 		nvram_set_int("ntp_diff_ts", now-bf_time);
 		update_ntp_ts(bf_time, now-bf_time);
 #ifdef RTCONFIG_CFGSYNC
@@ -118,14 +138,14 @@ int ntpd_synced_main(int argc, char *argv[])
 
 #ifdef RTCONFIG_DNSPRIVACY
 		if (nvram_get_int("dnspriv_enable"))
-			notify_rc("restart_stubby");
+			notify_rc_after_wait("restart_stubby");
 #endif
 #ifdef RTCONFIG_DNSSEC
 		if (nvram_get_int("dnssec_enable"))
 			kill_pidfile_s("/var/run/dnsmasq.pid", SIGINT);
 #endif
 #ifdef RTCONFIG_DISK_MONITOR
-		notify_rc("restart_diskmon");
+		notify_rc_after_wait("restart_diskmon");
 #endif
 #ifdef RTCONFIG_UUPLUGIN
 		exec_uu();
@@ -143,6 +163,7 @@ int ntpd_synced_main(int argc, char *argv[])
 #endif
 
 	}
+	file_unlock(lock);
 
 	return 0;
 }
