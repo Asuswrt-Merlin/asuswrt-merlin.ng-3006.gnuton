@@ -29080,7 +29080,7 @@ struct mime_handler mime_handlers[] =
 #ifdef RTCONFIG_AMAS
 	{ "aimesh/aimesh_topology.css", "text/css", no_cache, do_html_post_and_get, do_file, NULL },
 #endif
-	{ "**.css", "text/css", no_cache, NULL, do_file, NULL },
+	{ "**.css", "text/css", cache_object, NULL, do_file, NULL },
 #if defined(RTCONFIG_IFTTT) || defined(RTCONFIG_ALEXA) || defined(RTCONFIG_GOOGLE_ASST)
 	{ "images/New_ui/asustitle.png", "image/png", cache_object, do_html_post_and_get, do_file, NULL },
 	{ "images/New_ui/smh_step_2_text.png", "image/png", cache_object, do_html_post_and_get, do_file, NULL },
@@ -29131,6 +29131,18 @@ struct mime_handler mime_handlers[] =
 	{ "VPN/vpns_openvpn.js", "text/javascript", no_cache, do_html_post_and_get, do_ej, do_auth },
 	{ "js/support_site.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
 	{ "js/gameProfile.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "datatables/datatables.min.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "js/daterangepicker.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "js/moment.min.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "js/chartjs-adapter-date-fns.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "js/jstree/jstree.min.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "chart.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "js/Chart.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "jscolor/jscolor.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "js/dashboard.module.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "Captive_Portal_Advanced_template.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "Captive_Portal_template.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
+	{ "require/modules/modem.js", "text/javascript", cache_object, do_html_post_and_get, do_file, do_auth },
 	{ "**.js", "text/javascript", cache_object, do_html_post_and_get, do_ej, do_auth },
 	{ "**.mjs", "text/javascript", cache_object, do_html_post_and_get, do_ej, do_auth },
 #ifdef RTCONFIG_MULTILAN_CFG
