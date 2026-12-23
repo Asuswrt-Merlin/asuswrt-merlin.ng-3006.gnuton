@@ -557,7 +557,7 @@
             if ((isFirefox || isOpera) && document.getElementById("FormTitle"))
                 document.getElementById("FormTitle").className = "FormTitle";
 
-            if (!adaptiveqos_support) {
+            if (!adaptiveqos_support && !cake_support) {
                 // $('#qos_desc').html('<#EzQoS_desc_QoS#>');
                 // $('label[for="trad_type"]').html('<#EzQoS_type_QoS#>')
                 $('#bandwidth_setting_tr').hide();
@@ -1092,10 +1092,10 @@
         function change_qos_type(value) {
             /* MODELDEP */
             if (!ark_qoe_support && value == 4) {
-                value = 1;
+                value = adaptiveqos_support ? 1 : (cake_support ? 9 : 0);
             }
-            if (value == "1" && (based_modelid == "RT-AC85U" || based_modelid == "RT-AC85P" || based_modelid == "RT-AC65U")) {	//Force change to 0
-                value = 0;
+            if (value == "1" && (!adaptiveqos_support || based_modelid == "RT-AC85U" || based_modelid == "RT-AC85P" || based_modelid == "RT-AC65U")) {	//Force change to CAKE or Traditional
+                value = cake_support ? 9 : 0;
             }
             if (value == 0) {		//Traditional QoS
                 document.form.qos_enable.value = "1";
