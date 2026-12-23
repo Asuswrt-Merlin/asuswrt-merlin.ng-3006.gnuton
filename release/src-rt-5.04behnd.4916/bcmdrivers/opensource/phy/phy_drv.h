@@ -245,6 +245,8 @@ typedef struct phy_dev_s
 {
     struct phy_drv_s *phy_drv;
 #if !defined(CONFIG_BCM96764)
+    /* GPL 102.39407 prebuilt bcm_enet expects the legacy 6764 layout
+     * without these fields, so keep the struct size identical as well. */
     u16 phy_id1, phy_id2, pkg_id1, pkg_id2;
 #endif
     bus_drv_t *bus_drv;
@@ -311,11 +313,6 @@ typedef struct phy_dev_s
         uint32_t link_flaps_per_min;
         uint64_t link_flaps_jiffies;
     };
-#if defined(CONFIG_BCM96764)
-    /* Keep the layout expected by the GPL 102.39407 prebuilt bcm_enet
-     * module; these fields must stay after all legacy fields. */
-    u16 phy_id1, phy_id2, pkg_id1, pkg_id2;
-#endif
 } phy_dev_t;
 
 #define PHY_FLAG_NOT_PRESENTED                  (1<<0)      /* for SFP module indicating not inserted */

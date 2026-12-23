@@ -393,7 +393,41 @@ static phy_desc_t *_phy_get_desc_from_phydev(phy_dev_t *phy_dev)
     int ret;
     int i;
     phy_desc_t *_phy_desc, *phy_desc_candidate = NULL;
+#if defined(CONFIG_BCM96764)
+    u16 phy_id1 = 0, phy_id2 = 0, pkg_id1 = 0, pkg_id2 = 0;
 
+    if (phy_dev->descriptor)
+        return phy_dev->descriptor;
+
+    PHY_READ(phy_dev, 0x01, 0x0002, &phy_id1);
+    PHY_READ(phy_dev, 0x01, 0x0003, &phy_id2);
+    PHY_READ(phy_dev, 0x01, 0x000e, &pkg_id1);
+    PHY_READ(phy_dev, 0x01, 0x000f, &pkg_id2);
+
+    for (i = 0; i < (int)ARRAY_SIZE(phy_desc); i++)
+    {
+        _phy_desc = &phy_desc[i];
+        if (_phy_desc->phyid1 != phy_id1 || _phy_desc->phyid2 != phy_id2)
+            continue;
+
+        if (!(_phy_desc->flag & PHY_DESC_FLAG_VALID_PACKAGEID) ||
+            (_phy_desc->packageid1 == pkg_id1 && _phy_desc->packageid2 == pkg_id2))
+        {
+            phy_dev->descriptor = _phy_desc;
+            break;
+        }
+        phy_desc_candidate = _phy_desc;
+    }
+
+    if (!phy_dev->descriptor && phy_desc_candidate)
+    {
+        phy_dev->descriptor = phy_desc_candidate;
+        phy_dev->flag |= PHY_FLAG_IGNORE_PKGID;
+    }
+
+Exit:
+    return phy_dev->descriptor;
+#else
     if (phy_dev->descriptor)
         return phy_dev->descriptor;
 
@@ -428,6 +462,7 @@ static phy_desc_t *_phy_get_desc_from_phydev(phy_dev_t *phy_dev)
 
 Exit:
     return phy_dev->descriptor;
+#endif
 }
 
 static inline int _phy_use_firmware(phy_dev_t *phy_dev, firmware_t *firmware)
@@ -3802,8 +3837,12 @@ static int _phy_cfg(void)
         phy_desc = _phy_get_desc_from_phydev(phy_dev);
         if (!phy_desc)
         {
+#if defined(CONFIG_BCM96764)
+            printk("No PHY descriptor found for PHY at %d\n", phy_dev->addr);
+#else
             printk("No PHY descriptor found for PHY at %d; %04x:%04x;%04x:%04x\n", 
                     phy_dev->addr, phy_dev->phy_id1, phy_dev->phy_id2, phy_dev->pkg_id1, phy_dev->pkg_id2);
+#endif
             continue;
         }
         phy_desc->firmware->map |= (1 << i);
