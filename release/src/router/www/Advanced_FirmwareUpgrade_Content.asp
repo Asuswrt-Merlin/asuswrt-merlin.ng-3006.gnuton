@@ -2350,12 +2350,10 @@ function get_mobile_fw_upgrade_status(){
 			<tr id="sig_ver_field" style="display:none;">
 				<th><#sig_ver#></th>
 				<td class="sig_ver_info">
-					<div class="wrt6_fw_inline">
-						<div style="margin-top:1px;">
-							<input type="button" id="sig_check" name="sig_check" class="button_gen" onclick="sig_version_check();" value="<#liveupdate#>">
-						</div>
-						<div><span id="sig_ver_word" class="checkFWCurrent"></span><span id="sig_update_date"></span></div>
+					<div style="margin-top:1px;">
+						<input type="button" id="sig_check" name="sig_check" class="button_gen" onclick="sig_version_check();" value="<#liveupdate#>">
 					</div>
+					<div><span id="sig_ver_word" class="checkFWCurrent"></span><span id="sig_update_date"></span></div>
 					<div>
 						<span id="sig_status" class="" style="display:none"></span>
 						<img id="sig_update_scan" style="display:none;" src="images/InternetScan.gif">
@@ -2372,19 +2370,17 @@ function get_mobile_fw_upgrade_status(){
 			<tr id="fw_version_tr">
 				<th><#FW_item2#></th>
 				<td>
-					<div class="wrt6_fw_inline">
-						<div id="update_div" style="margin-top:1px;display:none;">
-							<input type="button" id="update" name="update" class="button_gen" onclick="detect_update();" value="<#liveupdate#>" />
-						</div>
-						<div id="FWString" style="height:30px;margin-left:135px;margin-top:-27px;"></div>
-						<div id="check_beta_div"><input type="checkbox" name="check_beta" id="path_beta" onclick="change_beta_path()" value="" <% nvram_match("webs_update_beta", "1", "checked"); %>/><#FW_beta_check#></div>
-						<div id="linkpage_div" class="button_helplink" style="margin-left:200px;margin-top:-38px;display:none;">
-							<a id="linkpage" target="_blank"><div style="padding-top:5px;"><#liveupdate#></div></a>
-						</div>
-						<div id="check_states">
-							<span id="update_states"></span>
-							<img id="update_scan" style="display:none;" src="images/InternetScan.gif" />
-						</div>
+					<div id="update_div" style="margin-top:1px;display:none;">
+						<input type="button" id="update" name="update" class="button_gen" onclick="detect_update();" value="<#liveupdate#>" />
+					</div>
+					<div id="FWString" style="height:30px;margin-left:135px;margin-top:-27px;"></div>
+					<div id="check_beta_div"><input type="checkbox" name="check_beta" id="path_beta" onclick="change_beta_path()" value="" <% nvram_match("webs_update_beta", "1", "checked"); %>/><#FW_beta_check#></div>
+					<div id="linkpage_div" class="button_helplink" style="margin-left:200px;margin-top:-38px;display:none;">
+						<a id="linkpage" target="_blank"><div style="padding-top:5px;"><#liveupdate#></div></a>
+					</div>
+					<div id="check_states">
+						<span id="update_states"></span>
+						<img id="update_scan" style="display:none;" src="images/InternetScan.gif" />
 					</div>
 				</td>
 			</tr>

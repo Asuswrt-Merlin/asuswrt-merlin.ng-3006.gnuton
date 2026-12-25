@@ -5411,63 +5411,42 @@ html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body
 }
 
 /* Issue #1088: firmware and signature version rows keep their action button
- * beside the version text instead of overlapping it. */
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .wrt6_fw_inline {
-	min-height: 38px;
-}
-
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field .wrt6_fw_inline {
-	align-items: center;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px 12px;
-	justify-content: space-between;
-}
-
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field .wrt6_fw_inline > div:first-child {
-	flex: 0 0 auto;
+ * beside the version text without changing the page markup. */
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field > td > div:first-child {
+	float: right;
 	margin-top: 0 !important;
-	order: 2;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field .wrt6_fw_inline > div:nth-child(2) {
-	flex: 1 1 220px;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field > td > div:nth-child(2) {
+	float: left;
 	line-height: 1.5;
-	min-width: 0;
-	order: 1;
+	max-width: calc(100% - 140px);
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr .wrt6_fw_inline {
-	align-items: center;
-	display: grid;
-	gap: 6px 12px;
-	grid-template-columns: minmax(0, 1fr) auto;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field > td > div:nth-child(3) {
+	clear: both;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr .wrt6_fw_inline > #FWString {
-	grid-column: 1;
-	grid-row: 1;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > #FWString {
+	float: left;
 	height: auto !important;
 	line-height: 1.5;
 	margin: 0 !important;
+	max-width: calc(100% - 140px);
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr .wrt6_fw_inline > :is(#update_div, #linkpage_div) {
-	grid-column: 2;
-	grid-row: 1;
-	justify-self: end;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > :is(#update_div, #linkpage_div) {
+	float: right;
 	margin: 0 !important;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr .wrt6_fw_inline > #check_beta_div {
-	grid-column: 1 / -1;
-	grid-row: 2;
-	margin-top: 0;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > #check_beta_div {
+	clear: both;
+	margin-top: 6px;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr .wrt6_fw_inline > #check_states {
-	grid-column: 1 / -1;
-	grid-row: 3;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > #check_states {
+	clear: both;
 }
 
 /* Issue #1088: align the AiMesh page panels, tabs and controls with the
