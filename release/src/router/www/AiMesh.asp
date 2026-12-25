@@ -46,6 +46,10 @@ function getSafeTheme(paramName, allowedValues = ['WHITE', 'ROG', 'TUF', '']) {
 }
 
 var theme = getSafeTheme("current_theme").toUpperCase();
+if(window.webuiTheme && window.webuiTheme.mode === "modern" &&
+   window.webuiTheme.skin === "wrt6"){
+	theme = window.webuiTheme.variant === "light" ? "WHITE" : "";
+}
 if(theme == "WHITE"){
 	$('link').filter("[href*='/aimesh/aimesh_topology.css']").after('<link rel="stylesheet" type="text/css" href="/aimesh/aimesh_topology_' + theme + '.css">');
 }
