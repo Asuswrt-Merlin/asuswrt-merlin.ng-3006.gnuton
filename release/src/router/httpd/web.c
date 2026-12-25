@@ -35142,40 +35142,81 @@ FINISH:
 
 int get_file_md5(char *file, char *out, int len)
 {
-	FILE *fp = NULL;
-	int line_len = 0;
-	char buf[100] = {0};
+	static struct {
+		char path[256];
+		dev_t dev;
+		ino_t ino;
+		off_t size;
+		time_t mtime;
+		char md5[33];
+	} md5_cache[64];
+	static unsigned int md5_cache_next = 0;
 
-	if (file)
-	{
-		if (!f_exists(file))
-			return -2;
+	struct stat st;
+	FILE *fp;
+	MD5_CTX ctx;
+	unsigned char buf[8192];
+	unsigned char digest[MD5_DIGEST_LENGTH];
+	char hex[33];
+	size_t nr, path_len;
+	unsigned int i, slot;
+	int match_slot = -1;
 
-		snprintf(buf, sizeof(buf), "md5sum %s | cut -b-32", file);
+	if (!file || !out || len < 33)
+		return -1;
 
-		if ((fp = popen(buf, "r")) != NULL) {
+	if (stat(file, &st) != 0 || !S_ISREG(st.st_mode))
+		return -2;
 
-			memset(buf, 0, sizeof(buf));
-			line_len = fread(buf, 1, sizeof(buf), fp);
-
-			pclose(fp);
-			if (line_len > 1 && len >= line_len) {
-				buf[line_len-1] = '\0';
-				//_dprintf("get hash code=[%s]\n",buf);
-
-				if (out && len) {
-					snprintf(out, line_len, "%s", buf);
+	path_len = strlen(file);
+	if (path_len < sizeof(md5_cache[0].path)) {
+		for (i = 0; i < (sizeof(md5_cache) / sizeof(md5_cache[0])); i++) {
+			if (md5_cache[i].md5[0] != '\0' &&
+			    strcmp(md5_cache[i].path, file) == 0) {
+				if (md5_cache[i].dev == st.st_dev &&
+				    md5_cache[i].ino == st.st_ino &&
+				    md5_cache[i].size == st.st_size &&
+				    md5_cache[i].mtime == st.st_mtime) {
+					memcpy(out, md5_cache[i].md5, 33);
+					return 0;
 				}
-
-				return 0;
+				match_slot = (int)i;
+				break;
 			}
 		}
+	}
+
+	fp = fopen(file, "rb");
+	if (!fp)
+		return -3;
+
+	MD5_Init(&ctx);
+	while ((nr = fread(buf, 1, sizeof(buf), fp)) > 0)
+		MD5_Update(&ctx, buf, nr);
+
+	if (ferror(fp)) {
+		fclose(fp);
 		return -3;
 	}
-	else
-		_dprintf("read hash-source error !!\n");
+	fclose(fp);
 
-	return -4;
+	MD5_Final(digest, &ctx);
+	for (i = 0; i < MD5_DIGEST_LENGTH; i++)
+		snprintf(&hex[i * 2], 3, "%02x", (unsigned int)digest[i]);
+	hex[32] = '\0';
+
+	if (path_len < sizeof(md5_cache[0].path)) {
+		slot = (match_slot >= 0) ? (unsigned int)match_slot : (md5_cache_next++ & 63);
+		memcpy(md5_cache[slot].path, file, path_len + 1);
+		md5_cache[slot].dev = st.st_dev;
+		md5_cache[slot].ino = st.st_ino;
+		md5_cache[slot].size = st.st_size;
+		md5_cache[slot].mtime = st.st_mtime;
+		memcpy(md5_cache[slot].md5, hex, 33);
+	}
+
+	memcpy(out, hex, 33);
+	return 0;
 }
 
 int get_string_md5(const char *input_string, char *out, int len)
