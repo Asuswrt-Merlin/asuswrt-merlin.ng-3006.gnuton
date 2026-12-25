@@ -1012,9 +1012,27 @@ WRT6_SPEED_THEME_EVAL = (
     "+getComputedStyle(d.querySelector('.level_ping_div')).backgroundColor+','"
     "+getComputedStyle(d.querySelector('.history_title')).color;})()"
 )
+WRT6_SPEED_DATE_EVAL = (
+    "(()=>{const f=document.getElementById('internetSpeed_iframe');"
+    "const d=f.contentDocument;"
+    "const s=f.contentWindow.getComputedStyle(d.querySelector('.date_div'));"
+    "return String(s.borderBottomColor==='rgba(0, 0, 0, 0)' || "
+    "s.borderBottomWidth==='0px');})()"
+)
 WRT6_ICON_EVAL = (
     "(()=>getComputedStyle(document.querySelector('.AiProtection_01'))"
     ".maskSize)()"
+)
+WRT6_ALERT_PREF_EVAL = (
+    "(function(){"
+    "var b=document.querySelector('.alert_preference');"
+    "var f=document.querySelector('#FormTitle');"
+    "if(!b||!f) return 'missing';"
+    "var r=b.getBoundingClientRect();"
+    "var fr=f.getBoundingClientRect();"
+    "return String(r.left>=fr.left-1 && r.right<=fr.right+1 && "
+    "r.top>=fr.top-1 && r.bottom<=fr.bottom+1);"
+    "})()"
 )
 WRT6_YANDEX_EVAL = (
     "(()=>getComputedStyle(document.querySelector('#yadns_desc img'))"
@@ -1549,6 +1567,7 @@ SCENARIOS.append(
                 WRT6_SPEED_THEME_EVAL,
                 "rgb(255, 255, 255),rgb(245, 247, 250),rgb(102, 112, 133)",
             ),
+            (WRT6_SPEED_DATE_EVAL, "true"),
         ],
         dom_theme=MODERN,
     )
@@ -1574,10 +1593,20 @@ SCENARIOS.append(
                         count=1,
                         color=WRT6_TEXT_STRONG,
                     ),
+                    ".alert_preference": selector(
+                        count=1,
+                        visible=True,
+                        background_color=WRT6_ACCENT,
+                        color="rgb(255, 255, 255)",
+                        border_radius="10px",
+                    ),
                 },
             ),
         ],
-        evals=[(WRT6_ICON_EVAL, "contain")],
+        evals=[
+            (WRT6_ICON_EVAL, "contain"),
+            (WRT6_ALERT_PREF_EVAL, "true"),
+        ],
         dom_theme=MODERN,
     )
 )

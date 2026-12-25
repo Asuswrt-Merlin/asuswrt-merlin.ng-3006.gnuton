@@ -5304,8 +5304,12 @@ html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body
 	color: var(--wrt6-text-strong);
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body:has(.bg_internetSpeed) :is(.date_div, .wan_connect_info > div:first-child::before, .common_separate_bg > div:nth-child(2)::before) {
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body:has(.bg_internetSpeed) :is(.wan_connect_info > div:first-child::before, .common_separate_bg > div:nth-child(2)::before) {
 	border-color: var(--wm-border);
+}
+
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body:has(.bg_internetSpeed) .date_div {
+	border-bottom-color: transparent;
 }
 
 html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body:has(.bg_internetSpeed) :is(.download_upload_text, .ping_result_title, .ping_unit, .history_title, .history_title_m, .result_unit, .no_test_result, .history_ping_div, .history_jitter_div, .history_loss_div, .detail_title, .speed_level_rating, .speed_level_desc_font) {
@@ -5574,6 +5578,15 @@ html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body
 
 html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #FormTitle :is(#mali_count, #vp_count, #infected_count, #mals_count, #cc_count) {
 	color: var(--wrt6-text-strong) !important;
+}
+
+/* Keep the AiProtection Alert Preference button inside the card column. */
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #FormTitle div:has(> .alert_preference) {
+	display: flex;
+	justify-content: flex-end;
+	margin: 10px 0 !important;
+	padding-right: 10px;
+	width: auto !important;
 }
 
 /* Issue #1088: replace the 31px bitmap add/edit/remove buttons with theme
