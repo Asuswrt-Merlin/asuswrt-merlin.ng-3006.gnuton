@@ -244,7 +244,11 @@ static inline int usxgmii_m_total_ports(usxgmii_m_type_t usxgmii_m_type)
 typedef struct phy_dev_s
 {
     struct phy_drv_s *phy_drv;
+#if !defined(CONFIG_BCM96764)
+    /* GPL 102.39407 prebuilt bcm_enet expects the legacy 6764 layout
+     * without these fields, so keep the struct size identical as well. */
     u16 phy_id1, phy_id2, pkg_id1, pkg_id2;
+#endif
     bus_drv_t *bus_drv;
     phy_mii_type_t mii_type;
     link_change_cb_t link_change_cb;

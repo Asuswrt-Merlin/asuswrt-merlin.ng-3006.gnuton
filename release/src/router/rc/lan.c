@@ -3236,6 +3236,24 @@ static void _nc_send_usb_tethering_event()
 }
 #endif
 
+#if defined(RTBE58U_V2)
+/* The GPL 102.39407 amas_apg prebuilt predates apg_is_wds_raw_if().
+ * Raw WDS interfaces are wdsX.Y.Z (three numeric fields); WDS VLAN
+ * sub-interfaces have five.  This matches the newer GPL implementation.
+ */
+int apg_is_wds_raw_if(char *interface)
+{
+	int a, b, c, d, e;
+
+	if (!interface || !interface[0])
+		return 0;
+	if (strncmp(interface, "wds", 3) != 0)
+		return 0;
+
+	return sscanf(interface, "wds%d.%d.%d.%d.%d", &a, &b, &c, &d, &e) == 3;
+}
+#endif
+
 void hotplug_net(void)
 {
 	char lan_ifname[16];
