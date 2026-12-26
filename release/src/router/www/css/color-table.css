@@ -5382,22 +5382,22 @@ html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body
 /* Issue #1088: the firewall tables have 4 and 6 columns, but their thead
  * cell still spans 7. Move that row to a caption so the table grid only has
  * the real columns, then let the inline width attributes size them. */
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table.fw_input_grid {
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) {
 	table-layout: auto;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table.fw_input_grid thead {
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) thead {
 	display: table-caption;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table.fw_input_grid :is(thead tr, thead td) {
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) :is(thead tr, thead td) {
 	box-sizing: border-box;
 	display: block;
 	width: 100%;
 }
 
 /* Issue #1088: keep the firewall input matrices inside their cells. */
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table.fw_input_grid :is(input[type="text"], select) {
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) :is(input[type="text"], select) {
 	box-sizing: border-box;
 	margin-left: 0;
 	max-width: 100%;
@@ -5406,7 +5406,7 @@ html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body
 }
 
 /* Issue #1088: the narrow firewall Protocol select needs a tighter caret gutter. */
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table.fw_input_grid select {
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) select {
 	background-position:
 		calc(100% - 11px) calc(50% + 1px),
 		calc(100% - 6px) calc(50% + 1px);
@@ -5414,43 +5414,40 @@ html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body
 	padding-right: 22px !important;
 }
 
-/* Issue #1088: firmware and signature version rows keep their action button
- * beside the version text without changing the page markup. */
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field > td > div:first-child {
-	float: right;
-	margin-top: 0 !important;
+/* Issue #1088: legacy firmware and signature rows offset their action button
+ * with inline negative margins. Lay the cell out as a grid in Asuswrt 6 and
+ * clear those offsets; the 3006 markup puts the button before the text in
+ * sig_ver_field. */
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body :is(#sig_ver_field, #fw_version_tr) > td {
+	align-items: center;
+	column-gap: 12px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	min-height: 38px;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field > td > div:nth-child(2) {
-	float: left;
-	line-height: 1.5;
-	max-width: calc(100% - 140px);
-}
-
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #sig_ver_field > td > div:nth-child(3) {
-	clear: both;
-}
-
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > #FWString {
-	float: left;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body :is(#sig_ver_field > td > div:nth-child(2), #fw_version_tr > td > #FWString) {
+	grid-column: 1;
+	grid-row: 1;
 	height: auto !important;
 	line-height: 1.5;
 	margin: 0 !important;
-	max-width: calc(100% - 140px);
+	min-width: 0;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > :is(#update_div, #linkpage_div) {
-	float: right;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body :is(#sig_ver_field > td > div:first-child, #fw_version_tr > td > :is(#update_div, #linkpage_div)) {
+	grid-column: 2;
+	grid-row: 1;
+	justify-self: end;
 	margin: 0 !important;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > #check_beta_div {
-	clear: both;
-	margin-top: 6px;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body :is(#sig_ver_field > td > div:nth-child(n + 3), #fw_version_tr > td > :is(#check_beta_div, #check_states)) {
+	grid-column: 1 / -1;
 }
 
-html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr > td > #check_states {
-	clear: both;
+html[data-webui-theme="modern"][data-webui-variant][data-webui-skin="wrt6"] body #fw_version_tr #check_beta_div {
+	margin-top: 6px;
 }
 
 /* Issue #1088: align the AiMesh page panels, tabs and controls with the

@@ -34,7 +34,7 @@ including `dict-static` (but not the slower `dict-pipeline`).
 |---|---|
 | `static` | All static checks below (including `dict-static`) |
 | `nvram` | `defaults.c` has `webui_theme_mode=legacy` with `CKN_STR16`+, and the longest selectable value `wrt6-dark` (9 bytes) and the retired `modern-light` alias (12 bytes) fit the declared class |
-| `asp` | `Advanced_System_Content.asp` row is hidden, offers `legacy`/`wrt6`/`wrt6-dark` via `nvram_match` (retired Modern values absent), and `initial()` calls `init_webui_theme_mode()` which reads `webuiTheme.supported` |
+| `asp` | No ASP page contains theme hooks; `state.js` injects the hidden System row with `legacy`/`wrt6`/`wrt6-dark`, applies `webuiTheme.supported`/`requestedMode`, and adds the AiMesh white stylesheets |
 | `state` | `state.js` markers, the four `_webuiThemeRequested*` preludes (`wrt6`/`wrt6-dark` plus the retired `modern`/`modern-light` aliases) using `nvram_match(..., "1")` wrapped in `String()` (never `nvram_get`, whose raw value can contain a backslash), `data-webui-variant` and `requestedMode`, block at top level (brace depth 0) after the `var isKimetsu` / `var isEva` anchors, injected CSS paths exist, no `?v=` |
 | `css` | `css/webui-modern/*.css`: braces, `@media`/`@supports` only, every selector scoped to `html[data-webui-theme="modern"]`, forbidden constructs, local `url()` targets, `!important` audit, and the split size budget: dark files below 57,344 bytes (56 KiB Phase 2 core target), `webui-modern-light.css` <= 5,500 bytes, `webui-modern-login-light.css` <= 1,200 bytes, both light files <= 6,700 bytes, the WRT6 light admin file <= 65,536 bytes, the WRT6 light pair <= 69,632 bytes, the black pair <= 16,384 bytes, total below 143,360 bytes (140 KiB hard cap). Prints current total/dark/light/light-skin/black-skin bytes, the dark-target and hard-cap headroom, and every limit (current: 142,495 bytes total, 57,298 dark, 5,486 admin + 1,190 login, 64,066 light skin + 4,368 login skin, 4,996 black admin + 5,091 black login) |
 | `skin` | Asuswrt 6 light and black palette alignment (`--wm-*` values match the expected maps), WCAG contrast for text/button/warning pairs in both palettes, and both skin layers are loaded after the shared modern layer |
@@ -43,8 +43,8 @@ including `dict-static` (but not the slower `dict-pipeline`).
 | `dict` | `dict-static` + `dict-pipeline` |
 | `dict-static` | All 25 `*.dict` files define the four theme keys with non-space values plus `Configuration_theme`, no duplicates or commented-out matches |
 | `dict-pipeline` | Real `LnxDictPrep` run for `RT-BE82U` (25 dicts, four theme keys in `EN.dict`) plus a `gendict.pl` smoke test |
-| `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/wrt6/wrt6-dark, the retired `modern`/`modern-light` aliases resolved to Asuswrt 6 Black/Asuswrt 6, invalid requests, boolean `requested` + mapped `requestedMode`, `data-webui-variant` + `data-webui-skin`, link order (light adds the fifth, both skins add the sixth), `document.write` vs `head.appendChild`, no `?v=`, branded no variant; plus the `Main_Login.asp` gate across the Asuswrt 6/Black/alias/legacy/branded/CoBrand/GD/webWrapper cases (variant attribute, one dark link, two/three Asuswrt 6 links) with 5 mutation self-tests |
-| `contract` | Assets injected by `state.js` resolve, ASP and `EN.dict` agree on the four keys, and the four login stylesheets load in order |
+| `matrix` | `node:vm` matrix of `state.js`: supported/branded, legacy/wrt6/wrt6-dark, the retired `modern`/`modern-light` aliases resolved to Asuswrt 6 Black/Asuswrt 6, invalid requests, boolean `requested` + mapped `requestedMode`, `data-webui-variant` + `data-webui-skin`, link order (light adds the fifth, both skins add the sixth), `document.write` vs `head.appendChild`, no `?v=`, branded no variant; plus the `js/https_redirect/https_redirect.js` gate across the Asuswrt 6/Black/alias/legacy/branded/CoBrand/GD/webWrapper cases (variant attribute, one dark link, two/three Asuswrt 6 links) with 5 mutation self-tests |
+| `contract` | Assets injected by the `state.js` theme block resolve, the `state.js` System row and `EN.dict` agree on the four keys, and the four login stylesheets load in order |
 | `docs` | `docs/webui-theme-mode.md` exists, has the Security, Rollback, gating and coverage sections, and mentions `webui_theme_mode`, `nvram commit`, `ROG`, `TUF`, `TS_UI`, `UI4`, `business`, `proart`, `webWrapper`, `CoBrand`, `String(<%`, `No remote`, `Admin-only` and `color-table.css`; `README-merlin.txt` mentions `Web interface:`, `Legacy/Asuswrt 6`, `Administration - System` and the non-branded wording |
 | `visual` | Headless-Chrome smoke test: serves a minimal docroot (`shell.html`, `www`, `images`, `fonts`) on 127.0.0.1, renders the fixture with and without modern CSS, asserts the legacy textures are replaced, modern text stays readable (>= 4.5:1), Roboto actually loads via `document.fonts.check()`, the body font includes Roboto, `.input_option` is rounded, the menu/status icons switch from sprite backgrounds to text-coloured masks and still have a rendered box, the closed `state.js` banner fits its 54px bar with no child overlap or clipping at 1280px and 1024px, the open language menu stays anchored below the bar and paints above the status bar (and legacy keeps `title_bg.png`), logo/button heights stay at 36/40/34px, and nothing overflows at either width. A `?variant=light` pass asserts the light token palette (canvas/surface/body/title/muted/warning/button contrast, `.FormTable` cell/header surfaces, switch off/on backgrounds and the 24px knob travel, white on-accent button text, dark-filtered banner title) while the dark snapshot stays unchanged. The pages fixture pins the dark Network Map card, rings and client popup, then asserts the light card is `#F0F2F5` with readable text, the light USB/M.2 rings drop `white_04.gif` for the inset accent ring, light popup surfaces, inline white text, `.ipMethodTag` chips (card and view-list paths) and `.clientlist_dropdown`/`.clientlist_dropdown_expand` text are repainted with contrast checks, light `.tbg2`/`.tbg3` status text keeps >=3.5:1 contrast, the System select shows `modern-light`, and light pages have no overflow. Prints `.artifacts/*.png` screenshots. Prints `SKIP` and exits 0 when Chrome is absent |
 | `preview` | Real-page check through `tools/webui-preview/preview.py --probe` at 1280x900, plus 1024x900 passes. Asuswrt 6 `rt-be82u` covers the header shell, Theme row, network-map icon masks, APP icons, Parental Controls, login card, control geometry, firmware/DHCP/OpenVPN chips, Firewall width, AiProtection panels, QoS/Traffic Analyzer surfaces and charts, AiMesh tabs, YandexDNS, GameBoost and the Internet Speed iframe. Every Asuswrt 6 scenario is cloned with `--theme wrt6-dark`, so Asuswrt 6 Black covers the same pages against the black palette. Both expect `data-webui-theme="modern"`, `data-webui-variant="light"`/`"dark"`, `data-webui-skin="wrt6"` and five themed admin links (three light / two dark login links). Legacy `rt-be82u` covers the same key pages. Branded `gt-be98-rog`, TUF/TS_UI/UI4/business/proart/CoBrand/GD login gates run with `modern`, `modern-light`, `wrt6` and `wrt6-dark` stored and must all keep the legacy login with no variant/skin and zero modern links. The 58 scenarios / 114 pages include 1024px passes that assert no horizontal overflow, an open-language-menu pass that checks the navigation top is stable and that a `<dd>` paints below the 54px banner, banner containment/overlap, no broken visible images, no uncaught console errors, eval results and per-page selectors. Not part of the default local run; runs on pull requests in CI; prints `SKIP` and exits 0 when Chrome is absent |
@@ -133,17 +133,17 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --nvram MULTIFILTER_MAC=AA:BB:CC:DD:EE:01 \
   --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
   --nvram "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>" \
-  --probe --selector ".parental_table" \
-  --selector ".parental_table > tbody > tr" \
-  --selector ".parental_table .edit_btn" \
-  --selector ".parental_table .remove_btn" /ParentalControl.asp
+  --probe --selector "#mainTable_table:has(select#selAll)" \
+  --selector "#mainTable_table:has(select#selAll) > tbody > tr" \
+  --selector "#mainTable_table:has(select#selAll) .edit_btn" \
+  --selector "#mainTable_table:has(select#selAll) .remove_btn" /ParentalControl.asp
 
 python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --nvram MULTIFILTER_ALL=1 --nvram MULTIFILTER_ENABLE= \
   --nvram MULTIFILTER_MAC= --nvram MULTIFILTER_DEVICENAME= \
-  --probe --selector ".parental_table" \
-  --selector ".parental_table > tbody > tr" \
-  --selector ".parental_table > tbody > tr > td[colspan]" /ParentalControl.asp
+  --probe --selector "#mainTable_table:has(select#selAll)" \
+  --selector "#mainTable_table:has(select#selAll) > tbody > tr" \
+  --selector "#mainTable_table:has(select#selAll) > tbody > tr > td[colspan]" /ParentalControl.asp
 
 # IPv6 rows, VPN status and the branded login gate
 python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
@@ -165,7 +165,7 @@ python3 tools/webui-preview/preview.py --profile rt-be82u --theme wrt6 \
   --nvram MULTIFILTER_DEVICENAME=Test-Laptop \
   --nvram "MULTIFILTER_MACFILTER_DAYTIME_V2=<1>" \
   --eval "typeof addRow_main === 'function' && typeof deleteRow_main === 'function'" \
-  --probe --selector ".parental_table .add_btn" /ParentalControl.asp
+  --probe --selector "#mainTable_table:has(select#selAll) .add_btn" /ParentalControl.asp
 ```
 
 Check each report for non-empty `errors`, `brokenImages`, `overflow: true`,

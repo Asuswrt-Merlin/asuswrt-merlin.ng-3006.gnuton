@@ -296,16 +296,16 @@ APP_SELECTORS = {
 }
 
 PARENTAL_SELECTORS = {
-    ".parental_table": selector(count=1, visible=True),
-    ".parental_table > tbody > tr": selector(min_count=3, min_visible=3),
-    ".parental_table .edit_btn": selector(visible=True),
-    ".parental_table .remove_btn": selector(visible=True),
-    ".parental_table .add_btn": selector(visible=True),
+    "#mainTable_table:has(select#selAll)": selector(count=1, visible=True),
+    "#mainTable_table:has(select#selAll) > tbody > tr": selector(min_count=3, min_visible=3),
+    "#mainTable_table:has(select#selAll) .edit_btn": selector(visible=True),
+    "#mainTable_table:has(select#selAll) .remove_btn": selector(visible=True),
+    "#mainTable_table:has(select#selAll) .add_btn": selector(visible=True),
 }
 
 PARENTAL_EMPTY_SELECTORS = {
-    ".parental_table": selector(count=1, visible=True),
-    ".parental_table > tbody > tr > td[colspan]": selector(
+    "#mainTable_table:has(select#selAll)": selector(count=1, visible=True),
+    "#mainTable_table:has(select#selAll) > tbody > tr > td[colspan]": selector(
         visible=True, text_contains="No data in table."
     ),
 }
@@ -1378,7 +1378,7 @@ SCENARIOS.append(
             page(
                 "/ParentalControl.asp",
                 {
-                    ".parental_table .clientIcon": selector(
+                    "#mainTable_table:has(select#selAll) .clientIcon": selector(
                         count=1,
                         visible=True,
                         background_color="rgba(0, 0, 0, 0)",
@@ -1392,7 +1392,7 @@ SCENARIOS.append(
 )
 WRT6_FIREWALL_EVAL = (
     "(function(){"
-    "var tables=document.querySelectorAll('.FormTable_table.fw_input_grid');"
+    "var tables=document.querySelectorAll('.FormTable_table:has(input[name^=ipv4_fw_], input[name^=ipv6_fw_])');"
     "if(tables.length!==2) return 'tables='+tables.length;"
     "var ok=true;"
     "Array.prototype.forEach.call(tables,function(t){"
