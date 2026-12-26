@@ -424,6 +424,112 @@ function webuiThemeAddCss(href){
 }
 
 window.webuiTheme = webuiTheme;
+
+function webuiThemeSystemRow(){
+	if(typeof document.getElementById !== "function")
+		return;
+	if(window.location.pathname.indexOf("Advanced_System_Content.asp") === -1)
+		return;
+	if(document.getElementById("webui_theme_mode_tr"))
+		return;
+	var anchor = document.getElementById("reboot_schedule_enable_tr");
+	if(!anchor || !anchor.parentNode)
+		return;
+	var row = document.createElement("tr");
+	row.id = "webui_theme_mode_tr";
+	row.style.display = "none";
+	var heading = document.createElement("th");
+	heading.setAttribute("align", "right");
+	heading.textContent = "<#Configuration_theme#>";
+	var cell = document.createElement("td");
+	var select = document.createElement("select");
+	select.name = "webui_theme_mode";
+	select.id = "webui_theme_mode";
+	select.className = "input_option";
+	var options = [
+		["legacy", "<#WebUI_theme_legacy#>"],
+		["wrt6", "<#WebUI_theme_wrt6#>"],
+		["wrt6-dark", "<#WebUI_theme_wrt6_dark#>"]
+	];
+	for(var i = 0; i < options.length; i++){
+		var option = document.createElement("option");
+		option.value = options[i][0];
+		option.textContent = options[i][1];
+		select.appendChild(option);
+	}
+	var desc = document.createElement("div");
+	desc.className = "formfontdesc";
+	desc.textContent = "<#WebUI_theme_mode_desc#>";
+	cell.appendChild(select);
+	cell.appendChild(desc);
+	row.appendChild(heading);
+	row.appendChild(cell);
+	anchor.parentNode.insertBefore(row, anchor);
+	var supported = !!(window.webuiTheme && window.webuiTheme.supported);
+	row.style.display = supported ? "" : "none";
+	select.disabled = !supported;
+	/* Retired values (modern/modern-light) resolve to an Asuswrt 6 mode in
+	 * state.js; show that mode so Apply persists the converted value. */
+	if(supported && window.webuiTheme.requestedMode)
+		select.value = window.webuiTheme.requestedMode;
+}
+
+function webuiThemeAimeshWhiteCss(){
+	if(webuiTheme.mode !== "modern" || webuiTheme.skin !== "wrt6" ||
+	   webuiTheme.variant !== "light")
+		return;
+	if(window.location.pathname.indexOf("AiMesh.asp") === -1)
+		return;
+	var head = document.head || document.getElementsByTagName("head")[0];
+	if(!head)
+		return;
+	function linkHref(link){
+		var href = link.getAttribute("href") || "";
+		var query = href.indexOf("?");
+		return query < 0 ? href : href.slice(0, query);
+	}
+	function ensure(baseHref, whiteHref){
+		var links = head.getElementsByTagName("link");
+		var base = null;
+		var white = null;
+		for(var i = 0; i < links.length; i++){
+			var href = linkHref(links[i]);
+			if(href === baseHref)
+				base = links[i];
+			else if(href === whiteHref)
+				white = links[i];
+		}
+		if(!base)
+			return;
+		if(white){
+			if(white.previousSibling !== base)
+				base.parentNode.insertBefore(white, base.nextSibling);
+			return;
+		}
+		var link = document.createElement("link");
+		link.rel = "stylesheet";
+		link.type = "text/css";
+		link.href = whiteHref;
+		base.parentNode.insertBefore(link, base.nextSibling);
+	}
+	function sync(){
+		ensure("/aimesh/aimesh_topology.css", "/aimesh/aimesh_topology_WHITE.css");
+		ensure("/aimesh/aimesh_system_settings.css", "/aimesh/aimesh_system_settings_WHITE.css");
+	}
+	sync();
+	if(typeof MutationObserver === "function")
+		new MutationObserver(sync).observe(head, { childList: true });
+}
+
+function webuiThemeInitPage(){
+	webuiThemeSystemRow();
+	webuiThemeAimeshWhiteCss();
+}
+
+if(document.readyState === "loading" && typeof document.addEventListener === "function")
+	document.addEventListener("DOMContentLoaded", webuiThemeInitPage);
+else if(document.readyState !== "loading")
+	webuiThemeInitPage();
 /* WEBUI_THEME_END */
 
 var is_RU_sku = (function(){

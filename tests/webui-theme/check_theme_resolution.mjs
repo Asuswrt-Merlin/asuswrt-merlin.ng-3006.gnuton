@@ -15,7 +15,7 @@ import vm from 'node:vm';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
 const statePath = resolve(repoRoot, 'release/src/router/www/state.js');
-const loginPath = resolve(repoRoot, 'release/src/router/www/Main_Login.asp');
+const loginPath = resolve(repoRoot, 'release/src/router/www/js/https_redirect/https_redirect.js');
 
 const START = '/* WEBUI_THEME_START */';
 const END = '/* WEBUI_THEME_END */';
@@ -251,7 +251,7 @@ function runLoginBlock(block, config) {
   };
   const context = vm.createContext(sandbox);
   vm.runInContext(block, context, {
-    filename: 'Main_Login.asp (WEBUI_THEME_LOGIN block)',
+    filename: 'https_redirect.js (WEBUI_THEME_LOGIN block)',
   });
   return {
     themeAttributes: attributes
@@ -779,7 +779,7 @@ function main() {
         coBrand: '',
         territory: 'US/01',
       }),
-      { filename: 'Main_Login.asp (WEBUI_THEME_LOGIN block)' },
+      { filename: 'https_redirect.js (WEBUI_THEME_LOGIN block)' },
     );
   } catch (error) {
     fail(`login gate has a syntax error: ${error.message}`);

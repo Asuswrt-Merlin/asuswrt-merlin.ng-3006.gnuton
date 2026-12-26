@@ -198,8 +198,8 @@ If Chrome/Chromium is not installed the command prints
 ```
 
 - `theme` is the `data-webui-theme` attribute (`null` when the page does not
-  set it, e.g. the branded ROG login overlay; the base `Main_Login.asp` sets
-  `legacy` or `modern` itself).
+  set it, e.g. the branded ROG login overlay; the base login page sets
+  `legacy` or `modern` through `js/https_redirect/https_redirect.js`).
 - `variant` is the `data-webui-variant` attribute: `dark` or `light` for modern
   admin and login pages; `null` when the page sets no variant (legacy, branded
   builds and branded login overlays).

@@ -25,7 +25,7 @@ Runs the Web UI Legacy/Asuswrt 6 theme checks for this repository.
 Check names:
   static         all static checks (nvram asp state css tokens icons dict-static)
   nvram          release/src/router/shared/defaults.c write gate
-  asp            Advanced_System_Content.asp theme row
+  asp            no ASP theme hooks; state.js System row and AiMesh stylesheets
   state          state.js markers, prelude and injected CSS paths
   css            css/webui-modern/*.css layer (scoping, urls, size)
   tokens         CSS custom properties and font families
@@ -34,8 +34,8 @@ Check names:
   dict           dict-static + dict-pipeline
   dict-static    static *.dict scan (25 files, 4 keys, no duplicates)
   dict-pipeline  real LnxDictPrep + gendict.pl pipeline
-  matrix         node:vm gating and CSS-link matrix from state.js and Main_Login.asp
-  contract       state.js asset paths + ASP/EN.dict key agreement
+  matrix         node:vm gating and CSS-link matrix from state.js and https_redirect.js
+  contract       state.js theme-block assets + state.js System row/EN.dict keys
   docs           docs/webui-theme-mode.md and README-merlin.txt required terms
   visual         headless-Chrome computed-style smoke test (SKIP without Chrome)
   preview        real-page render of the admin/login pages in headless Chrome

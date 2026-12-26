@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Cross-file contract checks for the Web UI Legacy/Modern theme.
 
-Checks that the runtime, the admin page and the dictionary agree on the same
-variable names and asset paths.  The user-facing docs are a separate `docs`
+Checks that the runtime, the state.js System row and the dictionary agree on
+the same variable names and asset paths.  The user-facing docs are a separate `docs`
 check so that `contract` can go green before the documentation lands.
 Stdlib only.
 """
@@ -15,8 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WWW = ROOT / "release/src/router/www"
 STATE = WWW / "state.js"
-ASP = WWW / "Advanced_System_Content.asp"
-LOGIN = WWW / "Main_Login.asp"
+LOGIN = WWW / "js/https_redirect/https_redirect.js"
 LOGIN_CSS = "/css/webui-modern/webui-modern-login.css"
 LOGIN_LIGHT_CSS = "/css/webui-modern/webui-modern-login-light.css"
 LOGIN_WRT6_CSS = "/css/webui-modern/webui-modern-login-wrt6.css"
@@ -104,32 +103,33 @@ def check_contract():
     else:
         state_text = read_text(STATE)
 
-    # 1. Every CSS/icon path injected by state.js must resolve.
+    # 1. Every CSS/icon path injected by the theme block must resolve.
+    start = state_text.find("/* WEBUI_THEME_START */")
+    end = state_text.find("/* WEBUI_THEME_END */")
+    theme_text = state_text[start:end] if 0 <= start < end else state_text
     paths = sorted(
-        set(re.findall(r"/css/[A-Za-z0-9_./-]+\.css", state_text))
-        | set(re.findall(r"/images/webui-modern/[A-Za-z0-9_./-]+", state_text))
+        set(re.findall(r"/(?:css|aimesh)/[A-Za-z0-9_./-]+\.css", theme_text))
+        | set(re.findall(r"/images/webui-modern/[A-Za-z0-9_./-]+", theme_text))
     )
     for web_path in paths:
         if resolve_web_path(web_path) is None:
             problems.append(f"missing asset referenced by state.js: {web_path}")
 
-    # 2. The ASP row and EN.dict must agree on the four theme keys.
-    asp_text = read_text(ASP) if ASP.is_file() else ""
-    if not ASP.is_file():
-        problems.append(f"missing {rel(ASP)}")
+    # 2. The state.js System row and EN.dict must agree on the four theme keys.
+    state_text = read_text(STATE) if STATE.is_file() else ""
     en_text = read_text(EN_DICT) if EN_DICT.is_file() else ""
     if not EN_DICT.is_file():
         problems.append(f"missing {rel(EN_DICT)}")
     for key in DICT_KEYS:
-        if f"<#{key}#>" not in asp_text:
-            problems.append(f"{rel(ASP)} does not reference <#{key}#>")
+        if f"<#{key}#>" not in state_text:
+            problems.append(f"{rel(STATE)} does not reference <#{key}#>")
         match = re.search(rf"^{re.escape(key)}=(.*)$", en_text, re.M)
         if not match or not re.search(r"[^\s]", match.group(1)):
             problems.append(f"{rel(EN_DICT)} does not define {key}= with a non-empty value")
 
     detail = (
         f"{len(paths)} state.js asset paths resolve, "
-        f"{len(DICT_KEYS)} dict keys wired in the ASP/EN.dict"
+        f"{len(DICT_KEYS)} dict keys wired in the state.js/EN.dict"
     )
 
     # 3. The pre-auth login gate must reference the dark and light stylesheets

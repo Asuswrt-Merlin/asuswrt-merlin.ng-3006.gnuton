@@ -208,3 +208,56 @@ function generateMonthsLabels(){
 function rescale_value(value, scale){
 	return (Number(value / scaleFactors[scale]).toLocaleString(ui_locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " " + scaleNames[scale];
 }
+
+function trafficChartTheme(){
+	var root = document.documentElement;
+	if(root.getAttribute("data-webui-skin") !== "wrt6")
+		return null;
+
+	var style = getComputedStyle(root);
+	var token = function(name, fallback){
+		var value = style.getPropertyValue(name).replace(/^\s+|\s+$/g, "");
+		return value || fallback;
+	};
+	var chart1 = token("--color-chart-1", "36, 141, 255");
+	var chart2 = token("--color-chart-2", "46, 211, 241");
+
+	return {
+		chartBackgroundColor: token("--wm-surface-alt", "#F5F7FA"),
+		labelsColor: token("--wrt6-text-body", "#344054"),
+		gridColor: token("--wm-border", "#E4E8EF"),
+		ticksColor: token("--wrt6-text-subtle", "#667085"),
+		tableLabelColor: token("--wrt6-text-subtle", "#667085"),
+		tableValueColor: token("--wrt6-text-body", "#344054"),
+		rxBackgroundColor: "rgba(" + chart1 + ", 0.3)",
+		rxBorderColor: "rgba(" + chart1 + ", 1)",
+		txBackgroundColor: "rgba(" + chart2 + ", 0.3)",
+		txBorderColor: "rgba(" + chart2 + ", 1)"
+	};
+}
+
+/* Traffic Monitor pages define their chart colours in inline script variables.
+ * Replace them after parsing when the Asuswrt 6 skin is active, so the ASP
+ * pages do not need theme calls. */
+function applyTrafficChartTheme(){
+	if(typeof labelsColor === "undefined")
+		return;
+	var trafficTheme = trafficChartTheme();
+	if(!trafficTheme)
+		return;
+	labelsColor = trafficTheme.labelsColor;
+	gridColor = trafficTheme.gridColor;
+	ticksColor = trafficTheme.ticksColor;
+	rxBackgroundColor = trafficTheme.rxBackgroundColor;
+	rxBorderColor = trafficTheme.rxBorderColor;
+	txBackgroundColor = trafficTheme.txBackgroundColor;
+	txBorderColor = trafficTheme.txBorderColor;
+	chartBackgroundColor = trafficTheme.chartBackgroundColor;
+	tableLabelColor = trafficTheme.tableLabelColor;
+	tableValueColor = trafficTheme.tableValueColor;
+}
+
+if(document.readyState === "loading")
+	document.addEventListener("DOMContentLoaded", applyTrafficChartTheme);
+else
+	applyTrafficChartTheme();

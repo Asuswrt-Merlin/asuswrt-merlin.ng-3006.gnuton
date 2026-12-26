@@ -1,17 +1,6 @@
-/* webui-modern-pages.css
- * Page-specific fixes where the legacy cascade breaks in modern mode: System
- * (theme row), Network Map/AiMesh/QoS device-map surfaces, AiProtection
- * cards, System Status panels, Parental Controls cards, IPv6/VPN status
- * tables. Base shell rules live in webui-modern.css.
- *
- * Intentionally legacy: QoS band artwork, topology canvases, device-map
- * sprite icons, login/QIS/error pages and popups.
- *
- * Consumes --wm-* aliases and the semantic --green-50/--red-50 tokens, with
- * plain fallbacks on page-specific surfaces. No @import, external URLs or
- * second palette. !important is reserved for inline styles and legacy
- * high-specificity or !important rules.
- */
+/* Page fixes for the modern layer. Shell rules live in webui-modern.css.
+ * Uses --wm-* aliases with plain fallbacks; !important is for inline or legacy
+ * rules. */
 
 /* device-map bands */
 /* device-map.css paints opaque pastel banners; shared by Network Map, AiMesh and QoS. */
@@ -190,10 +179,8 @@ html[data-webui-theme="modern"] #iconWebcam { --wm-page-icon: url("/images/webui
 
 /* USB app icons */
 
-/* APP_Installation.asp paints app glyphs from one sprite
- * (USBExt/app_list_active.svg) with per-ID background-position; modern uses
- * accent line icons. The mask is on ::after, never .app_list: the element is
- * 45x42 and ::before is an 80x80 status circle that extends outside it. */
+/* App glyphs use accent masks on ::after; the 80x80 status circle sits on
+ * ::before and extends past the 45x42 .app_list box. */
 html[data-webui-theme="modern"] .app_list {
 	background-image: none;
 	/* Explicit fallback for installed-app IDs without a dedicated icon. */
@@ -444,19 +431,19 @@ html[data-webui-theme="modern"] #mainTable_table td {
 /* Parental Controls table */
 /* Modern-only */
 
-html[data-webui-theme="modern"] .parental_table {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) {
 	background: transparent;
 	border: 0;
 	display: block;
 }
 
-html[data-webui-theme="modern"] .parental_table > thead,
-html[data-webui-theme="modern"] .parental_table > tbody {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > thead,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody {
 	display: block;
 }
 
-html[data-webui-theme="modern"] .parental_table > thead > tr,
-html[data-webui-theme="modern"] .parental_table > tbody > tr {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > thead > tr,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr {
 	align-items: center;
 	background: var(--wm-surface, #1c1c1e);
 	border: 1px solid var(--wm-border, rgba(255, 255, 255, 0.14));
@@ -468,11 +455,11 @@ html[data-webui-theme="modern"] .parental_table > tbody > tr {
 	padding: 10px 12px;
 }
 
-html[data-webui-theme="modern"] .parental_table > thead > tr {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > thead > tr {
 	background: var(--wm-surface-raised, #262626);
 }
 
-html[data-webui-theme="modern"] .parental_table > thead > tr > td {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > thead > tr > td {
 	border: 0 !important; /* reset .FormTable_table thead td border */
 	color: var(--wm-text, #fff);
 	display: block;
@@ -481,14 +468,14 @@ html[data-webui-theme="modern"] .parental_table > thead > tr > td {
 	padding: 0;
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr:first-child {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr:first-child {
 	background: transparent;
 	border: 0;
 	margin: 0;
 	padding: 0 12px 2px;
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr > th {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr > th {
 	border: 0;
 	color: var(--wm-text-muted, #b3b3b3);
 	display: block;
@@ -502,35 +489,35 @@ html[data-webui-theme="modern"] .parental_table > tbody > tr > th {
 	width: auto;
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr > th:nth-child(3),
-html[data-webui-theme="modern"] .parental_table > tbody > tr > th:nth-child(4) {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr > th:nth-child(3),
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr > th:nth-child(4) {
 	font-size: 9px;
 	line-height: 1.3;
 	overflow-wrap: normal;
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr:nth-child(2) {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr:nth-child(2) {
 	background: var(--wm-surface-alt, #181818);
 	border-style: dashed;
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr > td {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr > td {
 	background: transparent;
 	border: 0 !important; /* reset .FormTable_table td/#mainTable_table border */
 	display: block;
 	padding: 0;
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr > td[colspan] {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr > td[colspan] {
 	grid-column: 1 / -1;
 }
 
-html[data-webui-theme="modern"] .parental_table select {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) select {
 	min-width: 0;
 	width: 100%;
 }
 
-html[data-webui-theme="modern"] .parental_table input[name="PC_mac"] {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) input[name="PC_mac"] {
 	box-sizing: border-box;
 	min-width: 0;
 	padding-right: 22px;
@@ -538,7 +525,7 @@ html[data-webui-theme="modern"] .parental_table input[name="PC_mac"] {
 }
 
 /* Invert the #666 arrow for dark. */
-html[data-webui-theme="modern"] .parental_table #pull_arrow {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) #pull_arrow {
 	background: transparent !important; /* legacy grey box */
 	border: 0 !important; /* legacy outset border */
 	cursor: pointer;
@@ -554,7 +541,7 @@ html[data-webui-theme="modern"] .parental_table #pull_arrow {
 }
 
 /* Add-rule cell: input/arrow/dropdown. */
-html[data-webui-theme="modern"] .parental_table > tbody > tr:nth-child(2) > td:nth-child(2) {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr:nth-child(2) > td:nth-child(2) {
 	background: transparent !important; /* legacy cell surface */
 	border: 0 !important; /* inline border-bottom:2px solid #000 */
 	display: block;
@@ -563,7 +550,7 @@ html[data-webui-theme="modern"] .parental_table > tbody > tr:nth-child(2) > td:n
 }
 
 /* Dark suggestion menu under the input. */
-html[data-webui-theme="modern"] .parental_table .clientlist_dropdown {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .clientlist_dropdown {
 	background: var(--wm-surface-raised, #262626);
 	border: 1px solid var(--wm-border-strong, rgba(255, 255, 255, 0.24));
 	box-sizing: border-box;
@@ -579,20 +566,20 @@ html[data-webui-theme="modern"] .parental_table .clientlist_dropdown {
 	z-index: 220;
 }
 
-html[data-webui-theme="modern"] .parental_table .clientlist_dropdown div,
-html[data-webui-theme="modern"] .parental_table .clientlist_dropdown a {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .clientlist_dropdown div,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .clientlist_dropdown a {
 	background: transparent;
 	color: var(--wm-text, #fff);
 	font-family: inherit;
 }
 
-html[data-webui-theme="modern"] .parental_table .clientlist_dropdown div:hover,
-html[data-webui-theme="modern"] .parental_table .clientlist_dropdown a:hover {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .clientlist_dropdown div:hover,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .clientlist_dropdown a:hover {
 	background: var(--wm-accent-soft, rgba(36, 141, 255, 0.16));
 	color: var(--wm-text, #fff);
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr > td:nth-child(2) {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr > td:nth-child(2) {
 	align-items: center;
 	display: grid;
 	gap: 10px;
@@ -600,13 +587,13 @@ html[data-webui-theme="modern"] .parental_table > tbody > tr > td:nth-child(2) {
 	min-width: 0;
 }
 
-html[data-webui-theme="modern"] .parental_table td > table,
-html[data-webui-theme="modern"] .parental_table td > table > tbody,
-html[data-webui-theme="modern"] .parental_table td > table > tbody > tr {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) td > table,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) td > table > tbody,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) td > table > tbody > tr {
 	display: contents;
 }
 
-html[data-webui-theme="modern"] .parental_table td > table td {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) td > table td {
 	background: transparent;
 	border: 0 !important; /* reset nested .FormTable_table td border */
 	display: block;
@@ -615,9 +602,9 @@ html[data-webui-theme="modern"] .parental_table td > table td {
 	width: auto !important; /* legacy 35%/65% widths */
 }
 
-html[data-webui-theme="modern"] .parental_table .add_btn,
-html[data-webui-theme="modern"] .parental_table .edit_btn,
-html[data-webui-theme="modern"] .parental_table .remove_btn {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .add_btn,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .edit_btn,
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .remove_btn {
 	display: block;
 	height: 32px;
 	margin: 0 auto;
@@ -625,7 +612,7 @@ html[data-webui-theme="modern"] .parental_table .remove_btn {
 }
 
 /* .remove_btn has no modern base rule; match add/edit. */
-html[data-webui-theme="modern"] .parental_table .remove_btn {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) .remove_btn {
 	background-color: var(--wm-surface-raised, #262626);
 	background-image: url("../../images/New_ui/accountdelete.png");
 	background-position: center;
@@ -634,7 +621,7 @@ html[data-webui-theme="modern"] .parental_table .remove_btn {
 	border-radius: var(--wm-radius-sm, 0.25rem);
 }
 
-html[data-webui-theme="modern"] .parental_table > tbody > tr:nth-child(2) > td:nth-child(3) {
+html[data-webui-theme="modern"] #mainTable_table:has(select#selAll) > tbody > tr:nth-child(2) > td:nth-child(3) {
 	color: var(--wm-text-muted, #b3b3b3);
 	text-align: center;
 }

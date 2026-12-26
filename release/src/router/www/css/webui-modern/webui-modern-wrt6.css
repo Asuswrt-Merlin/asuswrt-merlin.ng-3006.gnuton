@@ -793,8 +793,8 @@ html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table tr:last
 }
 
 /* The firewall rule grid needs its cell matrix; keep vertical rules there. */
-html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table.fw_input_grid th,
-html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table.fw_input_grid td {
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) th,
+html[data-webui-theme="modern"][data-webui-skin="wrt6"] .FormTable_table:has([name^=ipv4_fw_],[name^=ipv6_fw_]) td {
 	border: 1px solid var(--wrt6-border-soft);
 }
 
