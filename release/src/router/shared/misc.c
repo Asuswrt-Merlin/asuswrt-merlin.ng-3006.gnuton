@@ -4138,6 +4138,16 @@ int get_upstream_wan_unit(void)
 	return unit;
 }
 
+#if defined(RTBE58U_V2)
+/* The GPL 102.39407 amas_utils prebuilt predates get_wifi_gen(), which
+ * the 3006.102.10 code uses.  Newer GPLs return 4 for this WiFi 7 model.
+ */
+unsigned int get_wifi_gen(void)
+{
+	return 4;
+}
+#endif
+
 /* Return WiFi unit number in accordance with interface name.
  * @wif:	pointer to WiFi interface name. VAP interfaces for guest network is support.
  * 		VLAN interface that derived from VAP interfaces for guest network is considered as invalid unit.
