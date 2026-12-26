@@ -51,7 +51,7 @@ WRT6_TEXT_BODY = "rgb(52, 64, 84)"
 WRT6_ACCENT = "rgb(0, 108, 225)"
 WRT6_BORDER = "rgb(228, 232, 239)"
 WRT6_BORDER_STRONG = "rgb(216, 222, 231)"
-WRT6_WARNING = "rgb(138, 90, 0)"
+WRT6_WARNING = "rgb(194, 65, 12)"
 # Asuswrt 6 Black palette from webui-modern-wrt6-dark.css.
 WRT6_DARK_BG = "rgb(11, 11, 15)"
 WRT6_DARK_SURFACE = "rgb(21, 21, 25)"
@@ -671,6 +671,10 @@ WRT6_INDEX_SELECTORS = {
         background_color=WRT6_SURFACE,
         border_radius="18px 18px 0px 0px",
     ),
+    "ul.navigation": selector(
+        count=1,
+        visible=True,
+    ),
     # The rail and page column meet the square status band, so their top
     # corners are square; only the shell's bottom corners stay rounded.
     ".content > tbody > tr > td:nth-child(1)": selector(
@@ -683,6 +687,7 @@ WRT6_INDEX_SELECTORS = {
         count=1,
         visible=True,
         background_color=WRT6_SURFACE,
+        background_image="none",
         border_radius="0px 0px 18px",
     ),
     ".statusBar": selector(
@@ -707,7 +712,7 @@ WRT6_INDEX_SELECTORS = {
     ),
     ".radio_hint": selector(
         background_color="rgb(255, 246, 232)",
-        color="rgb(138, 90, 0)",
+        color="rgb(194, 65, 12)",
     ),
     "#single_wan_icon": selector(
         count=1,
@@ -755,7 +760,14 @@ WRT6_INDEX_EVAL = (
     "var hint = document.querySelector('.radio_hint');"
     "var hintFits = !hint || hint.getBoundingClientRect().right <= "
     "hint.parentElement.getBoundingClientRect().right + 1;"
-    "return menuFits && "
+    "var nm = document.querySelector('#NM_table').getBoundingClientRect();"
+    "var banner = document.querySelector('.banner1').getBoundingClientRect();"
+    "var strip = document.querySelector('.statusBar');"
+    "var stripBottom = strip ? strip.getBoundingClientRect().bottom : "
+    "banner.bottom;"
+    "var pageClear = nm.top >= banner.bottom - 1 && "
+    "nm.top >= stripBottom - 1;"
+    "return menuFits && pageClear && "
     "Math.abs(title.left - body.left) < 1 && "
     "Math.abs(title.right - body.right) < 1 && "
     "parseFloat(cs.paddingLeft) >= 10 && "
@@ -818,6 +830,7 @@ WRT6_LOGIN_SELECTORS = {
 # The hover-only language menu is forced open. Its <dd> rows must read as one
 # panel: trigger-width rows, no gaps between them and rounded panel ends.
 WRT6_LANGUAGE_SELECTORS = {
+    "ul.navigation": selector(count=1, visible=True),
     "ul.navigation li dt": selector(
         count=1,
         visible=True,
@@ -855,6 +868,15 @@ WRT6_LANGUAGE_EVAL = (
     "return aligned + ',' + flush;"
     "})()"
 )
+WRT6_LANGUAGE_STACK_EVAL = (
+    "(function () {"
+    "var row = document.querySelector('ul.navigation li dd');"
+    "var rect = row.getBoundingClientRect();"
+    "var el = document.elementFromPoint(rect.left + rect.width / 2,"
+    "rect.top + rect.height / 2);"
+    "return !!(el && el.closest('ul.navigation'));"
+    "})()"
+)
 
 SCENARIOS.append(
     scenario(
@@ -870,7 +892,7 @@ SCENARIOS.append(
                 {
                     ".radio_hint": selector(
                         background_color="rgb(255, 246, 232)",
-                        color="rgb(138, 90, 0)",
+                        color="rgb(194, 65, 12)",
                     ),
                     ".app_table": selector(visible=True),
                     "#app_table > table": selector(max_left=390),
@@ -881,7 +903,7 @@ SCENARIOS.append(
                 {
                     ".radio_hint": selector(
                         background_color="rgb(255, 246, 232)",
-                        color="rgb(138, 90, 0)",
+                        color="rgb(194, 65, 12)",
                     ),
                 },
             ),
@@ -899,7 +921,11 @@ SCENARIOS.append(
         WRT6,
         [page("/index.asp", WRT6_LANGUAGE_SELECTORS)],
         styles=[LANGUAGE_OPEN_STYLE],
-        evals=[(WRT6_LANGUAGE_EVAL, "true,true")],
+        evals=[
+            (WRT6_LANGUAGE_EVAL, "true,true"),
+            (WRT6_LANGUAGE_STACK_EVAL, "true"),
+        ],
+        navigation_baseline="wrt6-admin",
         allow_out_of_bounds=(".navigation",),
         dom_theme=MODERN,
     )
@@ -957,9 +983,56 @@ WRT6_SPEED_EVAL = (
     "+getComputedStyle(d.querySelector('#history_desc')).color+','"
     "+getComputedStyle(d.querySelector('.wan_notice')).color;})()"
 )
+WRT6_INLINE_INPUT_EVAL = (
+    "(function(){"
+    "var host=document.querySelector('#FormTitle');"
+    "var wrap=document.createElement('div');"
+    "wrap.innerHTML='<select class=\"input_option\" id=\"__probe_sel\">"
+    "<option>One</option></select>"
+    "<input class=\"input_32_table\" id=\"__probe_in\" type=\"password\" "
+    "style=\"background-color:#596E74\">"
+    "<input class=\"input_32_table\" id=\"__probe_dis\" disabled "
+    "style=\"background-color:#CCCCCC\">';"
+    "host.appendChild(wrap);"
+    "var sel=getComputedStyle(document.getElementById('__probe_sel'));"
+    "var inp=getComputedStyle(document.getElementById('__probe_in'));"
+    "var dis=getComputedStyle(document.getElementById('__probe_dis'));"
+    "var ok=sel.appearance==='none' && sel.paddingRight==='28px' && "
+    "sel.backgroundImage.indexOf('linear-gradient')>=0 && "
+    "inp.backgroundColor!=='rgb(89, 110, 116)' && "
+    "dis.backgroundColor!=='rgb(204, 204, 204)';"
+    "wrap.remove();"
+    "return String(ok);"
+    "})()"
+)
+WRT6_SPEED_THEME_EVAL = (
+    "(()=>{const f=document.getElementById('internetSpeed_iframe');"
+    "const d=f.contentDocument;"
+    "return getComputedStyle(d.querySelector('.speedTest_div')).backgroundColor+','"
+    "+getComputedStyle(d.querySelector('.level_ping_div')).backgroundColor+','"
+    "+getComputedStyle(d.querySelector('.history_title')).color;})()"
+)
+WRT6_SPEED_DATE_EVAL = (
+    "(()=>{const f=document.getElementById('internetSpeed_iframe');"
+    "const d=f.contentDocument;"
+    "const s=f.contentWindow.getComputedStyle(d.querySelector('.date_div'));"
+    "return String(s.borderBottomColor==='rgba(0, 0, 0, 0)' || "
+    "s.borderBottomWidth==='0px');})()"
+)
 WRT6_ICON_EVAL = (
     "(()=>getComputedStyle(document.querySelector('.AiProtection_01'))"
     ".maskSize)()"
+)
+WRT6_ALERT_PREF_EVAL = (
+    "(function(){"
+    "var b=document.querySelector('.alert_preference');"
+    "var f=document.querySelector('#FormTitle');"
+    "if(!b||!f) return 'missing';"
+    "var r=b.getBoundingClientRect();"
+    "var fr=f.getBoundingClientRect();"
+    "return String(r.left>=fr.left-1 && r.right<=fr.right+1 && "
+    "r.top>=fr.top-1 && r.bottom<=fr.bottom+1);"
+    "})()"
 )
 WRT6_YANDEX_EVAL = (
     "(()=>getComputedStyle(document.querySelector('#yadns_desc img'))"
@@ -994,7 +1067,10 @@ SCENARIOS.append(
                 },
             ),
         ],
-        evals=[(WRT6_CONTROL_EVAL, "36px,0px 10px,border-box")],
+        evals=[
+            (WRT6_CONTROL_EVAL, "36px,0px 10px,border-box"),
+            (WRT6_INLINE_INPUT_EVAL, "true"),
+        ],
         dom_theme=MODERN,
     )
 )
@@ -1218,6 +1294,241 @@ SCENARIOS.append(
         dom_theme=MODERN,
     )
 )
+WRT6_WEBPROTECTOR_EVAL = (
+    "(function(){"
+    "var a=document.getElementById('pull_arrow');"
+    "if(!a) return 'missing';"
+    "a.style.display='inline-block';"
+    "var s=getComputedStyle(a);"
+    "var wrap=document.createElement('div');"
+    "wrap.innerHTML='<input type=\"button\" class=\"remove_btn\">"
+    "<input type=\"button\" class=\"edit_btn\">';"
+    "document.querySelector('#FormTitle').appendChild(wrap);"
+    "var r=getComputedStyle(wrap.querySelector('.remove_btn'));"
+    "var e=getComputedStyle(wrap.querySelector('.edit_btn'));"
+    "var ok=s.backgroundColor==='rgba(0, 0, 0, 0)' && "
+    "s.borderTopWidth==='0px' && "
+    "r.backgroundImage.indexOf('data:image/svg+xml')>=0 && "
+    "e.backgroundImage.indexOf('data:image/svg+xml')>=0 && "
+    "r.backgroundImage.indexOf('account')<0;"
+    "wrap.remove();"
+    "return String(ok);"
+    "})()"
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-dsl",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/index.asp",
+                {
+                    "#adsl_line_status": selector(
+                        count=1,
+                        visible=True,
+                        mask_contains="webui-modern/icons/dsl.svg",
+                        background_color_not=WRT6_ACCENT,
+                    ),
+                },
+            ),
+        ],
+        args=[
+            "--feature", "dsl=1",
+            "--nvram", "dsltmp_adslsyncsts=up",
+            "--nvram", "wl0_radio=1",
+            "--nvram", "wl1_radio=1",
+        ],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-webprotector",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/AiProtection_WebProtector.asp",
+                {
+                    ".add_btn": selector(
+                        count=1,
+                        visible=True,
+                        background_color=WRT6_SURFACE_ALT,
+                        background_contains="data:image/svg+xml",
+                        border_radius="8px",
+                    ),
+                },
+            ),
+        ],
+        args=["--nvram", "wrs_enable=1"],
+        evals=[(WRT6_WEBPROTECTOR_EVAL, "true")],
+        dom_theme=MODERN,
+    )
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-client-icon",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/ParentalControl.asp",
+                {
+                    ".parental_table .clientIcon": selector(
+                        count=1,
+                        visible=True,
+                        background_color="rgba(0, 0, 0, 0)",
+                    ),
+                },
+            ),
+        ],
+        args=list(PARENTAL_RULES),
+        dom_theme=MODERN,
+    )
+)
+WRT6_FIREWALL_EVAL = (
+    "(function(){"
+    "var tables=document.querySelectorAll('.FormTable_table.fw_input_grid');"
+    "if(tables.length!==2) return 'tables='+tables.length;"
+    "var ok=true;"
+    "Array.prototype.forEach.call(tables,function(t){"
+    "var tb=t.getBoundingClientRect();"
+    "var head=t.querySelector('thead td').getBoundingClientRect();"
+    "if(head.left<tb.left-1 || head.right>tb.right+1) ok=false;"
+    "var rows=t.querySelectorAll('tbody tr');"
+    "if(rows.length<2){ok=false;return;}"
+    "var cells=rows[1].children;"
+    "var last=cells[cells.length-1].getBoundingClientRect();"
+    "if(last.right<tb.right-1) ok=false;"
+    "var prev=null;"
+    "Array.prototype.forEach.call(cells,function(c){"
+    "var cb=c.getBoundingClientRect();"
+    "if(cb.left<tb.left-1 || cb.right>tb.right+1) ok=false;"
+    "if(prev!==null && cb.left<prev-1) ok=false;"
+    "prev=cb.right;"
+    "var k=c.firstElementChild;"
+    "if(k){var kb=k.getBoundingClientRect();"
+    "if(kb.left<cb.left-1 || kb.right>cb.right+1) ok=false;}"
+    "});"
+    "});"
+    "return String(ok);"
+    "})()"
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-basic-firewall",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [page("/Advanced_BasicFirewall_Content.asp")],
+        evals=[(WRT6_FIREWALL_EVAL, "true")],
+        dom_theme=MODERN,
+    )
+)
+WRT6_FIRMWARE_EVAL = (
+    "(function(){"
+    "var text=document.querySelector('#sig_update_date').getBoundingClientRect();"
+    "var button=document.querySelector('#sig_check').getBoundingClientRect();"
+    "var fw=document.querySelector('#FWString .current_fw_release_note');"
+    "var fwButton=document.querySelector('#linkpage_div').getBoundingClientRect();"
+    "if(!fw) return 'missing';"
+    "var fwRect=fw.getBoundingClientRect();"
+    "return String(text.right<=button.left+1 && fwRect.right<=fwButton.left+1);"
+    "})()"
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-firmware-sig",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/Advanced_FirmwareUpgrade_Content.asp",
+                {
+                    "#sig_ver_field": selector(count=1, visible=True),
+                    "#sig_check": selector(count=1, visible=True),
+                },
+            ),
+        ],
+        args=[
+            "--feature", "bwdpi=1",
+            "--asp",
+            'bwdpi_engine_status={"DpiEngine":1,"bwdpi_sig_ver":"2.538","sig_update_t":"1793840800"}',
+        ],
+        evals=[(WRT6_FIRMWARE_EVAL, "true")],
+        dom_theme=MODERN,
+    )
+)
+WRT6_AIMESH_EVAL = (
+    "(function(){"
+    "var n=document.querySelectorAll('link[href*=\"_WHITE.css\"]').length;"
+    "var links=window.webuiTheme.variant==='dark' ? n===0 : n===2;"
+    "gen_custom_select('Home');"
+    "var pure=document.querySelector('.custom_pure_text');"
+    "if(pure) pure.style.display='none';"
+    "jQuery('.aimesh_bg').show();"
+    "jQuery('.primary_info_bg .item_bg.signal').show();"
+    "jQuery('.primary_info_bg .signal_hint_text').show();"
+    "var tab=document.querySelector('.client_tab_bg div');"
+    "tab.classList.add('clicked');"
+    "var selected=document.querySelector('.custom_select_selected');"
+    "var box=selected.getBoundingClientRect();"
+    "var hintEl=document.querySelector('.signal_hint_text');"
+    "var hint=hintEl.getBoundingClientRect();"
+    "var tabColor=getComputedStyle(tab).color;"
+    "var ok=links && tabColor==='rgb(255, 255, 255)' && "
+    "box.bottom<=hint.top+1;"
+    "selected.style.display='none';"
+    "var input=document.querySelector('#input_location').getBoundingClientRect();"
+    "var hint2=hintEl.getBoundingClientRect();"
+    "return String(ok && input.bottom<=hint2.top+1);"
+    "})()"
+)
+SCENARIOS.append(
+    scenario(
+        "wrt6-aimesh",
+        "wrt6",
+        "rt-be82u",
+        WRT6,
+        [
+            page(
+                "/AiMesh.asp",
+                {
+                    ".info_right": selector(
+                        count=1,
+                        background_color=WRT6_SURFACE,
+                    ),
+                    ".card_block_bg": selector(
+                        min_count=1,
+                        background_color=WRT6_SURFACE,
+                    ),
+                    ".client_tab_bg": selector(
+                        count=1,
+                        background_color=WRT6_SURFACE,
+                    ),
+                    ".category_bg": selector(
+                        min_count=1,
+                        color=WRT6_TEXT_SUBTLE,
+                    ),
+                    ".aimesh_tab": selector(
+                        color=WRT6_TEXT_BODY,
+                    ),
+                },
+                allow_errors=(
+                    r"aimesh_data\.cfg_clientlist\.filter is not a function",
+                ),
+            ),
+        ],
+        evals=[(WRT6_AIMESH_EVAL, "true")],
+        dom_theme=MODERN,
+    )
+)
+
 SCENARIOS.append(
     scenario(
         "wrt6-shell",
@@ -1250,8 +1561,13 @@ SCENARIOS.append(
         evals=[
             (
                 WRT6_SPEED_EVAL,
-                "rgb(16, 24, 40),rgb(16, 24, 40),rgb(138, 90, 0)",
+                "rgb(16, 24, 40),rgb(16, 24, 40),rgb(194, 65, 12)",
             ),
+            (
+                WRT6_SPEED_THEME_EVAL,
+                "rgb(255, 255, 255),rgb(245, 247, 250),rgb(102, 112, 133)",
+            ),
+            (WRT6_SPEED_DATE_EVAL, "true"),
         ],
         dom_theme=MODERN,
     )
@@ -1262,8 +1578,35 @@ SCENARIOS.append(
         "wrt6",
         "rt-be82u",
         WRT6,
-        [page("/AiProtection_HomeProtection.asp")],
-        evals=[(WRT6_ICON_EVAL, "contain")],
+        [
+            page(
+                "/AiProtection_HomeProtection.asp",
+                {
+                    "#FormTitle .block_bg div[style*='font-size: 14px;color:var(--wrt-badge-warning-color']": selector(
+                        min_count=1,
+                        min_visible=1,
+                        color=WRT6_TEXT_SUBTLE,
+                        min_contrast=4.5,
+                        contrast_background=WRT6_SURFACE,
+                    ),
+                    "#mali_count": selector(
+                        count=1,
+                        color=WRT6_TEXT_STRONG,
+                    ),
+                    ".alert_preference": selector(
+                        count=1,
+                        visible=True,
+                        background_color=WRT6_ACCENT,
+                        color="rgb(255, 255, 255)",
+                        border_radius="10px",
+                    ),
+                },
+            ),
+        ],
+        evals=[
+            (WRT6_ICON_EVAL, "contain"),
+            (WRT6_ALERT_PREF_EVAL, "true"),
+        ],
         dom_theme=MODERN,
     )
 )
@@ -1308,7 +1651,7 @@ WRT6_DARK_COLOR_MAP = {
     WRT6_BORDER_STRONG: WRT6_DARK_BORDER_STRONG,
     WRT6_WARNING: WRT6_DARK_WARNING,
     "rgb(255, 246, 232)": "rgb(42, 33, 8)",
-    "rgb(138, 90, 0)": WRT6_DARK_WARNING,
+    "rgb(194, 65, 12)": WRT6_DARK_WARNING,
 }
 
 
@@ -1382,6 +1725,10 @@ def dark_scenario(spec):
         if expression == WRT6_SPEED_EVAL:
             expected = (
                 "rgb(255, 255, 255),rgb(255, 255, 255),rgb(245, 196, 81)"
+            )
+        elif expression == WRT6_SPEED_THEME_EVAL:
+            expected = (
+                "rgb(21, 21, 25),rgb(28, 28, 34),rgb(160, 160, 170)"
             )
         elif expression == WRT6_SHELL_EVAL:
             # The black skin shares the light skin's gutter geometry: the page
