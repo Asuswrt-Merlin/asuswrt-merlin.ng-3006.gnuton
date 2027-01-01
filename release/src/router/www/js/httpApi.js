@@ -369,10 +369,10 @@ var httpApi ={
 			processData: false,
 			type: 'POST',
 			error: function(response){
-				if(handler) handler.call(response);
+				if(handler) handler(-1);
 			},
 			success: function(response){
-				if(handler) handler.call(response);
+				if(handler) handler($.trim(response));
 			}
 		 });
 	},
